@@ -13,6 +13,7 @@ import {
   Download,
   ArrowRight,
   Percent,
+  Globe2,
 } from 'lucide-react';
 import { formatCurrency, formatPct, cn } from '@/lib/utils';
 import { reportsApi } from '@/lib/reports.api';
@@ -27,14 +28,15 @@ import {
   InvoiceableFamily,
   proratedTrancheCount,
 } from '@/types/reports';
-import { CapitalGainsPanel } from '@/components/reports/CapitalGainsPanel';
+import { TaxReportsPanel } from '@/components/reports/TaxReportsPanel';
+import { ScheduleFaPanel } from '@/components/reports/ScheduleFaPanel';
 import {
   ReportGeneratorModal,
   type ReportId,
 } from '@/components/reports/ReportGeneratorModal';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket } from '@/components/layout/MarketContext';
-import { Card, CardHeader, Badge, Button, Select, Modal, useToast } from '@/components/ui';
+import { Card, CardHeader, Badge, Button, Select, Modal, Tabs, useToast } from '@/components/ui';
 
 interface ReportTemplate {
   id: string;
@@ -42,8 +44,17 @@ interface ReportTemplate {
   description: string;
   icon: React.ReactNode;
   cadence: string;
-  format: 'PDF' | 'XLSX' | 'CSV';
+  format: 'PDF' | 'XLSX' | 'CSV' | 'PDF · XLSX';
 }
+
+/** The Reports page's three views. The two tax reports each get a tab of their own. */
+type ReportsTab = 'library' | 'tax' | 'schedule-fa';
+
+/** Library tiles that open a tab rather than a dialog. */
+const TAB_FOR_PANEL: Record<string, ReportsTab> = {
+  'tax-reports': 'tax',
+  'schedule-fa': 'schedule-fa',
+};
 
 /** A library tile whose report opens in a dialog instead of a toast. */
 interface PanelShortcut extends ReportTemplate {}
@@ -88,7 +99,7 @@ const templates: ReportTemplate[] = [
 ];
 
 /**
- * Capital Gains and the Fee Schedule are NOT cards in `templates`.
+ * The tax reports and the Fee Schedule are NOT cards in `templates`.
  *
  * They are equally real, but they carry their own subject and period controls
  * and their own on-screen table, so each opens its existing purpose-built panel
@@ -98,12 +109,20 @@ const templates: ReportTemplate[] = [
  */
 const panelShortcuts: PanelShortcut[] = [
   {
-    id: 'capital-gains',
-    title: 'Capital Gains Statement',
-    description: 'Realized FIFO gains split short- and long-term, cut on the fiscal year.',
+    id: 'tax-reports',
+    title: 'Capital Gains & Schedule 112A',
+    description: 'FIFO STCG, LTCG and intraday by financial year, with ITR Schedule 112A and the tax estimate.',
     icon: <Landmark className="h-5 w-5" />,
-    cadence: 'Fiscal year',
-    format: 'XLSX',
+    cadence: 'Financial year',
+    format: 'PDF · XLSX',
+  },
+  {
+    id: 'schedule-fa',
+    title: 'Schedule FA (Foreign Assets)',
+    description: 'Table A3 for US holdings by calendar year, in rupees at SBI TT buying rates.',
+    icon: <Globe2 className="h-5 w-5" />,
+    cadence: 'Calendar year',
+    format: 'PDF · XLSX',
   },
   {
     id: 'fee-schedule',
@@ -122,6 +141,7 @@ const formatTone: Record<ReportTemplate['format'], any> = {
   PDF: 'danger',
   XLSX: 'success',
   CSV: 'info',
+  'PDF · XLSX': 'brand',
 };
 
 export default function ReportsPage() {
@@ -134,6 +154,7 @@ export default function ReportsPage() {
   const [openReport, setOpenReport] = useState<ReportId | null>(null);
   /** Which report dialog is open, by panel id. */
   const [openPanel, setOpenPanel] = useState<string | null>(null);
+  const [tab, setTab] = useState<ReportsTab>('library');
 
   const [fees, setFees] = useState<ClientFeeRow[]>([]);
   const [feesLoading, setFeesLoading] = useState(true);
@@ -350,7 +371,21 @@ export default function ReportsPage() {
   return (
     <>
       <div className="space-y-6">
+        <Tabs
+          tabs={[
+            { value: 'library', label: 'Report Library' },
+            { value: 'tax', label: 'Tax Reports' },
+            { value: 'schedule-fa', label: 'Schedule FA' },
+          ]}
+          value={tab}
+          onChange={(v) => setTab(v as ReportsTab)}
+        />
+
+        {tab === 'tax' && <TaxReportsPanel />}
+        {tab === 'schedule-fa' && <ScheduleFaPanel />}
+
         {/* Templates */}
+        {tab === 'library' && (
         <div>
           <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wider text-ink-tertiary">
             Report Library
@@ -429,16 +464,27 @@ export default function ReportsPage() {
                   </span>
                   <Button
                     size="sm"
-                    leftIcon={<Download className="h-3.5 w-3.5" />}
-                    onClick={() => setOpenPanel(panel.id)}
+                    leftIcon={
+                      TAB_FOR_PANEL[panel.id] ? (
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )
+                    }
+                    onClick={() =>
+                      TAB_FOR_PANEL[panel.id]
+                        ? setTab(TAB_FOR_PANEL[panel.id])
+                        : setOpenPanel(panel.id)
+                    }
                   >
-                    Generate
+                    {TAB_FOR_PANEL[panel.id] ? 'Open' : 'Generate'}
                   </Button>
                 </div>
               </Card>
             ))}
           </div>
         </div>
+        )}
       </div>
 
       {/* The Holdings Statement, Review Pack and Risk Report all generate
@@ -446,17 +492,8 @@ export default function ReportsPage() {
           will contain, and writes it. */}
       <ReportGeneratorModal reportId={openReport} onClose={() => setOpenReport(null)} />
 
-      {/* Both reports open here rather than sitting expanded on the page. The
-          controls and export inside are the same ones that were inline; only
-          the container changed. */}
-      <Modal
-        isOpen={openPanel === 'capital-gains'}
-        onClose={() => setOpenPanel(null)}
-        size="2xl"
-      >
-        <CapitalGainsPanel />
-      </Modal>
-
+      {/* The fee schedule opens here rather than sitting expanded on the page.
+          The tax reports have tabs of their own above. */}
       <Modal
         isOpen={openPanel === 'fee-schedule'}
         onClose={() => setOpenPanel(null)}

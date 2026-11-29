@@ -144,8 +144,20 @@ export interface FeeQuarterOption {
   closed: boolean;
 }
 
-/** Short-term or long-term, decided per lot by its own holding period. */
-export type GainTerm = 'SHORT' | 'LONG';
+/**
+ * Short-term or long-term, decided per lot by its own holding period — or
+ * INTRADAY, a same-day squared-off trade (speculative income, not a capital gain).
+ */
+export type GainTerm = 'SHORT' | 'LONG' | 'INTRADAY';
+
+/**
+ * How an instrument is taxed: Indian listed equity (s.111A / s.112A), other
+ * Indian-listed units (gold, silver, international ETFs: s.112), debt ETFs
+ * (s.50AA, always short-term), or foreign shares (24 months, s.112).
+ */
+export type TaxCategory = 'EQUITY' | 'NON_EQUITY' | 'SPECIFIED_MF' | 'FOREIGN_EQUITY';
+
+export type LotSource = 'BUY' | 'TRANSFER' | 'BONUS' | 'DEMERGER';
 
 /**
  * One depletion of one tax lot by one sale — a single line of the capital-gains
@@ -169,10 +181,20 @@ export interface RealizedGainRow {
   gain: number;
   /** Zero-cost shares from a bonus issue. */
   fromBonus: boolean;
+  lotSource: LotSource;
+  taxCategory: TaxCategory;
+  /** s.50AA: a debt-ETF unit taxed short-term whatever its age. */
+  deemedShortTerm: boolean;
   /** True when India s.112A grandfathering raised the basis. */
   grandfathered: boolean;
   /** Cost before grandfathering — kept so the working is auditable. */
   originalCostPerShare: number;
+  /** Acquired before 1-Feb-2018 and sold long-term: s.112A grandfathering applies. */
+  grandfatherEligible: boolean;
+  /** 31-Jan-2018 FMV per share of this lot (split-adjusted); null when not applied. */
+  fmvPerShare: number | null;
+  /** Grandfathering applies but no FMV is on file — costed at actual cost for now. */
+  fmvRequired: boolean;
 }
 
 /**
@@ -200,8 +222,87 @@ export interface CapitalGainsSummary {
   periodEnd: string;
   shortTerm: GainBucket;
   longTerm: GainBucket;
+  /** Same-day squared-off trades: speculative income, outside both terms. */
+  intraday: GainBucket;
+  /** Short + long: delivery capital gains only. */
+  capitalGains: GainBucket;
+  /** Every realized row, intraday included. */
   total: GainBucket;
   rows: RealizedGainRow[];
+}
+
+export interface InstrumentInfo {
+  isin: string | null;
+  name: string;
+  taxCategory: TaxCategory;
+  /** False when the category was inferred from the name rather than NSE's masters. */
+  classified: boolean;
+}
+
+/** One line of ITR Schedule 112A, in the portal's columns. */
+export interface Schedule112ARow {
+  ticker: string;
+  isin: string | null;
+  name: string;
+  acquiredOn: string;
+  soldOn: string;
+  quantity: number;
+  salePricePerShare: number;
+  fullValueOfConsideration: number;
+  costWithoutIndexation: number;
+  costOfAcquisition: number;
+  /** Null (blank) when acquired on or after 1-Feb-2018. */
+  fmvPerShare: number | null;
+  totalFmv: number | null;
+  transferExpenditure: number;
+  totalDeductions: number;
+  balance: number;
+  fmvRequired: boolean;
+}
+
+export interface Schedule112ATotals {
+  quantity: number;
+  fullValueOfConsideration: number;
+  costWithoutIndexation: number;
+  costOfAcquisition: number;
+  totalFmv: number;
+  transferExpenditure: number;
+  totalDeductions: number;
+  balance: number;
+}
+
+export type TaxHead = 'STCG_111A' | 'STCG_SLAB' | 'LTCG_112A' | 'LTCG_112';
+
+export interface TaxHeadLine {
+  head: TaxHead;
+  section: string;
+  label: string;
+  rate: number | null;
+  gains: number;
+  setOff: number;
+  exemption: number;
+  taxable: number;
+  tax: number | null;
+}
+
+/** Estimated tax for the year, before surcharge and cess; slab-rate income not priced. */
+export interface IndianTaxEstimate {
+  fiscalYear: number;
+  lines: TaxHeadLine[];
+  exemptionLimit: number;
+  exemptionUsed: number;
+  estimatedTax: number;
+  slabIncome: number;
+  speculative: { net: number; taxableAtSlab: number; lossCarriedForward: number };
+  carryForward: { shortTermLoss: number; longTermLoss: number };
+}
+
+/** A security whose grandfathered lots need a 31-Jan-2018 FMV entered. */
+export interface FmvRequest {
+  ticker: string;
+  name: string;
+  isin: string | null;
+  quantity: number;
 }
 
 /** A sale the ledger could not match to a purchase — no defensible cost basis. */
@@ -218,6 +319,8 @@ export interface OpenLot {
   unitCost: number;
   acquiredOn: string;
   fromBonus: boolean;
+  source: LotSource;
+  fmvScale: number;
 }
 
 export interface CapitalGainsReport {
@@ -238,4 +341,90 @@ export interface CapitalGainsReport {
    */
   hasSyntheticAcquisitionDates: boolean;
   openLots: OpenLot[];
+  instruments: Record<string, InstrumentInfo>;
+  /** India only. */
+  schedule112A: { rows: Schedule112ARow[]; totals: Schedule112ATotals } | null;
+  /** India only. */
+  taxEstimate: IndianTaxEstimate | null;
+  fmvRequired: FmvRequest[];
+}
+
+/* ── Schedule FA (Table A3) ─────────────────────────────────────────────── */
+
+export type ScheduleFaWorkingKind = 'INITIAL' | 'PEAK' | 'CLOSING' | 'DIVIDEND' | 'PROCEEDS';
+
+export interface ScheduleFaWorking {
+  ticker: string;
+  kind: ScheduleFaWorkingKind;
+  date: string;
+  quantity: number | null;
+  price: number | null;
+  usd: number;
+  rate: number | null;
+  rateDate: string | null;
+  inr: number | null;
+}
+
+export interface ScheduleFaRow {
+  ticker: string;
+  countryName: string;
+  countryCode: string;
+  entityName: string;
+  acquiredOn: string | null;
+  initialValueUsd: number;
+  initialValueInr: number;
+  peakValueUsd: number | null;
+  peakValueInr: number | null;
+  peakDate: string | null;
+  closingQuantity: number;
+  closingValueUsd: number;
+  closingValueInr: number;
+  dividendsUsd: number;
+  dividendsInr: number;
+  proceedsUsd: number;
+  proceedsInr: number;
+  flags: {
+    missingFx: boolean;
+    missingPrices: boolean;
+    staleFx: boolean;
+    syntheticAcquisition: boolean;
+  };
+}
+
+export interface ScheduleFaReport {
+  clientId: string;
+  clientName: string;
+  calendarYear: number;
+  /** YYYY-MM-DD */
+  periodStart: string;
+  periodEnd: string;
+  /** The year has not ended; closing figures are as of periodEnd. */
+  provisional: boolean;
+  availableYears: number[];
+  hasSyntheticAcquisitionDates: boolean;
+  rows: ScheduleFaRow[];
+  totals: {
+    initialValueInr: number;
+    closingValueInr: number;
+    dividendsInr: number;
+    proceedsInr: number;
+  };
+  workings: ScheduleFaWorking[];
+  fx: { latestDate: string | null; sourceUrl: string };
+}
+
+export interface FxTableStatus {
+  pair: string;
+  count: number;
+  firstDate: string | null;
+  latestDate: string | null;
+  manualCount: number;
+  sourceUrl: string;
+}
+
+export interface FxSyncResult {
+  added: number;
+  updated: number;
+  skippedManual: number;
+  latestDate: string | null;
 }

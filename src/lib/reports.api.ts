@@ -5,6 +5,9 @@ import {
   CapitalGainsReport,
   FamilyFeeInvoice,
   InvoiceableFamily,
+  ScheduleFaReport,
+  FxTableStatus,
+  FxSyncResult,
 } from '@/types/reports';
 import type { Market } from './market-scope';
 
@@ -75,6 +78,40 @@ export const reportsApi = {
     const res = await apiClient
       .getClient()
       .get<number[]>(`/reports/capital-gains/${clientId}/years`);
+    return res.data;
+  },
+
+  /**
+   * ITR Schedule FA Table A3 for one US-book client. `year` is the CALENDAR
+   * year; omitted means the current one (provisional until 31-December).
+   */
+  async scheduleFa(clientId: string, year?: number): Promise<ScheduleFaReport> {
+    const res = await apiClient
+      .getClient()
+      .get<ScheduleFaReport>(`/reports/schedule-fa/${clientId}`, {
+        params: year ? { year } : {},
+      });
+    return res.data;
+  },
+
+  /**
+   * Records a security's 31-Jan-2018 FMV for s.112A grandfathering — per share
+   * as quoted that day; the engine adjusts it for any later split.
+   */
+  async setFmv2018(symbol: string, fmv: number): Promise<{ symbol: string; fmv: number }> {
+    const res = await apiClient.getClient().put('/reports/tax/fmv-2018', { symbol, fmv });
+    return res.data;
+  },
+
+  /** How far the stored SBI TT buying-rate card runs. */
+  async fxStatus(): Promise<FxTableStatus> {
+    const res = await apiClient.getClient().get<FxTableStatus>('/reports/fx/usd-inr/status');
+    return res.data;
+  },
+
+  /** Pulls any new SBI cards from the archive now. */
+  async fxSync(): Promise<FxSyncResult> {
+    const res = await apiClient.getClient().post<FxSyncResult>('/reports/fx/usd-inr/sync');
     return res.data;
   },
 
