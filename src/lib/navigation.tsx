@@ -13,6 +13,7 @@ import {
   Gauge,
   Newspaper,
   CreditCard,
+  ClipboardCheck,
   type LucideIcon,
 } from 'lucide-react';
 import { isSuperAdmin, type UserRole } from '@/types';
@@ -45,6 +46,9 @@ export const navSections: NavSection[] = [
     items: [
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
       { label: 'Holdings', href: '/holdings', icon: Briefcase },
+      // Staff-only, like the API behind it: a reconciliation ends in booking
+      // trades, which a client login must not do to its own book.
+      { label: 'Reconcile Holdings', href: '/reconciliation', icon: ClipboardCheck, visible: isNotClientLogin },
     ],
   },
   {
