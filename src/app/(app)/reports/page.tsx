@@ -36,6 +36,7 @@ import {
 } from '@/components/reports/ReportGeneratorModal';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket } from '@/components/layout/MarketContext';
+import type { Market } from '@/lib/market-scope';
 import { Card, CardHeader, Badge, Button, Select, Modal, Tabs, useToast } from '@/components/ui';
 
 interface ReportTemplate {
@@ -47,17 +48,40 @@ interface ReportTemplate {
   format: 'PDF' | 'XLSX' | 'CSV' | 'PDF · XLSX';
 }
 
-/** The Reports page's three views. The two tax reports each get a tab of their own. */
+/** The Reports page's views. The tax reports each get a tab of their own. */
 type ReportsTab = 'library' | 'tax' | 'schedule-fa';
 
 /** Library tiles that open a tab rather than a dialog. */
 const TAB_FOR_PANEL: Record<string, ReportsTab> = {
   'tax-reports': 'tax',
+  'capital-gains-us': 'tax',
   'schedule-fa': 'schedule-fa',
 };
 
-/** A library tile whose report opens in a dialog instead of a toast. */
-interface PanelShortcut extends ReportTemplate {}
+/**
+ * The tabs each book offers. The tax reports are book-specific: Schedule 112A
+ * is Indian listed equity, Schedule FA is the US book's foreign holdings, so
+ * neither appears under the other book.
+ */
+const TABS_BY_MARKET: Record<Market, Array<{ value: ReportsTab; label: string }>> = {
+  INDIA: [
+    { value: 'library', label: 'Report Library' },
+    { value: 'tax', label: 'Tax Reports' },
+  ],
+  US: [
+    { value: 'library', label: 'Report Library' },
+    { value: 'tax', label: 'Capital Gains' },
+    { value: 'schedule-fa', label: 'Schedule FA' },
+  ],
+};
+
+/**
+ * A library tile whose report opens in a dialog or a tab instead of a toast.
+ * `markets` limits it to one book; absent means both.
+ */
+interface PanelShortcut extends ReportTemplate {
+  markets?: Market[];
+}
 
 /**
  * The three reports that generate through `ReportGeneratorModal`.
@@ -115,6 +139,16 @@ const panelShortcuts: PanelShortcut[] = [
     icon: <Landmark className="h-5 w-5" />,
     cadence: 'Financial year',
     format: 'PDF · XLSX',
+    markets: ['INDIA'],
+  },
+  {
+    id: 'capital-gains-us',
+    title: 'Capital Gains Statement',
+    description: 'FIFO short- and long-term gains by calendar year, on the 24-month test for an Indian resident.',
+    icon: <Landmark className="h-5 w-5" />,
+    cadence: 'Calendar year',
+    format: 'PDF · XLSX',
+    markets: ['US'],
   },
   {
     id: 'schedule-fa',
@@ -123,6 +157,7 @@ const panelShortcuts: PanelShortcut[] = [
     icon: <Globe2 className="h-5 w-5" />,
     cadence: 'Calendar year',
     format: 'PDF · XLSX',
+    markets: ['US'],
   },
   {
     id: 'fee-schedule',
@@ -155,6 +190,14 @@ export default function ReportsPage() {
   /** Which report dialog is open, by panel id. */
   const [openPanel, setOpenPanel] = useState<string | null>(null);
   const [tab, setTab] = useState<ReportsTab>('library');
+  const bookTabs = TABS_BY_MARKET[market];
+  const bookPanels = panelShortcuts.filter((p) => !p.markets || p.markets.includes(market));
+
+  // A tab the newly selected book doesn't offer falls back to the library.
+  useEffect(() => {
+    if (!TABS_BY_MARKET[market].some((t) => t.value === tab)) setTab('library');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [market]);
 
   const [fees, setFees] = useState<ClientFeeRow[]>([]);
   const [feesLoading, setFeesLoading] = useState(true);
@@ -372,17 +415,13 @@ export default function ReportsPage() {
     <>
       <div className="space-y-6">
         <Tabs
-          tabs={[
-            { value: 'library', label: 'Report Library' },
-            { value: 'tax', label: 'Tax Reports' },
-            { value: 'schedule-fa', label: 'Schedule FA' },
-          ]}
+          tabs={bookTabs}
           value={tab}
           onChange={(v) => setTab(v as ReportsTab)}
         />
 
         {tab === 'tax' && <TaxReportsPanel />}
-        {tab === 'schedule-fa' && <ScheduleFaPanel />}
+        {tab === 'schedule-fa' && market === 'US' && <ScheduleFaPanel />}
 
         {/* Templates */}
         {tab === 'library' && (
@@ -447,7 +486,7 @@ export default function ReportsPage() {
                 </div>
               </Card>
             ))}
-            {panelShortcuts.map((panel) => (
+            {bookPanels.map((panel) => (
               <Card key={panel.id} padding="md" hover className="flex flex-col">
                 <div className="flex items-start justify-between">
                   <span className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-brand-soft text-brand">
