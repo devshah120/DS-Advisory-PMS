@@ -39,9 +39,25 @@ const txMeta: Record<string, { tone: any; label: string }> = {
   cash_deposit: { tone: 'info', label: 'Deposit' },
   cash_withdrawal: { tone: 'warning', label: 'Withdrawal' },
   fees: { tone: 'warning', label: 'Fees' },
+  // Non-cash corporate-action lots, written by the demerger engine.
+  demerger_allotment: { tone: 'info', label: 'Demerger allotment' },
+  demerger_cost_adjustment: { tone: 'neutral', label: 'Demerger cost split' },
 };
 
 type View = 'all' | 'trades' | 'income' | 'flows';
+
+/**
+ * Rows a demerger wrote: its lot transfers, and the sale of a fractional
+ * entitlement (the only SELL the engine writes). The API refuses to edit or
+ * delete them, because changing one half-undoes the scheme; they change only
+ * through the demerger itself, in the Event Center.
+ */
+const isDemergerRow = (r: { type: string; corporateActionId?: string | null }) =>
+  r.type === 'demerger_allotment' ||
+  r.type === 'demerger_cost_adjustment' ||
+  (r.type === 'sell' && !!r.corporateActionId);
+
+const DEMERGER_LOCK = 'Written by a demerger. Amend or roll back the demerger in the Event Center.';
 
 export default function TransactionsPage() {
   const router = useRouter();
@@ -203,13 +219,17 @@ export default function TransactionsPage() {
             ? `${ids.length - deleted} were already removed elsewhere.`
             : 'Affected clients’ returns have been recalculated.',
       });
-    } catch {
+    } catch (err: any) {
       // Nothing is removed from the list on failure — the selection stays
-      // ticked so the operator can retry the same rows.
+      // ticked so the operator can retry the same rows. The API's reason is
+      // shown when it gives one: a refusal (a booked demerger's window) is not
+      // something a retry fixes.
+      const reason = err?.response?.data?.message;
       toast({
         tone: 'error',
         title: 'Delete failed',
-        description: 'No transactions were removed. Please try again.',
+        description:
+          typeof reason === 'string' ? `No transactions were removed. ${reason}` : 'No transactions were removed. Please try again.',
       });
     } finally {
       setDeleting(false);
@@ -238,7 +258,12 @@ export default function TransactionsPage() {
     meta: true,
     align: 'right',
     accessor: () => '',
-    render: (r) => (
+    render: (r) =>
+      isDemergerRow(r) ? (
+        <Badge tone="neutral" title={DEMERGER_LOCK}>
+          Demerger
+        </Badge>
+      ) : (
       <Button
         variant="ghost"
         size="sm"
@@ -253,7 +278,7 @@ export default function TransactionsPage() {
       >
         Edit
       </Button>
-    ),
+      ),
   };
 
   const columns: Column<TxRow>[] = [
@@ -533,7 +558,7 @@ export default function TransactionsPage() {
                   are per-entry by nature, and one form applied to a selection
                   would overwrite twelve real figures with one.
                 */}
-                {rows.length === 1 && (
+                {rows.length === 1 && !isDemergerRow(rows[0]) && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -547,6 +572,8 @@ export default function TransactionsPage() {
                   variant="danger"
                   size="sm"
                   leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                  disabled={rows.some(isDemergerRow)}
+                  title={rows.some(isDemergerRow) ? DEMERGER_LOCK : undefined}
                   onClick={() => setPending({ rows, clear })}
                 >
                   Delete

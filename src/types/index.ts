@@ -192,7 +192,8 @@ export interface HoldingsAsOfPosition {
   closingPrice: number;
   /** The session `closingPrice` is the close of; null when there is no price history. */
   priceDate: string | null;
-  priceStatus: 'live' | 'close' | 'stale' | 'missing';
+  /** `unlisted`: a demerged company before its listing day, carried at apportioned cost. */
+  priceStatus: 'live' | 'close' | 'stale' | 'missing' | 'unlisted';
   marketValue: number;
   unrealizedPnL: number;
   unrealizedPnLPercent: number;
@@ -220,7 +221,7 @@ export interface HoldingsAsOf {
     ticker: string;
     displayTicker: string;
     priceDate: string | null;
-    priceStatus: 'stale' | 'missing';
+    priceStatus: 'stale' | 'missing' | 'unlisted';
   }>;
 }
 
@@ -304,6 +305,8 @@ export interface Transaction {
   date: Date;
   description?: string;
   reference?: string;
+  /** Set on rows a corporate action wrote. A demerger's rows are not editable here. */
+  corporateActionId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

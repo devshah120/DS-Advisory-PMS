@@ -372,9 +372,11 @@ function clientPositionRowsFor(
  */
 function priceExceptionNotes(statement: HoldingsAsOf): string[] {
   return statement.priceExceptions.map((e) =>
-    e.priceStatus === 'stale' && e.priceDate
-      ? `${e.displayTicker}: no close available for this date; valued at its last available close (${formatStatementDate(e.priceDate)}).`
-      : `${e.displayTicker}: no market price available for this date; valued at cost.`
+    e.priceStatus === 'unlisted'
+      ? `${e.displayTicker}: allotted in a demerger and not yet listed on this date; valued at its apportioned cost.`
+      : e.priceStatus === 'stale' && e.priceDate
+        ? `${e.displayTicker}: no close available for this date; valued at its last available close (${formatStatementDate(e.priceDate)}).`
+        : `${e.displayTicker}: no market price available for this date; valued at cost.`
   );
 }
 

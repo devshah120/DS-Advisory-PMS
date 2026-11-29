@@ -21,6 +21,8 @@ import { PortfolioEvent, PortfolioEventType } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { Badge, Button, DataTable, useToast, type Column } from '@/components/ui';
 import { exportToCsv } from '@/components/ui';
+import { DemergerPanel } from '@/components/events/DemergerPanel';
+import { useSession } from '@/components/layout/SessionContext';
 
 const TYPE_META: Record<
   PortfolioEventType,
@@ -292,6 +294,10 @@ export default function EventCenterPage() {
   });
 
   const { toast } = useToast();
+  // Booking a demerger rewrites cost basis firm-wide, so the API allows it to
+  // admins only; the form is hidden from everyone else rather than refused.
+  const { role } = useSession();
+  const canManageDemergers = role === 'super_admin' || role === 'admin';
   const [events, setEvents] = useState<PortfolioEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -472,6 +478,10 @@ export default function EventCenterPage() {
   return (
     <>
       <div className="space-y-4">
+        {marketReady && (
+          <DemergerPanel market={market} currency={currency} canManage={canManageDemergers} />
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2">
             {TYPE_FILTERS.map((f) => (
