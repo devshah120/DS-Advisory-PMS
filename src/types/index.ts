@@ -540,6 +540,7 @@ export type PortfolioEventType =
   | 'RIGHTS'
   | 'MERGER'
   | 'TICKER_CHANGE'
+  | 'DEMERGER'
   | 'OTHER_CORPORATE_ACTION';
 
 export interface PortfolioEvent {

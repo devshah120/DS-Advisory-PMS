@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * The Event Center's demerger desk: every scheme of arrangement on record for
- * the selected book, what it did to each client's lots, and (for admins) the
- * form that books a new one, amends one, or rolls one back.
+ * The Event Center's demerger desk. Demergers are rows in the Event Center
+ * table (`demergerToEvent`); this file holds what sits behind them: the detail
+ * window a row click opens (every client's lots, Amend and Roll back for
+ * admins), the New demerger form, and the rollback confirmation.
  *
  * The form is preview-first. Execute stays disabled until the exact terms on
  * screen have been previewed, because a demerger rewrites cost basis across
@@ -11,8 +12,8 @@
  * number boxes. The preview shows each client's lots, with their acquisition
  * dates, before anything is written.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, GitBranch, Pencil, Plus, RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Pencil, RotateCcw } from 'lucide-react';
 import {
   demergersApi,
   type DemergerClientLine,
@@ -23,7 +24,8 @@ import {
 } from '@/lib/demergers.api';
 import { displayTicker, type Market } from '@/lib/market-scope';
 import { cn, formatCurrency, formatDate, formatNumber } from '@/lib/utils';
-import { Badge, Button, Card, CardHeader, Input, Modal, Textarea, useToast } from '@/components/ui';
+import { Badge, Button, Input, Modal, Textarea, useToast } from '@/components/ui';
+import type { PortfolioEvent } from '@/types';
 
 const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral' | 'info'> = {
   PROCESSED: 'success',
@@ -450,33 +452,38 @@ function DemergerFormModal({
   );
 }
 
-// ── The panel ───────────────────────────────────────────────────────────────
+// ── The desk: the modals the Event Center table drives ─────────────────────
 
-export function DemergerPanel({ market, currency, canManage }: { market: Market; currency: string; canManage: boolean }) {
+/**
+ * Everything behind a demerger row in the Event Center table: the detail
+ * window a row click opens (every client's lots, plus Amend and Roll back for
+ * admins), the New demerger form, and the rollback confirmation. The page owns
+ * which demerger is open and reloads its rows through `onChanged`.
+ */
+export function DemergerDesk({
+  market,
+  currency,
+  canManage,
+  selected,
+  onCloseSelected,
+  creating,
+  onCloseCreate,
+  onChanged,
+}: {
+  market: Market;
+  currency: string;
+  canManage: boolean;
+  selected: DemergerRecord | null;
+  onCloseSelected: () => void;
+  creating: boolean;
+  onCloseCreate: () => void;
+  onChanged: () => void;
+}) {
   const { toast } = useToast();
-  const [items, setItems] = useState<DemergerRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<DemergerRecord | null>(null);
   const [rollingBack, setRollingBack] = useState<DemergerRecord | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      setItems(await demergersApi.list(market));
-    } catch {
-      toast({ tone: 'error', title: 'Failed to load demergers' });
-    } finally {
-      setLoading(false);
-    }
-  }, [market, toast]);
-
-  useEffect(() => {
-    setLoading(true);
-    void load();
-  }, [load]);
 
   const confirmRollback = async () => {
     if (!rollingBack) return;
@@ -490,7 +497,8 @@ export function DemergerPanel({ market, currency, canManage }: { market: Market;
       });
       setRollingBack(null);
       setReason('');
-      await load();
+      onCloseSelected();
+      onChanged();
     } catch (err) {
       toast({ tone: 'error', title: 'Rollback refused', description: apiError(err, 'Nothing was changed.') });
     } finally {
@@ -498,111 +506,66 @@ export function DemergerPanel({ market, currency, canManage }: { market: Market;
     }
   };
 
-  // Hidden for a non-admin when there is nothing to show: the calendar below is the page.
-  if (!loading && items.length === 0 && !canManage) return null;
-
+  const d = selected;
   return (
-    <Card padding="md">
-      <CardHeader
-        title={
-          <span className="inline-flex items-center gap-2">
-            <GitBranch className="h-4 w-4 text-ink-tertiary" />
-            Demergers
-          </span>
+    <>
+      <Modal
+        isOpen={!!d && !editing && !rollingBack}
+        onClose={onCloseSelected}
+        size="2xl"
+        title={d ? `Demerger — ${displayTicker(d.parentSymbol)} → ${displayTicker(d.parentSymbolAfter)} + ${displayTicker(d.resultingSymbol)}` : ''}
+        description={
+          d
+            ? `Record ${formatDate(d.recordDate)} · Listed ${d.listingDate ? formatDate(d.listingDate) : 'not yet'} · ` +
+              `cost ${formatNumber(d.parentCostPct, 2)}% / ${formatNumber(d.resultingCostPct, 2)}% · ${formatNumber(d.entitlementRatio, 4)}:1`
+            : undefined
         }
-        subtitle="Schemes of arrangement: cost apportionment, parent renames and resulting-company lots, booked firm-wide"
-        action={
-          canManage ? (
-            <Button
-              size="sm"
-              leftIcon={<Plus className="h-3.5 w-3.5" />}
-              onClick={() => {
-                setEditing(null);
-                setFormOpen(true);
-              }}
-            >
-              New demerger
-            </Button>
+        footer={
+          d && canManage ? (
+            <div className="flex w-full justify-end gap-2">
+              {d.status === 'PROCESSED' && (
+                <Button variant="ghost" leftIcon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => setRollingBack(d)}>
+                  Roll back
+                </Button>
+              )}
+              <Button variant="outline" leftIcon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEditing(d)}>
+                Amend
+              </Button>
+            </div>
           ) : undefined
         }
-      />
-
-      <div className="mt-4 divide-y divide-border">
-        {loading && <p className="py-3 text-[13px] text-ink-tertiary">Loading…</p>}
-        {!loading && items.length === 0 && (
-          <p className="py-3 text-[13px] text-ink-tertiary">No demergers recorded for this book.</p>
-        )}
-        {items.map((d) => {
-          const open = expanded === d.id;
-          const booked = d.status === 'PROCESSED';
-          return (
-            <div key={d.id} className="py-3">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <button
-                  className="inline-flex min-w-0 items-center gap-2 text-left"
-                  onClick={() => setExpanded(open ? null : d.id)}
-                >
-                  {open ? <ChevronDown className="h-4 w-4 shrink-0 text-ink-tertiary" /> : <ChevronRight className="h-4 w-4 shrink-0 text-ink-tertiary" />}
-                  <span className="font-semibold text-ink">
-                    {displayTicker(d.parentSymbol)} → {displayTicker(d.parentSymbolAfter)} + {displayTicker(d.resultingSymbol)}
-                  </span>
-                </button>
-                <Badge tone={STATUS_TONE[d.status] ?? 'warning'} dot>
-                  {label(d.status)}
-                </Badge>
-                <span className="text-[13px] text-ink-secondary tabular-nums">
-                  Record {formatDate(d.recordDate)} · Listed {d.listingDate ? formatDate(d.listingDate) : 'not yet'} ·{' '}
-                  {formatNumber(d.parentCostPct, 2)}% / {formatNumber(d.resultingCostPct, 2)}% · {formatNumber(d.entitlementRatio, 4)}:1 ·{' '}
-                  {d.clients.filter((c) => c.status === 'APPLIED').length} client(s)
-                </span>
-                {canManage && (
-                  <span className="ml-auto inline-flex gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      leftIcon={<Pencil className="h-3.5 w-3.5" />}
-                      onClick={() => {
-                        setEditing(d);
-                        setFormOpen(true);
-                      }}
-                    >
-                      Amend
-                    </Button>
-                    {booked && (
-                      <Button size="sm" variant="ghost" leftIcon={<RotateCcw className="h-3.5 w-3.5" />} onClick={() => setRollingBack(d)}>
-                        Roll back
-                      </Button>
-                    )}
-                  </span>
-                )}
-              </div>
-
-              {d.status === 'FAILED' && d.notes && <p className="mt-2 text-[13px] text-danger">{d.notes}</p>}
-
-              {open && (
-                <div className="mt-3 space-y-3 pl-6">
-                  {(d.renamedParentCompany || d.resultingCompany) && (
-                    <p className="text-[13px] text-ink-secondary">
-                      {d.parentCompany ?? displayTicker(d.parentSymbol)}
-                      {d.renamedParentCompany ? ` continues as ${d.renamedParentCompany}` : ''}
-                      {d.resultingCompany ? `; resulting company ${d.resultingCompany}` : ''}.
-                    </p>
-                  )}
-                  <ClientLines clients={d.clients} parentAfter={d.parentSymbolAfter} resulting={d.resultingSymbol} currency={currency} />
-                </div>
-              )}
+      >
+        {d && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-secondary">
+              <Badge tone={STATUS_TONE[d.status] ?? 'warning'} dot>
+                {label(d.status)}
+              </Badge>
+              <span>
+                {d.parentCompany ?? displayTicker(d.parentSymbol)}
+                {d.renamedParentCompany ? ` continues as ${d.renamedParentCompany}` : ''}
+                {d.resultingCompany ? `; resulting company ${d.resultingCompany}` : ''}.
+              </span>
             </div>
-          );
-        })}
-      </div>
+            {d.status === 'FAILED' && d.notes && <p className="text-[13px] text-danger">{d.notes}</p>}
+            <ClientLines clients={d.clients} parentAfter={d.parentSymbolAfter} resulting={d.resultingSymbol} currency={currency} />
+          </div>
+        )}
+      </Modal>
 
       <DemergerFormModal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
+        open={creating || !!editing}
+        onClose={() => {
+          setEditing(null);
+          onCloseCreate();
+        }}
         market={market}
         currency={currency}
         editing={editing}
-        onDone={load}
+        onDone={() => {
+          onCloseSelected();
+          onChanged();
+        }}
       />
 
       <Modal
@@ -623,6 +586,46 @@ export function DemergerPanel({ market, currency, canManage }: { market: Market;
       >
         <Input label="Reason" placeholder="e.g. wrong cost split" value={reason} onChange={(e) => setReason(e.target.value)} />
       </Modal>
-    </Card>
+    </>
   );
+}
+
+/** A demerger as an Event Center table row, so it sits with every other event. */
+export function demergerToEvent(d: DemergerRecord, today: string): PortfolioEvent | null {
+  // Cancelled and rejected schemes describe nothing that happened to a book.
+  if (d.status === 'CANCELLED' || d.status === 'REJECTED') return null;
+  const holders = d.clients
+    .filter((c) => c.status !== 'REVERSED')
+    .map((c) => ({
+      clientId: c.clientId,
+      clientName: c.clientName,
+      quantity: c.parentShares,
+      annualAmount: null,
+      estimatedAmount: null,
+    }))
+    .sort((a, b) => b.quantity - a.quantity);
+
+  return {
+    ticker: d.parentSymbol,
+    company: d.parentCompany ?? displayTicker(d.parentSymbol),
+    clientCount: holders.length,
+    type: 'DEMERGER',
+    code: 'M',
+    corporateActionId: d.id,
+    corporateActionStatus: d.status,
+    detail: `${formatNumber(d.parentCostPct, 2)}% / ${formatNumber(d.resultingCostPct, 2)}%`,
+    source: 'demerger',
+    label: `Demerger → ${displayTicker(d.parentSymbolAfter)} + ${displayTicker(d.resultingSymbol)}`,
+    date: d.recordDate,
+    status: d.status === 'PROCESSED' ? 'Processed' : d.recordDate > today ? 'Upcoming' : 'Not processed',
+    declaredAmount: null,
+    market: d.market,
+    watchlistOnly: false,
+    dividendRate: null,
+    payoutsPerYear: null,
+    holders,
+    totalQuantity: holders.reduce((s, h) => s + h.quantity, 0),
+    totalAnnualAmount: null,
+    totalEstimatedAmount: null,
+  };
 }

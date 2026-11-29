@@ -12,6 +12,8 @@ import {
   Combine,
   Tag,
   FileText,
+  GitBranch,
+  Plus,
 } from 'lucide-react';
 import { eventsApi } from '@/lib/events.api';
 import { formatCurrency, formatDate, formatNumber, cn } from '@/lib/utils';
@@ -21,7 +23,8 @@ import { PortfolioEvent, PortfolioEventType } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { Badge, Button, DataTable, useToast, type Column } from '@/components/ui';
 import { exportToCsv } from '@/components/ui';
-import { DemergerPanel } from '@/components/events/DemergerPanel';
+import { DemergerDesk, demergerToEvent } from '@/components/events/DemergerPanel';
+import { demergersApi, type DemergerRecord } from '@/lib/demergers.api';
 import { useSession } from '@/components/layout/SessionContext';
 
 const TYPE_META: Record<
@@ -40,6 +43,7 @@ const TYPE_META: Record<
   RIGHTS: { label: 'Rights Issue', icon: Ticket, tone: 'warning' },
   MERGER: { label: 'Merger / Acquisition', icon: Combine, tone: 'warning' },
   TICKER_CHANGE: { label: 'Ticker Change', icon: Tag, tone: 'neutral' },
+  DEMERGER: { label: 'Demerger', icon: GitBranch, tone: 'warning' },
   OTHER_CORPORATE_ACTION: { label: 'Corporate Action', icon: FileText, tone: 'neutral' },
 };
 
@@ -59,6 +63,7 @@ const TYPE_FILTERS: Array<{ value: PortfolioEventType | 'ALL'; label: string }> 
   { value: 'RIGHTS', label: 'Rights' },
   { value: 'MERGER', label: 'M&A' },
   { value: 'TICKER_CHANGE', label: 'Ticker Changes' },
+  { value: 'DEMERGER', label: 'Demergers' },
   { value: 'OTHER_CORPORATE_ACTION', label: 'Other' },
 ];
 
@@ -163,6 +168,11 @@ function HolderBreakdown({ event, currency }: {
       {event.type === 'SPLIT' && (
         <p className="mb-2 text-xs text-ink-tertiary">
           A split changes share counts, not cash. Quantities shown are pre-split.
+        </p>
+      )}
+      {event.type === 'DEMERGER' && (
+        <p className="mb-2 text-xs text-ink-tertiary">
+          Shares held on the record date. Click the row for each client&apos;s lots.
         </p>
       )}
       {isDividend && !hasAmounts && !isDeclared && (
@@ -302,10 +312,28 @@ export default function EventCenterPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [typeFilter, setTypeFilter] = useState<PortfolioEventType | 'ALL'>('ALL');
+  const [demergers, setDemergers] = useState<DemergerRecord[]>([]);
+  const [openDemerger, setOpenDemerger] = useState<DemergerRecord | null>(null);
+  const [creatingDemerger, setCreatingDemerger] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setEvents(await eventsApi.forHoldings(market));
+      // Demergers are listed with every other event. They come from their own
+      // endpoint because a booked scheme stays on the calendar (its lots are
+      // the record), where a booked past dividend drops off.
+      const [calendar, schemes] = await Promise.all([
+        eventsApi.forHoldings(market),
+        demergersApi.list(market).catch(() => [] as DemergerRecord[]),
+      ]);
+      const today = new Date().toISOString().slice(0, 10);
+      const schemeIds = new Set(schemes.map((d) => d.id));
+      const rows = [
+        // The calendar can also carry an unbooked demerger; the scheme's own row replaces it.
+        ...calendar.filter((e) => !e.corporateActionId || !schemeIds.has(e.corporateActionId)),
+        ...schemes.map((d) => demergerToEvent(d, today)).filter((e): e is PortfolioEvent => e !== null),
+      ].sort((a, b) => a.date.localeCompare(b.date));
+      setDemergers(schemes);
+      setEvents(rows);
     } catch {
       toast({ tone: 'error', title: 'Failed to load the event calendar' });
     } finally {
@@ -378,6 +406,8 @@ export default function EventCenterPage() {
                 meta.tone === 'brand' && 'bg-brand-soft text-brand',
                 meta.tone === 'success' && 'bg-success-soft text-success',
                 meta.tone === 'info' && 'bg-info-soft text-[#0369a1]',
+                meta.tone === 'warning' && 'bg-warning-soft text-[#b45309]',
+                meta.tone === 'neutral' && 'bg-surface-3 text-ink-secondary',
               )}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -404,6 +434,17 @@ export default function EventCenterPage() {
       accessor: (e) => e.totalAnnualAmount ?? e.totalEstimatedAmount ?? 0,
       align: 'right',
       render: (e) => {
+        if (e.type === 'DEMERGER') {
+          const d = demergers.find((x) => x.id === e.corporateActionId);
+          return (
+            <div className="leading-tight">
+              <p className="tabular-nums font-medium text-ink">{e.detail}</p>
+              <p className="text-xs text-ink-tertiary">
+                cost split{d ? ` · ${formatNumber(d.entitlementRatio, 4)}:1` : ''}
+              </p>
+            </div>
+          );
+        }
         if (e.type !== 'DIVIDEND') {
           // Splits carry a ratio in the label already; earnings carry no amount.
           return <span className="text-ink-tertiary">—</span>;
@@ -478,10 +519,6 @@ export default function EventCenterPage() {
   return (
     <>
       <div className="space-y-4">
-        {marketReady && (
-          <DemergerPanel market={market} currency={currency} canManage={canManageDemergers} />
-        )}
-
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2">
             {TYPE_FILTERS.map((f) => (
@@ -500,15 +537,27 @@ export default function EventCenterPage() {
             ))}
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            loading={refreshing}
-            onClick={handleRefresh}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-          >
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </Button>
+          <div className="flex gap-2">
+            {canManageDemergers && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCreatingDemerger(true)}
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+              >
+                New demerger
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              loading={refreshing}
+              onClick={handleRefresh}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            >
+              {refreshing ? 'Refreshing…' : 'Refresh'}
+            </Button>
+          </div>
         </div>
 
         <DataTable
@@ -516,6 +565,12 @@ export default function EventCenterPage() {
           data={filtered}
           loading={loading}
           rowKey={(e) => `${e.ticker}-${e.type}-${e.label}-${e.date}`}
+          // A demerger row opens its client-by-client lots (and, for admins,
+          // Amend / Roll back). Other rows have nothing behind them to open.
+          onRowClick={(e) => {
+            if (e.type !== 'DEMERGER') return;
+            setOpenDemerger(demergers.find((d) => d.id === e.corporateActionId) ?? null);
+          }}
           searchPlaceholder="Search by symbol or company…"
           searchKeys={(e) => `${e.ticker} ${e.company}`}
           pageSize={10}
@@ -577,6 +632,17 @@ export default function EventCenterPage() {
           emptyDescription={`Nothing in the next ~60 days for ${meta.label} names held or watchlisted across your clients.`}
         />
       </div>
+
+      <DemergerDesk
+        market={market}
+        currency={currency}
+        canManage={canManageDemergers}
+        selected={openDemerger}
+        onCloseSelected={() => setOpenDemerger(null)}
+        creating={creatingDemerger}
+        onCloseCreate={() => setCreatingDemerger(false)}
+        onChanged={() => void load()}
+      />
     </>
   );
 }
