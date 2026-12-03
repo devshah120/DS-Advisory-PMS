@@ -12,6 +12,7 @@ import { Client } from '@/types';
 import { useMarket } from '@/components/layout/MarketContext';
 import { Badge, Button, Card, CardHeader, EmptyState, Select, Skeleton, Tabs, useToast } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import { isMutualFundSymbol } from '@/lib/asset-class';
 
 /**
  * Tax Reports — the FIFO capital-gains statement and, for the Indian book,
@@ -235,6 +236,10 @@ export function TaxReportsPanel() {
   };
 
   const summary = report?.summary ?? null;
+  /** Funds on this year's report whose category leaves their tax treatment open. */
+  const fundsToConfirm = [...new Set((summary?.rows ?? []).map((r) => r.ticker))]
+    .filter((t) => isMutualFundSymbol(t) && report?.instruments[t] && !report.instruments[t].classified)
+    .map((t) => report!.instruments[t]);
   const rows: RealizedGainRow[] = useMemo(() => summary?.rows ?? [], [summary]);
   const est = report?.taxEstimate ?? null;
   const s112 = report?.schedule112A ?? null;
@@ -320,6 +325,22 @@ export function TaxReportsPanel() {
         {!loading && report && summary && (
           <>
             {/* Data caveats sit ABOVE the figures they affect. */}
+            {fundsToConfirm.length > 0 && (
+              <div className="flex gap-3 rounded border border-warning/30 bg-warning-soft p-4">
+                <AlertTriangle className="h-4.5 w-4.5 shrink-0 text-warning" />
+                <div className="text-[13px] leading-relaxed text-ink-secondary">
+                  <p className="mb-0.5 font-semibold text-ink">Confirm how these funds are taxed</p>
+                  <p>
+                    Their category does not fix how much equity they hold, so the usual treatment is applied.
+                    Check the scheme document before filing:{' '}
+                    {fundsToConfirm
+                      .map((i) => `${i.name} (${i.taxCategory === 'EQUITY' ? 'equity' : i.taxCategory === 'SPECIFIED_MF' ? 'debt' : 'non-equity'})`)
+                      .join('; ')}
+                    .
+                  </p>
+                </div>
+              </div>
+            )}
             {report.hasSyntheticAcquisitionDates && (
               <div className="flex gap-3 rounded border border-warning/30 bg-warning-soft p-4">
                 <AlertTriangle className="h-4.5 w-4.5 shrink-0 text-warning" />

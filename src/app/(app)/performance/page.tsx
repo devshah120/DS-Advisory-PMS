@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
 import { clientsApi } from '@/lib/clients.api';
 import { familiesApi } from '@/lib/families.api';
@@ -8,6 +8,7 @@ import { Client, Family } from '@/types';
 import { cn } from '@/lib/utils';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket, useCurrency } from '@/components/layout/MarketContext';
+import { AssetScopeSelect } from '@/components/layout/AssetScopeContext';
 import {
   Button,
   Dropdown,
@@ -236,6 +237,12 @@ export default function PerformancePage() {
     [familyId, familyState, periodState, client, currency],
   );
 
+  // The header lives in the layout and re-renders only when it looks different,
+  // so the menu reads the handler through a ref: it exports what is on screen
+  // when clicked, not what was loaded when the header last painted.
+  const exportRef = useRef(handleExport);
+  exportRef.current = handleExport;
+
   usePageHeading({
     title: 'Performance',
     subtitle: familyId
@@ -284,6 +291,9 @@ export default function PerformancePage() {
             )}
           </Select>
         )}
+        {/* Measures the whole book or one sleeve; the KPIs, matrix,
+            contributors and both exports all follow it. */}
+        {((clients && clients.length > 0) || families.length > 0) && <AssetScopeSelect />}
         {/* Both books get Export and Refresh, and both now get both formats:
             the since-inception sheet was the only subject without a PDF layout,
             and it is gone. The period sheet ships the SELECTED window and says
@@ -307,12 +317,12 @@ export default function PerformancePage() {
             {
               label: 'Download PDF',
               icon: <FileText className="h-4 w-4" />,
-              onClick: () => void handleExport('pdf'),
+              onClick: () => void exportRef.current('pdf'),
             },
             {
               label: 'Download Excel',
               icon: <FileSpreadsheet className="h-4 w-4" />,
-              onClick: () => void handleExport('xlsx'),
+              onClick: () => void exportRef.current('xlsx'),
             },
           ]}
         />

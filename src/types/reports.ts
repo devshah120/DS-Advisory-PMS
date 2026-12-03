@@ -235,7 +235,7 @@ export interface InstrumentInfo {
   isin: string | null;
   name: string;
   taxCategory: TaxCategory;
-  /** False when the category was inferred from the name rather than NSE's masters. */
+  /** False when the category is inferred, or a fund's SEBI category does not settle it. */
   classified: boolean;
 }
 

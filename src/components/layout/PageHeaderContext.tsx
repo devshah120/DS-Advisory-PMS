@@ -97,6 +97,10 @@ const actionsStateKey = (actions: ReactNode): string => {
     }
 
     walk(props.children as ReactNode, depth + 1);
+    // A Dropdown's button arrives as `trigger`, not as a child. Skipping it hid
+    // its `disabled` flipping, so the shell kept the Export button, and the
+    // handler behind it, from before the page had finished loading.
+    if (isValidElement(props.trigger)) walk(props.trigger, depth + 1);
   };
 
   walk(actions, 0);

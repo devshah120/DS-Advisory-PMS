@@ -9,6 +9,7 @@ import {
   PeriodOption,
   PeriodReturn,
   PortfolioAsOf,
+  scopeAsOf,
 } from '@/lib/portfolio-history.api';
 import {
   familyPerformanceApi,
@@ -16,6 +17,7 @@ import {
 } from '@/lib/family-performance.api';
 import { Client, Family } from '@/types';
 import { useMarket } from '@/components/layout/MarketContext';
+import { AssetScopeSelect, useAssetScope } from '@/components/layout/AssetScopeContext';
 import { isUsableRange, rangeHint, todayIso, DEFAULT_INCEPTION_ISO } from '@/lib/custom-range';
 import { cn } from '@/lib/utils';
 import { Badge, Button, Input, Modal, Select, Skeleton, useToast } from '@/components/ui';
@@ -69,6 +71,8 @@ export function PerformanceSummaryModal({
 }) {
   const { toast } = useToast();
   const { market, ready: marketReady } = useMarket();
+  // The Asset View chosen on the page: a statement of one sleeve, or the whole book.
+  const { scope } = useAssetScope();
 
   const [clients, setClients] = useState<Client[] | null>(null);
   const [families, setFamilies] = useState<Family[]>([]);
@@ -192,10 +196,12 @@ export function PerformanceSummaryModal({
                   subject.id,
                   new Date(customFrom),
                   new Date(customTo),
+                  undefined,
+                  scope,
                 )
-              : await familyPerformanceApi.periodReturn(subject.id, period);
+              : await familyPerformanceApi.periodReturn(subject.id, period, undefined, scope);
           if (!live) return;
-          setResult(fr);
+          setResult({ ...fr, scope });
           // A household statement carries its member breakdown instead of a
           // position table; there is no single as-of portfolio to fetch.
           setAsOf(null);
@@ -206,8 +212,10 @@ export function PerformanceSummaryModal({
                   subject.id,
                   new Date(customFrom),
                   new Date(customTo),
+                  undefined,
+                  scope,
                 )
-              : await portfolioHistoryApi.periodReturn(subject.id, period);
+              : await portfolioHistoryApi.periodReturn(subject.id, period, undefined, scope);
           // The closing composition, for the statement's holdings page. Its
           // absence is not fatal — the return, the flows and the benchmark are
           // fully determined without it — so a failure here still yields a
@@ -216,8 +224,8 @@ export function PerformanceSummaryModal({
             .asOf(subject.id, new Date(pr.to))
             .catch(() => null);
           if (!live) return;
-          setResult(pr);
-          setAsOf(ao);
+          setResult({ ...pr, scope });
+          setAsOf(ao ? scopeAsOf(ao, scope) : null);
         }
       } catch (e: any) {
         if (!live) return;
@@ -233,7 +241,7 @@ export function PerformanceSummaryModal({
     return () => {
       live = false;
     };
-  }, [isOpen, subject, period, customFrom, customTo]);
+  }, [isOpen, subject, period, customFrom, customTo, scope]);
 
   const subjectName = useMemo(() => {
     if (!subject) return '';
@@ -294,7 +302,7 @@ export function PerformanceSummaryModal({
         await Promise.all([import('@/lib/performancePdf'), import('@/lib/performance-insights.api')]);
 
       // The matrix and attribution pages, for the same window as the statement.
-      const insights = subject ? await loadInsights(subject, result) : undefined;
+      const insights = subject ? await loadInsights(subject, result, scope) : undefined;
 
       if (subject?.kind === 'family') {
         await downloadFamilyPerformancePdf(result as FamilyPeriodReturn, currency, insights);
@@ -372,6 +380,10 @@ export function PerformanceSummaryModal({
               because both ids are opaque cuids and are otherwise
               indistinguishable.
             */}
+            <div>
+              <span className="mb-1.5 block text-[13px] font-medium text-ink">Asset view</span>
+              <AssetScopeSelect />
+            </div>
             <Select
               label="Subject"
               helper="The mandate or household this statement is about."

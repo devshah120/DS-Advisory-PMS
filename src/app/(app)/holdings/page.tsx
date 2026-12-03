@@ -18,6 +18,7 @@ import {
   History,
   FileText,
   XCircle,
+  Landmark,
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { clientsApi } from '@/lib/clients.api';
@@ -28,6 +29,17 @@ import { classificationApi } from '@/lib/classification.api';
 import { SectorAssignCell } from '@/components/holdings/SectorAssignCell';
 import { EditPositionModal } from '@/components/holdings/EditPositionModal';
 import { ContractNoteImportModal } from '@/components/holdings/ContractNoteImportModal';
+import { MutualFundImportModal } from '@/components/holdings/MutualFundImportModal';
+import { AssetSummaryStrip } from '@/components/holdings/AssetSummaryStrip';
+import {
+  GroupedHoldingsTable,
+  HoldingsLayout,
+  HoldingsLayoutToggle,
+  SleevePill,
+  type GroupedHoldingRow,
+} from '@/components/holdings/GroupedHoldingsTable';
+import { AssetScopeSelect, useAssetScope } from '@/components/layout/AssetScopeContext';
+import { ASSET_SCOPE_LABEL, inAssetScope, isMutualFundSymbol, sleeveTotals } from '@/lib/asset-class';
 import {
   downloadClientHoldingsWorkbook,
   downloadFamilyHoldingsWorkbook,
@@ -81,6 +93,8 @@ interface SymbolRow {
   totalPnL: number;
   changePercent: number;
   accounts: number;
+  /** Share of the scoped book's market value, 0–100 — the flat list sorts on it. */
+  allocPercent: number;
 }
 
 interface ClientRow {
@@ -386,7 +400,22 @@ export default function HoldingsPage() {
   // Indian portfolio renders in rupees with lakh/crore grouping throughout.
   const { market, meta, ready: marketReady } = useMarket();
   const currency = meta.currency;
-  const [holdings, setHoldings] = useState<HoldingRow[]>([]);
+  /** Every open position in the book, before the Asset View is applied. */
+  const [allHoldings, setHoldings] = useState<HoldingRow[]>([]);
+  /**
+   * The Asset View (All / Equities / Mutual Funds). Every table, drawer and
+   * total below reads `holdings`, the scoped list, so the whole page follows
+   * the dropdown; only the asset summary strip reads `allHoldings`, because its
+   * job is to show the split itself.
+   */
+  const { scope, setScope } = useAssetScope();
+  const holdings = useMemo(
+    () => (scope === 'ALL' ? allHoldings : allHoldings.filter((h) => inAssetScope(h.ticker, scope))),
+    [allHoldings, scope],
+  );
+  /** Grouped (Equities, then Mutual Funds, with subtotals) or one flat list. */
+  const [layout, setLayout] = useState<HoldingsLayout>('grouped');
+  const grouped = scope === 'ALL' && layout === 'grouped';
   /**
    * The full client roster. /holdings alone cannot answer "who does NOT own
    * this" — a client with no position in a symbol contributes no row to it, and
@@ -453,6 +482,7 @@ export default function HoldingsPage() {
 
   // --- contract note import (bulk spreadsheet import lives on Transactions) ---
   const [contractNoteOpen, setContractNoteOpen] = useState(false);
+  const [mfImportOpen, setMfImportOpen] = useState(false);
 
   // --- delete a position ---
   // Holds the row awaiting confirmation; deleting is irreversible, so it is
@@ -686,6 +716,11 @@ export default function HoldingsPage() {
    */
   async function handleExportFamily(rows: FamilyPosition[]) {
     if (!activeFamily || !familyAggregate) return;
+    // A one-sleeve export is that sleeve's statement: weights against the
+    // sleeve's own value and no cash line (cash belongs to the whole book).
+    const sleeveValue = familyAggregate.positions
+      .filter((p) => inAssetScope(p.ticker, scope))
+      .reduce((sum, p) => sum + p.marketValue, 0);
 
     const exportRows: HoldingsExportRow[] = rows.map((p, i) => ({
       srNo: i + 1,
@@ -700,15 +735,16 @@ export default function HoldingsPage() {
       currentValue: p.marketValue,
       pl: p.unrealizedPnL,
       plPercent: p.unrealizedPnLPercent,
-      allocPercent: p.portfolioWeight,
+      allocPercent:
+        scope === 'ALL' ? p.portfolioWeight : sleeveValue > 0 ? (p.marketValue / sleeveValue) * 100 : 0,
       accounts: p.accounts,
     }));
 
     try {
       await downloadFamilyHoldingsWorkbook(
-        activeFamily.familyName,
+        scopedName(activeFamily.familyName),
         exportRows,
-        familyAggregate.totals.cashBalance,
+        scope === 'ALL' ? familyAggregate.totals.cashBalance : 0,
       );
       toast({
         tone: 'success',
@@ -718,6 +754,24 @@ export default function HoldingsPage() {
     } catch {
       toast({ tone: 'error', title: 'Could not export the family portfolio' });
     }
+  }
+
+  /** A statement's subject, naming the sleeve when the export covers one. */
+  function scopedName(name: string): string {
+    return scope === 'ALL' ? name : `${name} — ${ASSET_SCOPE_LABEL[scope]}`;
+  }
+
+  /** The open client's positions as an export, sleeve-aware like the family one. */
+  function exportClientPositions(rows: ClientPositionRow[]) {
+    if (!activeClient) return;
+    const sleeveValue = clientPositions.reduce((sum, r) => sum + r.currentValue, 0);
+    const out =
+      scope === 'ALL'
+        ? rows
+        : rows.map((r) => ({ ...r, allocPercent: sleeveValue > 0 ? (r.currentValue / sleeveValue) * 100 : 0 }));
+    downloadClientHoldingsWorkbook(scopedName(activeClient.clientName), out, scope === 'ALL' ? activeClient.cashBalance : 0)
+      .then(() => toast({ tone: 'success', title: 'Exported', description: `${rows.length} rows downloaded` }))
+      .catch(() => toast({ tone: 'error', title: 'Export failed' }));
   }
 
   const symbolRows: SymbolRow[] = useMemo(() => {
@@ -735,6 +789,7 @@ export default function HoldingsPage() {
           totalPnL: 0,
           changePercent: ((h.currentPrice - h.averageCost) / h.averageCost) * 100,
           accounts: 0,
+          allocPercent: 0,
         };
       cur.totalQuantity += h.quantity;
       cur.totalMarketValue += h.marketValue;
@@ -743,6 +798,8 @@ export default function HoldingsPage() {
       map.set(h.ticker, cur);
     });
     const rows = [...map.values()];
+    const bookValue = rows.reduce((s, r) => s + r.totalMarketValue, 0);
+    for (const r of rows) r.allocPercent = bookValue > 0 ? (r.totalMarketValue / bookValue) * 100 : 0;
     // The Indian book is discussed by company name — a manager says "Finolex
     // Cables", not "FINCABLES.NS" — so it reads as an alphabetical roster of
     // names. The US book stays ordered by conviction (largest position first).
@@ -863,6 +920,12 @@ export default function HoldingsPage() {
   // House-wide idle cash, summed per client (never per position, or a client's
   // balance would be counted once for every holding they own).
   const totalCash = clientRows.reduce((s, c) => s + c.cashBalance, 0);
+  // Sleeve values for the asset strip, from the WHOLE book whatever the view.
+  const sleeves = useMemo(
+    () => sleeveTotals(allHoldings, (h) => ({ ticker: h.ticker, value: h.marketValue, cost: h.marketValue - h.unrealizedPnL })),
+    [allHoldings],
+  );
+  const bookCash = useMemo(() => allClients.reduce((s, c) => s + (Number(c.cashBalance) || 0), 0), [allClients]);
 
   const sectorRows: SectorRow[] = useMemo(() => {
     const total = holdings.reduce((s, h) => s + h.marketValue, 0);
@@ -1241,8 +1304,13 @@ export default function HoldingsPage() {
             {r.symbol.slice(0, 4)}
           </span>
           <div>
-            <p className="font-semibold text-ink group-hover:text-brand">{r.symbol}</p>
-            <p className="max-w-[180px] truncate text-xs text-ink-tertiary">{r.company}</p>
+            <p className="flex items-center gap-1.5 font-semibold text-ink group-hover:text-brand">
+              {scope === 'ALL' && <SleevePill symbol={r.symbol} />}
+              {isMutualFundSymbol(r.symbol) ? <span className="max-w-[260px] truncate">{r.company}</span> : r.symbol}
+            </p>
+            <p className="max-w-[180px] truncate text-xs text-ink-tertiary">
+              {isMutualFundSymbol(r.symbol) ? r.symbol : r.company}
+            </p>
           </div>
           <ChevronRight className="h-4 w-4 text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100" />
         </div>
@@ -1253,6 +1321,13 @@ export default function HoldingsPage() {
     { key: 'currentPrice', header: 'Price', accessor: (r) => r.currentPrice, align: 'right', render: (r) => formatCurrency(r.currentPrice, currency) },
     { key: 'totalMarketValue', header: 'Market Value', accessor: (r) => r.totalMarketValue, align: 'right', render: (r) => <span className="font-semibold">{formatCurrency(r.totalMarketValue, currency)}</span> },
     { key: 'accounts', header: 'Accounts', accessor: (r) => r.accounts, align: 'center', defaultHidden: true },
+    {
+      key: 'allocPercent',
+      header: '% Alloc',
+      accessor: (r) => r.allocPercent,
+      align: 'right',
+      render: (r) => <span className="tabular-nums">{r.allocPercent.toFixed(2)}%</span>,
+    },
     {
       key: 'changePercent',
       header: 'Return',
@@ -2006,6 +2081,17 @@ export default function HoldingsPage() {
       subtitle: "Consolidated positions across every managed account",
       actions: (
         <div className="flex items-center gap-2">
+                  <AssetScopeSelect />
+                  {/* Mutual funds are held in the Indian book only. */}
+                  {market === 'INDIA' && (
+                    <Button
+                      variant="secondary"
+                      leftIcon={<Landmark className="h-4 w-4" />}
+                      onClick={() => setMfImportOpen(true)}
+                    >
+                      Import Mutual Funds
+                    </Button>
+                  )}
                   {/* A contract note is an Indian broker statement, so it is only offered in that book. */}
                   {market === 'INDIA' && (
                     <Button
@@ -2027,6 +2113,19 @@ export default function HoldingsPage() {
   return (
     <>
       <div className="space-y-6">
+        {/* The book by asset class. Shown once the book holds funds at all; a
+            pure-equity book has nothing to split. */}
+        {sleeves.MF.count > 0 && (
+          <AssetSummaryStrip
+            equityValue={sleeves.EQUITY.value}
+            mfValue={sleeves.MF.value}
+            cash={bookCash}
+            currency={currency}
+            scope={scope}
+            onScope={setScope}
+          />
+        )}
+
         {/* Summary */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <SummaryTile icon={<Wallet className="h-4 w-4" />} label="Total Market Value" value={formatCompactCurrency(totalMv, currency)} />
@@ -2058,10 +2157,38 @@ export default function HoldingsPage() {
             value={view}
             onChange={(v) => setView(v as typeof view)}
           />
+          {scope === 'ALL' && view === 'symbols' && <HoldingsLayoutToggle value={layout} onChange={setLayout} />}
         </div>
 
         {/* Tables */}
-        {view === 'symbols' && (
+        {view === 'symbols' && grouped && !loading && (
+          <GroupedHoldingsTable
+            rows={symbolRows.map(
+              (r): GroupedHoldingRow => {
+                const cost = r.totalMarketValue - r.totalPnL;
+                const mf = isMutualFundSymbol(r.symbol);
+                return {
+                  key: r.symbol,
+                  symbol: r.symbol,
+                  displaySymbol: mf ? r.company : r.symbol,
+                  name: r.company,
+                  detail: `${mf ? r.symbol : r.company} · ${r.accounts} account${r.accounts === 1 ? '' : 's'}`,
+                  quantity: r.totalQuantity,
+                  avgCost: r.totalQuantity ? cost / r.totalQuantity : 0,
+                  costBasis: cost,
+                  price: r.currentPrice,
+                  value: r.totalMarketValue,
+                };
+              },
+            )}
+            currency={currency}
+            layout="grouped"
+            onRowClick={(key) => setActiveSymbol(symbolRows.find((r) => r.symbol === key) ?? null)}
+            emptyText="Add your first position to populate holdings."
+          />
+        )}
+
+        {view === 'symbols' && !(grouped && !loading) && (
           <DataTable
             columns={symbolColumns}
             data={symbolRows}
@@ -2359,10 +2486,47 @@ export default function HoldingsPage() {
                   </div>
                 </div>
 
-                {/* Merged positions */}
+                {/* Merged positions — grouped by asset class on the whole
+                    book, or the selected sleeve alone. */}
+                {scope === 'ALL' && (
+                  <div className="flex items-center justify-end gap-2">
+                    <HoldingsLayoutToggle value={layout} onChange={setLayout} />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      leftIcon={<Download className="h-3.5 w-3.5" />}
+                      onClick={() => void handleExportFamily(familyAggregate.positions)}
+                    >
+                      Export
+                    </Button>
+                  </div>
+                )}
+                {scope === 'ALL' && (
+                  <GroupedHoldingsTable
+                    rows={familyAggregate.positions.map(
+                      (p): GroupedHoldingRow => ({
+                        key: p.ticker,
+                        symbol: p.ticker,
+                        displaySymbol: isMutualFundSymbol(p.ticker) ? p.company : p.displayTicker,
+                        name: p.company,
+                        detail: `${isMutualFundSymbol(p.ticker) ? p.ticker : p.company} · ${p.accounts} account${p.accounts === 1 ? '' : 's'}`,
+                        quantity: p.quantity,
+                        avgCost: p.averageCost,
+                        costBasis: p.costBasis,
+                        price: p.currentPrice,
+                        value: p.marketValue,
+                      }),
+                    )}
+                    currency={currency}
+                    layout={layout}
+                    cash={familyAggregate.totals.cashBalance}
+                    emptyText="No member of this family holds an open position yet."
+                  />
+                )}
+                {scope !== 'ALL' && (
                 <DataTable
                   columns={familyPositionColumns}
-                  data={familyAggregate.positions}
+                  data={familyAggregate.positions.filter((p) => inAssetScope(p.ticker, scope))}
                   rowKey={(r) => r.ticker}
                   searchPlaceholder="Search the family's positions…"
                   emptyTitle="No open positions"
@@ -2371,6 +2535,7 @@ export default function HoldingsPage() {
                     void handleExportFamily(rows);
                   }}
                 />
+                )}
               </>
             )}
           </div>
@@ -2457,6 +2622,45 @@ export default function HoldingsPage() {
               </div>
             </div>
 
+            {scope === 'ALL' && (
+              <div className="flex items-center justify-end gap-2">
+                <HoldingsLayoutToggle value={layout} onChange={setLayout} />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  leftIcon={<Download className="h-3.5 w-3.5" />}
+                  onClick={() => exportClientPositions(clientPositions)}
+                >
+                  Export
+                </Button>
+              </div>
+            )}
+
+            {scope === 'ALL' && (
+              <GroupedHoldingsTable
+                rows={clientPositions.map(
+                  (r): GroupedHoldingRow => ({
+                    key: r.id,
+                    symbol: r.symbol,
+                    displaySymbol: isMutualFundSymbol(r.symbol) ? r.name : r.symbol,
+                    name: r.name,
+                    detail: isMutualFundSymbol(r.symbol) ? r.symbol : r.name,
+                    quantity: r.quantity,
+                    avgCost: r.averageCostBasis,
+                    costBasis: r.costBasisTotal,
+                    price: r.lastPrice,
+                    value: r.currentValue,
+                  }),
+                )}
+                currency={currency}
+                layout={layout}
+                cash={activeClient.cashBalance}
+                onRowClick={(key) => setActiveLotPosition(clientPositions.find((r) => r.id === key) ?? null)}
+                emptyText="This client has no open positions."
+              />
+            )}
+
+            {scope !== 'ALL' && (
             <DataTable
               columns={clientPositionColumns}
               onRowClick={(r) => setActiveLotPosition(r)}
@@ -2464,20 +2668,11 @@ export default function HoldingsPage() {
               rowKey={(r) => r.id}
               pageSize={20}
               searchPlaceholder="Search symbols or names…"
-              onExport={(rows) => {
-                downloadClientHoldingsWorkbook(activeClient.clientName, rows, activeClient.cashBalance)
-                  .then(() =>
-                    toast({
-                      tone: 'success',
-                      title: 'Exported',
-                      description: `${rows.length} rows downloaded`,
-                    })
-                  )
-                  .catch(() => toast({ tone: 'error', title: 'Export failed' }));
-              }}
+              onExport={(rows) => exportClientPositions(rows)}
               emptyTitle="No positions"
               emptyDescription="This client has no open positions."
             />
+            )}
           </div>
         )}
       </Drawer>
@@ -2826,6 +3021,12 @@ export default function HoldingsPage() {
       <ContractNoteImportModal
         isOpen={contractNoteOpen}
         onClose={() => setContractNoteOpen(false)}
+        clients={allClients}
+        onImported={loadHoldings}
+      />
+      <MutualFundImportModal
+        isOpen={mfImportOpen}
+        onClose={() => setMfImportOpen(false)}
         clients={allClients}
         onImported={loadHoldings}
       />

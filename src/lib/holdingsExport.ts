@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { applyWorkbookFont } from './excelFont';
 import { marketApi, type MarketCapQuote } from './market.api';
+import { isMutualFundSymbol } from './asset-class';
 
 /**
  * One position as it appears in a client's holdings export. Mirrors the
@@ -191,6 +192,8 @@ const CAP_BANDS = [
 const COMMODITIES = 'Commodities';
 const ETF = 'ETF';
 const COMMODITY_SLICE = { label: COMMODITIES, color: 'DDB892' };
+const MUTUAL_FUNDS = 'Mutual Funds';
+const MF_SLICE = { label: MUTUAL_FUNDS, color: '8FBC9A' };
 const FUND_SLICE = { label: ETF, color: 'CCB974' };
 const UNCLASSIFIED_SLICE = { label: 'Unclassified', color: '8C8C8C' };
 
@@ -225,6 +228,7 @@ type CapBucket =
   | (typeof CAP_BANDS)[number]['label']
   | typeof COMMODITIES
   | typeof ETF
+  | typeof MUTUAL_FUNDS
   | 'Unclassified';
 
 /** Which band set a quote is measured against: dollars for US listings, crore otherwise. */
@@ -243,6 +247,9 @@ function bandBasis(quote: MarketCapQuote | undefined): 'USD' | 'INR' {
  * "$50bn and above", so $10bn exactly is mid and $50bn exactly is large.
  */
 function capBucketOf(row: HoldingsExportRow, quote: MarketCapQuote | undefined): CapBucket {
+  // Before the commodity test: a gold fund of funds is still a mutual fund here,
+  // the same side of the book the Asset View puts it on.
+  if (isMutualFundSymbol(capKey(row))) return MUTUAL_FUNDS;
   if (isCommodityFund(row, quote)) return COMMODITIES;
   if (isFund(row, quote)) return ETF;
 
@@ -297,7 +304,7 @@ function buildMarketCapSlices(
   });
 
   const slices = CAP_BANDS.map((b) => slice(b.label, totals.get(b.label) ?? 0, b.color));
-  for (const extra of [FUND_SLICE, COMMODITY_SLICE, UNCLASSIFIED_SLICE]) {
+  for (const extra of [MF_SLICE, FUND_SLICE, COMMODITY_SLICE, UNCLASSIFIED_SLICE]) {
     const value = totals.get(extra.label as CapBucket) ?? 0;
     if (value > 0) slices.push(slice(extra.label, value, extra.color));
   }
@@ -1119,7 +1126,7 @@ function asOfSuffix(options: StatementOptions): string {
 }
 
 function slugify(name: string): string {
-  return name.replace(/\s+/g, '_').toLowerCase();
+  return name.replace(/[\s—–]+/g, '_').toLowerCase();
 }
 
 async function saveWorkbook(wb: ExcelJS.Workbook, filename: string): Promise<void> {

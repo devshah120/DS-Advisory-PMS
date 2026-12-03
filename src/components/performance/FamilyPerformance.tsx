@@ -26,6 +26,7 @@ import {
   rangeHint,
   todayIso,
 } from '@/lib/custom-range';
+import { useAssetScope } from '@/components/layout/AssetScopeContext';
 
 const pct = (v: number, dp = 1) => `${(v * 100).toFixed(dp)}%`;
 
@@ -83,6 +84,7 @@ export function FamilyPerformance({
 }) {
   const currency = useCurrency();
 
+  const { scope } = useAssetScope();
   const [period, setPeriod] = useState<string>('QTD');
   const [options, setOptions] = useState<PeriodOption[]>([]);
   const [customFrom, setCustomFrom] = useState<string>('');
@@ -187,10 +189,11 @@ export function FamilyPerformance({
                 new Date(customFrom),
                 new Date(customTo),
                 compareCode ?? undefined,
+                scope,
               )
-            : await familyPerformanceApi.periodReturn(familyId, period, compareCode ?? undefined);
+            : await familyPerformanceApi.periodReturn(familyId, period, compareCode ?? undefined, scope);
         if (cancelled) return;
-        setPeriodReturn(pr);
+        setPeriodReturn({ ...pr, scope });
       } catch (e: any) {
         if (cancelled) return;
         setError(
@@ -206,7 +209,7 @@ export function FamilyPerformance({
     return () => {
       cancelled = true;
     };
-  }, [familyId, period, customFrom, customTo, compareCode, reloadTick, refreshSignal]);
+  }, [familyId, period, customFrom, customTo, compareCode, reloadTick, refreshSignal, scope]);
 
   /** Matrix and attribution follow the loaded window, as on the client sheet. */
   useEffect(() => {
@@ -217,7 +220,7 @@ export function FamilyPerformance({
     }
     let cancelled = false;
     setInsightsLoading(true);
-    loadInsights({ kind: 'family', id: familyId }, periodReturn).then((i) => {
+    loadInsights({ kind: 'family', id: familyId }, periodReturn, scope).then((i) => {
       if (cancelled) return;
       setInsights(i);
       setInsightsLoading(false);
@@ -225,6 +228,7 @@ export function FamilyPerformance({
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [familyId, periodReturn]);
 
   useEffect(() => {

@@ -11,6 +11,7 @@ import { PageHeaderProvider, usePageHeader } from './PageHeaderContext';
 import { MarketProvider } from './MarketContext';
 import { SessionProvider } from './SessionContext';
 
+import { AssetScopeProvider } from './AssetScopeContext';
 /**
  * The persistent application chrome: sidebar, header, command palette.
  *
@@ -34,9 +35,11 @@ export default function AppShell({
   return (
     <SessionProvider>
       <MarketProvider>
-        <PageHeaderProvider>
-          <AppShellInner requireAuth={requireAuth}>{children}</AppShellInner>
-        </PageHeaderProvider>
+        <AssetScopeProvider>
+          <PageHeaderProvider>
+            <AppShellInner requireAuth={requireAuth}>{children}</AppShellInner>
+          </PageHeaderProvider>
+        </AssetScopeProvider>
       </MarketProvider>
     </SessionProvider>
   );

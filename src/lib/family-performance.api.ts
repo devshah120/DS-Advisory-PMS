@@ -1,5 +1,6 @@
 import { apiClient } from './api';
 import type { PeriodOption, PerformancePeriod } from './portfolio-history.api';
+import { AssetScope, scopeParams } from './asset-class';
 
 /**
  * Household-level performance — the same engine, the same windows and the same
@@ -78,6 +79,11 @@ export interface FamilyPeriodReturn {
   annualizedAlpha: number | null;
   /** The household's own index; differs from `benchmark.code` while comparing. */
   assignedBenchmarkCode: string | null;
+  /**
+   * The Asset View this window was measured on. Set by the sheet that loaded
+   * it, so an export states which slice of the book its figures cover.
+   */
+  scope?: AssetScope;
 
   memberCount: number;
   members: FamilyMemberPerformance[];
@@ -104,11 +110,12 @@ export const familyPerformanceApi = {
     familyId: string,
     period: PerformancePeriod,
     benchmark?: string,
+    scope?: AssetScope,
   ): Promise<FamilyPeriodReturn> {
     const res = await apiClient
       .getClient()
       .get<FamilyPeriodReturn>(`/families/${familyId}/performance/return`, {
-        params: { period, ...(benchmark ? { benchmark } : {}) },
+        params: { period, ...(benchmark ? { benchmark } : {}), ...scopeParams(scope) },
       });
     return res.data;
   },
@@ -118,11 +125,12 @@ export const familyPerformanceApi = {
     from: Date,
     to: Date,
     benchmark?: string,
+    scope?: AssetScope,
   ): Promise<FamilyPeriodReturn> {
     const res = await apiClient
       .getClient()
       .get<FamilyPeriodReturn>(`/families/${familyId}/performance/return`, {
-        params: { from: iso(from), to: iso(to), ...(benchmark ? { benchmark } : {}) },
+        params: { from: iso(from), to: iso(to), ...(benchmark ? { benchmark } : {}), ...scopeParams(scope) },
       });
     return res.data;
   },

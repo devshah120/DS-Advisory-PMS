@@ -4,6 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { Card, CardHeader, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { signedPct } from '@/lib/returnBasis';
+import { holdingLabel, isMutualFundSymbol } from '@/lib/asset-class';
 import {
   CLAMP_MARK,
   EMPTY_CELL,
@@ -255,8 +256,11 @@ function AttributionTable({
           ) : (
             rows.map((r, i) => (
               <tr key={r.symbol} className={cn('border-t border-[#CBD5E1]', i % 2 === 1 && 'bg-[#F7F9FC]')}>
-                <td className="whitespace-nowrap px-3 py-2 text-left font-semibold text-ink">
-                  {r.symbol}
+                <td
+                  className={cn('px-3 py-2 text-left font-semibold text-ink', !isMutualFundSymbol(r.symbol) && 'whitespace-nowrap')}
+                  title={r.symbol}
+                >
+                  {holdingLabel(r.symbol, r.name)}
                   {r.status === 'sold' && (
                     <span className="ml-1.5 text-[11px] font-normal text-ink-tertiary">sold</span>
                   )}

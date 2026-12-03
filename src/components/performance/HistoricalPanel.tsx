@@ -9,6 +9,7 @@ import {
   PeriodOption,
 } from '@/lib/portfolio-history.api';
 import { formatCurrency, formatSignedCurrency, cn } from '@/lib/utils';
+import { holdingLabel } from '@/lib/asset-class';
 import { useCurrency } from '@/components/layout/MarketContext';
 import { Badge, Button, Card, CardHeader, Input, Select, Skeleton, useToast } from '@/components/ui';
 
@@ -367,7 +368,7 @@ export function HistoricalPanel({ clientId }: { clientId: string }) {
                   <tbody className="divide-y divide-border">
                     {asOf.positions.map((p) => (
                       <tr key={p.ticker}>
-                        <td className="py-2.5 font-semibold text-ink">{p.ticker}</td>
+                        <td className="py-2.5 font-semibold text-ink" title={p.ticker}>{holdingLabel(p.ticker, p.name)}</td>
                         <td className="py-2.5 text-right tabular-nums text-ink-secondary">
                           {p.quantity.toLocaleString()}
                         </td>

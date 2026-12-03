@@ -21,6 +21,7 @@ import {
   EXCEL_HEADER_SIZE,
   EXCEL_TITLE_SIZE,
 } from './excelFont';
+import { ASSET_SCOPE_LABEL, ASSET_SCOPE_OPTION, holdingLabel, type AssetScope } from './asset-class';
 
 /**
  * The client-facing Performance statement: a navy banner, an identity block,
@@ -392,6 +393,7 @@ export async function downloadPerformanceWorkbook(
  * the return measures, so it is the one qualifier kept on the line.
  */
 function windowLabel(r: {
+  scope?: AssetScope;
   from: string;
   to: string;
   clampedToInception: boolean;
@@ -405,12 +407,22 @@ function windowLabel(r: {
   return base;
 }
 
+/** " · Equities Only" when the window was measured on one sleeve; empty for the whole book. */
+export function scopeSuffix(r: { scope?: AssetScope }): string {
+  return r.scope && r.scope !== 'ALL' ? ` · ${ASSET_SCOPE_OPTION[r.scope]}` : '';
+}
+
+/** The period label as a filename carries it: the window, plus the sleeve when there is one. */
+export function scopedFileLabel(r: { label: string; scope?: AssetScope }): string {
+  return r.scope && r.scope !== 'ALL' ? `${r.label} ${ASSET_SCOPE_LABEL[r.scope]}` : r.label;
+}
+
 export function periodTimeFrameLabel(pr: PeriodReturn): string {
-  return windowLabel(pr);
+  return windowLabel(pr) + scopeSuffix(pr);
 }
 
 export function familyTimeFrameLabel(fr: FamilyPeriodReturn): string {
-  return windowLabel(fr);
+  return windowLabel(fr) + scopeSuffix(fr);
 }
 
 /** The KPI headline's caption on the active basis. */
@@ -627,7 +639,7 @@ function writeHoldingsSheet(wb: ExcelJS.Workbook, asOf: PortfolioAsOf, currency:
   positions.forEach((p, i) => {
     const r = 4 + i;
     const values: Array<number | string> = [
-      p.ticker,
+      holdingLabel(p.ticker, p.name),
       p.sector || '—',
       p.quantity,
       p.averageCost,
@@ -689,7 +701,7 @@ export async function downloadPeriodPerformanceWorkbook(
   const wb = buildPeriodPerformanceWorkbook(clientName, pr, asOf, currency, insights);
   // The window, not just the end date, is in the filename: two exports of the
   // same client taken on the same day for different periods must not collide.
-  const slug = pr.label.replace(/[^\w]+/g, '-').toLowerCase();
+  const slug = scopedFileLabel(pr).replace(/[^\w]+/g, '-').toLowerCase();
   const name = clientName.replace(/\s+/g, '_').toLowerCase();
   await saveWorkbook(wb, `${name}-performance-${slug}-${pr.to.slice(0, 10)}.xlsx`);
 }
@@ -864,7 +876,7 @@ export async function downloadFamilyPerformanceWorkbook(
   insights?: PerformanceInsights,
 ): Promise<void> {
   const wb = buildFamilyPerformanceWorkbook(fr, currency, insights);
-  const slug = fr.label.replace(/[^\w]+/g, '-').toLowerCase();
+  const slug = scopedFileLabel(fr).replace(/[^\w]+/g, '-').toLowerCase();
   const name = fr.familyName.replace(/\s+/g, '_').toLowerCase();
   await saveWorkbook(wb, `${name}-household-performance-${slug}-${fr.to.slice(0, 10)}.xlsx`);
 }
@@ -1027,7 +1039,7 @@ function writeAttributionSheet(
     rows.forEach((r, idx) => {
       const fill = bandFill(bandOf(idx));
       const at = 5 + idx;
-      bodyCell(sheet.getCell(at, col), r.status === 'sold' ? `${r.symbol} (sold)` : r.symbol, {
+      bodyCell(sheet.getCell(at, col), r.status === 'sold' ? `${holdingLabel(r.symbol, r.name)} (sold)` : holdingLabel(r.symbol, r.name), {
         align: 'left',
         bold: true,
         fill,
@@ -1088,7 +1100,7 @@ function writeSecurityDetailSheet(
   a.rows.forEach((r, idx) => {
     const at = first + idx;
     const fill = bandFill(bandOf(idx));
-    bodyCell(sheet.getCell(at, 1), r.symbol, { align: 'left', bold: true, fill });
+    bodyCell(sheet.getCell(at, 1), holdingLabel(r.symbol, r.name), { align: 'left', bold: true, fill });
     bodyCell(sheet.getCell(at, 2), status[r.status], { align: 'left', fill });
     bodyCell(sheet.getCell(at, 3), r.openingValue, { align: 'right', numFmt: MONEY, fill });
     bodyCell(sheet.getCell(at, 4), r.netPurchases, { align: 'right', numFmt: MONEY, fill });

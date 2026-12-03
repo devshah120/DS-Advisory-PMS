@@ -1,5 +1,6 @@
 import { apiClient } from './api';
 import { AllocationSlice } from '@/types';
+import { AssetScope, scopeParams, scopePositions } from './asset-class';
 
 /**
  * The period-return engine's contract with the frontend, and the one the
@@ -21,6 +22,8 @@ import { AllocationSlice } from '@/types';
 
 export interface HistoricalPosition {
   ticker: string;
+  /** The scheme name, on a mutual fund (its ticker is an ISIN). */
+  name?: string;
   quantity: number;
   averageCost: number;
   closingPrice: number;
@@ -160,6 +163,11 @@ export interface PeriodReturn {
    * `benchmark.code` when the sheet is comparing against another index.
    */
   assignedBenchmarkCode: string | null;
+  /**
+   * The Asset View this window was measured on. Set by the sheet that loaded
+   * it, so an export states which slice of the book its figures cover.
+   */
+  scope?: AssetScope;
 }
 
 export interface AutoSeedSummary {
@@ -204,11 +212,12 @@ export const portfolioHistoryApi = {
     clientId: string,
     period: PerformancePeriod,
     benchmark?: string,
+    scope?: AssetScope,
   ): Promise<PeriodReturn> {
     const res = await apiClient
       .getClient()
       .get<PeriodReturn>(`/clients/${clientId}/portfolio-history/return`, {
-        params: { period, ...(benchmark ? { benchmark } : {}) },
+        params: { period, ...(benchmark ? { benchmark } : {}), ...scopeParams(scope) },
       });
     return res.data;
   },
@@ -218,11 +227,12 @@ export const portfolioHistoryApi = {
     from: Date,
     to: Date,
     benchmark?: string,
+    scope?: AssetScope,
   ): Promise<PeriodReturn> {
     const res = await apiClient
       .getClient()
       .get<PeriodReturn>(`/clients/${clientId}/portfolio-history/return`, {
-        params: { from: iso(from), to: iso(to), ...(benchmark ? { benchmark } : {}) },
+        params: { from: iso(from), to: iso(to), ...(benchmark ? { benchmark } : {}), ...scopeParams(scope) },
       });
     return res.data;
   },
@@ -238,3 +248,42 @@ export const portfolioHistoryApi = {
     return res.data;
   },
 };
+
+/**
+ * One sleeve of an as-of statement: its positions re-weighted against the
+ * sleeve's own value, and the totals and allocations rebuilt from them. Cash
+ * belongs to the whole book, so a sleeve carries none. 'ALL' is the input.
+ */
+export function scopeAsOf(ao: PortfolioAsOf, scope: AssetScope): PortfolioAsOf {
+  if (scope === 'ALL') return ao;
+  const positions = scopePositions(ao.positions, scope);
+  const holdingsValue = positions.reduce((s, p) => s + p.marketValue, 0);
+  const totalCost = positions.reduce((s, p) => s + p.costBasisTotal, 0);
+  const allocate = (key: (p: HistoricalPosition) => string): Allocation => {
+    const byKey = new Map<string, number>();
+    for (const p of positions) byKey.set(key(p) || 'Unclassified', (byKey.get(key(p) || 'Unclassified') ?? 0) + p.marketValue);
+    return {
+      slices: [...byKey.entries()]
+        .map(([k, value]) => ({ key: k, value, weight: holdingsValue > 0 ? value / holdingsValue : 0 }))
+        .sort((a, b) => b.value - a.value),
+      denominator: 'SECURITIES_ONLY',
+      unclassifiedWeight: 0,
+    };
+  };
+  return {
+    ...ao,
+    positions,
+    cash: 0,
+    cashShortfall: 0,
+    holdingsValue,
+    portfolioValue: holdingsValue,
+    totalCost,
+    unrealizedGain: holdingsValue - totalCost,
+    sectorAllocation: allocate((p) =>
+      // AMFI's category, without the group it repeats: "Equity Schemes - Flexi Cap Fund".
+      scope === 'MF' ? (p.industry ?? '').replace(/^.*?\bschemes?\b.*? - /i, '') : p.sector,
+    ),
+    countryAllocation: allocate((p) => p.country),
+    assetAllocation: allocate(() => (scope === 'MF' ? 'Mutual Funds' : 'Equities')),
+  };
+}

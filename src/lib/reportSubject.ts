@@ -2,6 +2,7 @@ import { apiClient } from './api';
 import { clientsApi } from './clients.api';
 import { familiesApi } from './families.api';
 import type { Client, Family, FamilyAggregate, Holding } from '@/types';
+import { ASSET_SCOPE_LABEL, inAssetScope, type AssetScope } from './asset-class';
 import type { Market } from './market-scope';
 import type { RiskPosition } from './riskReportPdf';
 
@@ -210,6 +211,25 @@ async function loadFamilySubject(familyId: string): Promise<SubjectData> {
     portfolioValue: agg.totals.portfolioValue,
     memberCount: agg.members?.length ?? 0,
     accountsBySymbol,
+  };
+}
+
+/**
+ * The subject narrowed to one asset class. Cash belongs to the whole book, so a
+ * sleeve carries none and its weights are of the sleeve itself. The name says
+ * which slice it is, because it titles the document and names the file.
+ */
+export function scopeSubject(data: SubjectData, scope: AssetScope): SubjectData {
+  if (scope === 'ALL') return data;
+  const positions = data.positions.filter((p) => inAssetScope(p.ticker ?? p.symbol, scope));
+  const investedValue = positions.reduce((s, p) => s + p.currentValue, 0);
+  return {
+    ...data,
+    name: `${data.name} — ${ASSET_SCOPE_LABEL[scope]}`,
+    positions,
+    cashBalance: 0,
+    investedValue,
+    portfolioValue: investedValue,
   };
 }
 

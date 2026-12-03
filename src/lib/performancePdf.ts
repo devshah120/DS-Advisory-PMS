@@ -38,10 +38,12 @@ import {
   periodNotes,
   periodRightLines,
   periodTimeFrameLabel,
+  scopedFileLabel,
   STATEMENT_FOOTER,
   type Line,
 } from './performanceExport';
 import { returnBasis, signedPct } from './returnBasis';
+import { holdingLabel, isMutualFundSymbol } from './asset-class';
 import {
   CLAMP_MARK,
   EMPTY_CELL,
@@ -387,7 +389,7 @@ function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: nu
       head: detailHead(title, columns, 1),
       body: rows.length
         ? rows.map((r) => [
-            r.status === 'sold' ? `${r.symbol} (sold)` : r.symbol,
+            r.status === 'sold' ? `${holdingLabel(r.symbol, r.name)} (sold)` : holdingLabel(r.symbol, r.name),
             weight(r.avgWeight),
             ret(r.returnPct),
             money(r.gain),
@@ -428,6 +430,11 @@ function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: nu
 /** The holdings detail, under the summary, ranked by market value. */
 function drawHoldingsTable(doc: jsPDF, asOf: PortfolioAsOf, money: Money, y: number): number {
   const positions = [...asOf.positions].sort((a, b) => b.marketValue - a.marketValue);
+  // A NAV is often under 100, where whole rupees would hide the gain per unit.
+  const unitPrice = (ticker: string, n: number) =>
+    isMutualFundSymbol(ticker)
+      ? n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : money(n);
 
   autoTable(doc, {
     startY: y + SECTION_GAP,
@@ -440,11 +447,11 @@ function drawHoldingsTable(doc: jsPDF, asOf: PortfolioAsOf, money: Money, y: num
       2,
     ),
     body: positions.map((p) => [
-      p.ticker,
+      holdingLabel(p.ticker, p.name),
       p.sector || '—',
       p.quantity.toLocaleString('en-IN', { maximumFractionDigits: 4 }),
-      money(p.averageCost),
-      money(p.closingPrice),
+      unitPrice(p.ticker, p.averageCost),
+      unitPrice(p.ticker, p.closingPrice),
       money(p.marketValue),
       money(p.costBasisTotal),
       money(p.unrealizedGain),
@@ -615,7 +622,7 @@ export async function downloadPeriodPerformancePdf(
 ): Promise<void> {
   await loadPdfFonts();
   const doc = buildPeriodPerformancePdf(clientName, pr, asOf, currency, insights);
-  doc.save(`${fileSlug(clientName, pr.label, pr.to)}.pdf`);
+  doc.save(`${fileSlug(clientName, scopedFileLabel(pr), pr.to)}.pdf`);
 }
 
 export async function downloadFamilyPerformancePdf(
@@ -625,5 +632,5 @@ export async function downloadFamilyPerformancePdf(
 ): Promise<void> {
   await loadPdfFonts();
   const doc = buildFamilyPerformancePdf(fr, currency, insights);
-  doc.save(`${fileSlug(`${fr.familyName}-household`, fr.label, fr.to)}.pdf`);
+  doc.save(`${fileSlug(`${fr.familyName}-household`, scopedFileLabel(fr), fr.to)}.pdf`);
 }

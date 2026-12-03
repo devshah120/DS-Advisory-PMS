@@ -7,8 +7,10 @@ import {
   PortfolioAsOf,
   PeriodReturn,
   PeriodOption,
+  scopeAsOf,
 } from '@/lib/portfolio-history.api';
 import { formatCurrency, formatSignedCurrency, cn } from '@/lib/utils';
+import { holdingLabel } from '@/lib/asset-class';
 import { useCurrency, useMarket } from '@/components/layout/MarketContext';
 import { MARKET_BENCHMARKS } from '@/lib/market-scope';
 import { clientsApi } from '@/lib/clients.api';
@@ -27,6 +29,7 @@ import {
   rangeHint,
   todayIso,
 } from '@/lib/custom-range';
+import { useAssetScope } from '@/components/layout/AssetScopeContext';
 
 const pct = (v: number, dp = 1) => `${(v * 100).toFixed(dp)}%`;
 
@@ -129,6 +132,8 @@ export function PeriodPerformance({
    * than first fetching the new client against the previous one's choice.
    */
   const { market } = useMarket();
+  // The Asset View: the whole book, or one sleeve measured on its own.
+  const { scope } = useAssetScope();
   const benchmarkOptions = MARKET_BENCHMARKS[market];
   const [compare, setCompare] = useState<{ clientId: string; code: string } | null>(null);
   const compareCode = compare?.clientId === clientId ? compare.code : null;
@@ -195,14 +200,15 @@ export function PeriodPerformance({
                 new Date(customFrom),
                 new Date(customTo),
                 compareCode ?? undefined,
+                scope,
               )
-            : await portfolioHistoryApi.periodReturn(clientId, period, compareCode ?? undefined);
+            : await portfolioHistoryApi.periodReturn(clientId, period, compareCode ?? undefined, scope);
 
         const ao = await portfolioHistoryApi.asOf(clientId, new Date(pr.to));
 
         if (cancelled) return;
-        setPeriodReturn(pr);
-        setAsOf(ao);
+        setPeriodReturn({ ...pr, scope });
+        setAsOf(scopeAsOf(ao, scope));
       } catch (e: any) {
         if (cancelled) return;
         if (e?.response?.status === 404) {
@@ -221,7 +227,7 @@ export function PeriodPerformance({
     return () => {
       cancelled = true;
     };
-  }, [clientId, period, customFrom, customTo, compareCode, reloadTick, refreshSignal]);
+  }, [clientId, period, customFrom, customTo, compareCode, reloadTick, refreshSignal, scope]);
 
   /**
    * Mirror the sheet's state up to the page so its header Export button knows
@@ -246,7 +252,7 @@ export function PeriodPerformance({
     }
     let cancelled = false;
     setInsightsLoading(true);
-    loadInsights({ kind: 'client', id: clientId }, periodReturn).then((i) => {
+    loadInsights({ kind: 'client', id: clientId }, periodReturn, scope).then((i) => {
       if (cancelled) return;
       setInsights(i);
       setInsightsLoading(false);
@@ -254,6 +260,7 @@ export function PeriodPerformance({
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId, periodReturn]);
 
   useEffect(() => {
@@ -597,7 +604,7 @@ export function PeriodPerformance({
                   <tbody className="divide-y divide-border">
                     {asOf.positions.map((p) => (
                       <tr key={p.ticker}>
-                        <td className="py-2.5 font-semibold text-ink">{p.ticker}</td>
+                        <td className="py-2.5 font-semibold text-ink" title={p.ticker}>{holdingLabel(p.ticker, p.name)}</td>
                         <td className="py-2.5 text-right tabular-nums text-ink-secondary">
                           {p.quantity.toLocaleString()}
                         </td>

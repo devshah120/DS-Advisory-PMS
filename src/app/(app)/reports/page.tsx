@@ -36,6 +36,7 @@ import {
 } from '@/components/reports/ReportGeneratorModal';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket } from '@/components/layout/MarketContext';
+import { AssetScopeSelect } from '@/components/layout/AssetScopeContext';
 import type { Market } from '@/lib/market-scope';
 import { Card, CardHeader, Badge, Button, Select, Modal, Tabs, useToast } from '@/components/ui';
 
@@ -400,13 +401,16 @@ export default function ReportsPage() {
       title: "Reports",
       subtitle: "Generate, schedule, and download portfolio reports",
       actions: (
-        <Button
-                  variant="outline"
-                  leftIcon={<CalendarClock className="h-4 w-4" />}
-                  onClick={() => toast({ tone: 'info', title: 'Scheduling coming soon' })}
-                >
-                  Schedule
-                </Button>
+        <>
+          <AssetScopeSelect />
+          <Button
+            variant="outline"
+            leftIcon={<CalendarClock className="h-4 w-4" />}
+            onClick={() => toast({ tone: 'info', title: 'Scheduling coming soon' })}
+          >
+            Schedule
+          </Button>
+        </>
       ),
     }
   );

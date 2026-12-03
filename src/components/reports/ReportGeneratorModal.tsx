@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Download, FileWarning, Info, Sparkles } from 'lucide-react';
 import { useMarket } from '@/components/layout/MarketContext';
+import { AssetScopeSelect, useAssetScope } from '@/components/layout/AssetScopeContext';
 import { Badge, Button, EmptyState, Modal, Select, Skeleton, Textarea, useToast } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import {
   decodeSubject,
   loadSubject,
   loadSubjectOptions,
+  scopeSubject,
   type SubjectData,
   type SubjectOption,
   type SubjectValue,
@@ -128,7 +130,7 @@ export function ReportGeneratorModal({
 
   const [options, setOptions] = useState<SubjectOption[] | null>(null);
   const [subjectValue, setSubjectValue] = useState<SubjectValue>('');
-  const [data, setData] = useState<SubjectData | null>(null);
+  const [bookData, setData] = useState<SubjectData | null>(null);
   const [loading, setLoading] = useState(false);
 
   const [periods, setPeriods] = useState<PeriodOption[]>([]);
@@ -148,6 +150,13 @@ export function ReportGeneratorModal({
 
   const spec = reportId ? REPORTS[reportId] : null;
   const isOpen = reportId !== null;
+
+  // The Asset View narrows the holdings statement and the risk report. The
+  // review pack is written, approved and stored server-side about the whole
+  // mandate, so it always covers every asset.
+  const { scope: assetScope } = useAssetScope();
+  const scope = reportId === 'client-review' ? 'ALL' : assetScope;
+  const data = useMemo(() => (bookData ? scopeSubject(bookData, scope) : null), [bookData, scope]);
 
   const money = useMoney(data?.currency ?? (market === 'INDIA' ? 'INR' : 'USD'));
 
@@ -494,8 +503,24 @@ export function ReportGeneratorModal({
             </label>
           )}
 
+          {reportId !== 'client-review' && (
+            <label className="min-w-[210px]">
+              <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
+                Asset view
+              </span>
+              <AssetScopeSelect />
+            </label>
+          )}
+
           <Badge tone={spec.format === 'PDF' ? 'danger' : 'success'}>{spec.format}</Badge>
         </div>
+
+        {reportId === 'client-review' && assetScope !== 'ALL' && (
+          <p className="flex items-center gap-2 text-[12px] text-ink-tertiary">
+            <Info className="h-3.5 w-3.5 shrink-0" />
+            The review pack always covers the whole mandate, whatever the Asset View.
+          </p>
+        )}
 
         {/* Preview */}
         {loading && <Skeleton className="h-52 w-full" />}

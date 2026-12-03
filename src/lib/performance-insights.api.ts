@@ -1,5 +1,6 @@
 import { apiClient } from './api';
 import { returnBasis } from './returnBasis';
+import { AssetScope, scopeParams } from './asset-class';
 
 /**
  * The Performance sheet's analytical panels — the multi-period matrix and the
@@ -45,6 +46,8 @@ export interface PerformanceMatrix {
 
 export interface SecurityAttributionRow {
   symbol: string;
+  /** The scheme name, on a mutual fund (its symbol is an ISIN). */
+  name?: string;
   sector: string | null;
   openingValue: number;
   closingValue: number;
@@ -101,6 +104,8 @@ const day = (iso: string) => iso.slice(0, 10);
 export async function loadInsights(
   subject: { kind: 'client' | 'family'; id: string },
   window: { from: string; to: string; benchmark: { code: string } | null },
+  /** Measure one sleeve only; the whole book when omitted. */
+  scope?: AssetScope,
 ): Promise<PerformanceInsights> {
   const base =
     subject.kind === 'client'
@@ -114,13 +119,14 @@ export async function loadInsights(
         params: {
           asOf: day(window.to),
           ...(window.benchmark ? { benchmark: window.benchmark.code } : {}),
+          ...scopeParams(scope),
         },
       })
       .then((r) => r.data)
       .catch(() => null),
     http
       .get<SecurityAttribution>(`${base}/attribution`, {
-        params: { from: day(window.from), to: day(window.to) },
+        params: { from: day(window.from), to: day(window.to), ...scopeParams(scope) },
       })
       .then((r) => r.data)
       .catch(() => null),
