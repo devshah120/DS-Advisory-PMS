@@ -42,6 +42,17 @@ import {
   type Line,
 } from './performanceExport';
 import { returnBasis, signedPct } from './returnBasis';
+import {
+  CLAMP_MARK,
+  EMPTY_CELL,
+  type PerformanceInsights,
+  type PerformanceMatrix,
+  type SecurityAttribution,
+  type SecurityAttributionRow,
+  benchmarkRowLabel,
+  matrixCell,
+  matrixNotes,
+} from './performance-insights.api';
 
 /**
  * The Performance Summary as a PDF — the client-facing rendering of the exact
@@ -291,6 +302,129 @@ const SECTION_GAP = 22;
 /** Room kept clear above the page footer stamp. */
 const FOOTER_CLEARANCE = 44;
 
+/**
+ * The multi-period matrix, full width under the KPI band on page 1: one column
+ * per horizon, Portfolio / Benchmark / Net Alpha down the side. Each column is
+ * on its own basis (period MWRR under a year, XIRR p.a. at a year or more, the
+ * latter headed "p.a."); a horizon older than the mandate prints "—".
+ */
+function drawMatrix(doc: jsPDF, m: PerformanceMatrix, y: number): number {
+  const cells = m.columns.map(matrixCell);
+  const cellText = (v: number | null) => (v === null ? EMPTY_CELL : rateText(v));
+  const labelW = CONTENT_W * 0.22;
+  const colW = (CONTENT_W - labelW) / m.columns.length;
+
+  const rows: Array<[string, (i: number) => number | null]> = [
+    ['Portfolio Return', (i) => cells[i].portfolio],
+    [benchmarkRowLabel(m), (i) => cells[i].benchmark],
+    ['Net Alpha', (i) => cells[i].alpha],
+  ];
+
+  autoTable(doc, {
+    startY: y,
+    margin: { left: MARGIN, right: MARGIN },
+    theme: 'plain',
+    head: [
+      [
+        { content: 'MULTI-PERIOD PERFORMANCE', styles: { halign: 'left' as const } },
+        ...m.columns.map((c, i) => ({
+          content: `${c.label}${cells[i].clamped ? CLAMP_MARK : ''}${cells[i].annual ? ' p.a.' : ''}`,
+          styles: { halign: 'right' as const },
+        })),
+      ],
+    ],
+    body: rows.map(([label, pick]) => [label, ...m.columns.map((_, i) => cellText(pick(i)))]),
+    headStyles: { ...HEAD_STYLES, fontSize: 8.5, cellPadding: { top: 5, bottom: 5, left: 5, right: 5 } },
+    styles: { ...TABLE_STYLES, fontSize: 9, cellPadding: { top: 4, bottom: 4, left: 5, right: 5 } },
+    columnStyles: Object.fromEntries([
+      [0, { cellWidth: labelW }],
+      ...m.columns.map((_, i) => [i + 1, { cellWidth: colW, halign: 'right' as const }]),
+    ]),
+    didParseCell: (data) => {
+      if (data.section !== 'body') return;
+      const alpha = data.row.index === rows.length - 1;
+      data.cell.styles.fillColor = alpha ? LIGHT_NAVY : data.row.index % 2 === 0 ? WHITE : ZEBRA;
+      if (alpha) data.cell.styles.fontStyle = 'bold';
+      if (data.column.index > 0 && data.cell.raw === EMPTY_CELL) data.cell.styles.textColor = MUTED;
+    },
+  });
+
+  let cursor = (doc as any).lastAutoTable.finalY as number;
+  doc.setFont(PDF_FONT, 'italic');
+  doc.setFontSize(8);
+  doc.setTextColor(...MUTED);
+  for (const note of matrixNotes(m)) {
+    cursor += 10;
+    doc.text(note, MARGIN, cursor);
+  }
+  return cursor + 12;
+}
+
+/**
+ * Top 5 Contributors and Bottom 5 Detractors, side by side under a navy bar
+ * each, then the one line that ties them to the statement: every security's
+ * gain, the account-level charges, and the Net Gain they sum to.
+ */
+function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: number): number {
+  const tableH = 16 * (2 + Math.max(1, a.top.length, a.bottom.length)) + 30;
+  let top = y + SECTION_GAP;
+  if (top + tableH > PAGE_H - FOOTER_CLEARANCE) {
+    doc.addPage();
+    top = MARGIN;
+  }
+
+  const ret = (v: number | null) => (v === null ? EMPTY_CELL : rateText(v));
+  const weight = (v: number | null) => (v === null ? EMPTY_CELL : shareText(v));
+  const columns = ['Symbol', 'Avg Weight', 'Period Return', 'Net Gain', 'Contribution'];
+
+  const side = (title: string, rows: SecurityAttributionRow[], x: number, empty: string) => {
+    autoTable(doc, {
+      startY: top,
+      margin: { left: x, right: PAGE_W - x - COL_W, bottom: FOOTER_CLEARANCE },
+      tableWidth: COL_W,
+      theme: 'plain',
+      pageBreak: 'avoid',
+      head: detailHead(title, columns, 1),
+      body: rows.length
+        ? rows.map((r) => [
+            r.status === 'sold' ? `${r.symbol} (sold)` : r.symbol,
+            weight(r.avgWeight),
+            ret(r.returnPct),
+            money(r.gain),
+            ret(r.contribution),
+          ])
+        : [[{ content: empty, colSpan: 5, styles: { halign: 'center' as const, textColor: MUTED } }]],
+      styles: { ...TABLE_STYLES, fontSize: 8, cellPadding: { top: 3.5, bottom: 3.5, left: 4, right: 4 } },
+      headStyles: { fontSize: 8 },
+      columnStyles: {
+        // Contribution gets the room its one-word heading needs; the two-word
+        // headings wrap between their words.
+        0: { cellWidth: COL_W * 0.26, fontStyle: 'bold' },
+        1: { cellWidth: COL_W * 0.15, halign: 'right' },
+        2: { cellWidth: COL_W * 0.17, halign: 'right' },
+        3: { cellWidth: COL_W * 0.19, halign: 'right' },
+        4: { cellWidth: COL_W * 0.23, halign: 'right' },
+      },
+      alternateRowStyles: { fillColor: ZEBRA },
+    });
+    return (doc as any).lastAutoTable.finalY as number;
+  };
+
+  const leftY = side('TOP 5 CONTRIBUTORS', a.top, MARGIN, 'No security gained over this period');
+  const rightY = side('BOTTOM 5 DETRACTORS', a.bottom, MARGIN + COL_W + GUTTER, 'No security lost over this period');
+
+  let cursor = Math.max(leftY, rightY) + 12;
+  const parts = [`All ${a.rows.length} securities ${money(a.securitiesGain)}`];
+  if (Math.round(a.unattributedGain) !== 0) parts.push(`Fees & charges ${money(a.unattributedGain)}`);
+  parts.push(`Net Gain ${money(a.portfolioGain)}`);
+  doc.setFont(PDF_FONT, 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...MUTED);
+  doc.text(parts.join('   ·   '), MARGIN, cursor);
+  cursor += 4;
+  return cursor;
+}
+
 /** The holdings detail, under the summary, ranked by market value. */
 function drawHoldingsTable(doc: jsPDF, asOf: PortfolioAsOf, money: Money, y: number): number {
   const positions = [...asOf.positions].sort((a, b) => b.marketValue - a.marketValue);
@@ -409,6 +543,7 @@ export function buildPeriodPerformancePdf(
   pr: PeriodReturn,
   asOf: PortfolioAsOf | null,
   currency: string,
+  insights?: PerformanceInsights,
 ): jsPDF {
   const doc = newDoc();
   doc.setProperties({
@@ -422,8 +557,10 @@ export function buildPeriodPerformancePdf(
   let y = drawBanner(doc);
   y = drawIdentity(doc, clientName, new Date(pr.to), periodTimeFrameLabel(pr), y);
   y = drawHeadline(doc, pr, y);
+  if (insights?.matrix) y = drawMatrix(doc, insights.matrix, y);
   y = drawAmountsCaption(doc, currency, y);
   y = drawTwoColumns(doc, y, periodLeftPanels(pr, asOf), periodRightLines(pr), money);
+  if (insights?.attribution) y = drawAttribution(doc, insights.attribution, money, y);
   if (asOf && asOf.positions.length) y = drawHoldingsTable(doc, asOf, money, y);
   drawNotes(doc, y, periodNotes(pr, asOf));
 
@@ -432,7 +569,11 @@ export function buildPeriodPerformancePdf(
 }
 
 /** Builds the household period statement as a PDF document. Fonts must be loaded. */
-export function buildFamilyPerformancePdf(fr: FamilyPeriodReturn, currency: string): jsPDF {
+export function buildFamilyPerformancePdf(
+  fr: FamilyPeriodReturn,
+  currency: string,
+  insights?: PerformanceInsights,
+): jsPDF {
   const doc = newDoc();
   doc.setProperties({
     title: `Performance Summary — ${fr.familyName} — ${familyTimeFrameLabel(fr)}`,
@@ -445,8 +586,10 @@ export function buildFamilyPerformancePdf(fr: FamilyPeriodReturn, currency: stri
   let y = drawBanner(doc);
   y = drawIdentity(doc, fr.familyName, new Date(fr.to), familyTimeFrameLabel(fr), y);
   y = drawHeadline(doc, fr, y);
+  if (insights?.matrix) y = drawMatrix(doc, insights.matrix, y);
   y = drawAmountsCaption(doc, currency, y);
   y = drawTwoColumns(doc, y, familyLeftPanels(fr), familyRightLines(fr), money);
+  if (insights?.attribution) y = drawAttribution(doc, insights.attribution, money, y);
   if (fr.members.length) drawMembersTable(doc, fr, money, y);
 
   stampPageNumbers(doc, STATEMENT_FOOTER);
@@ -468,14 +611,19 @@ export async function downloadPeriodPerformancePdf(
   pr: PeriodReturn,
   asOf: PortfolioAsOf | null,
   currency: string,
+  insights?: PerformanceInsights,
 ): Promise<void> {
   await loadPdfFonts();
-  const doc = buildPeriodPerformancePdf(clientName, pr, asOf, currency);
+  const doc = buildPeriodPerformancePdf(clientName, pr, asOf, currency, insights);
   doc.save(`${fileSlug(clientName, pr.label, pr.to)}.pdf`);
 }
 
-export async function downloadFamilyPerformancePdf(fr: FamilyPeriodReturn, currency: string): Promise<void> {
+export async function downloadFamilyPerformancePdf(
+  fr: FamilyPeriodReturn,
+  currency: string,
+  insights?: PerformanceInsights,
+): Promise<void> {
   await loadPdfFonts();
-  const doc = buildFamilyPerformancePdf(fr, currency);
+  const doc = buildFamilyPerformancePdf(fr, currency, insights);
   doc.save(`${fileSlug(`${fr.familyName}-household`, fr.label, fr.to)}.pdf`);
 }

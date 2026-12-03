@@ -18,6 +18,8 @@ import {
 } from '@/components/performance/ReturnBasis';
 import { MARKET_BENCHMARKS } from '@/lib/market-scope';
 import { clientsApi } from '@/lib/clients.api';
+import { AttributionCard, PerformanceMatrixCard } from '@/components/performance/PerformanceInsights';
+import { loadInsights, PerformanceInsights } from '@/lib/performance-insights.api';
 import {
   DEFAULT_INCEPTION_ISO,
   isUsableRange,
@@ -43,7 +45,12 @@ const fmtDate = (iso: string) =>
 export interface FamilySheetState {
   periodReturn: FamilyPeriodReturn | null;
   loading: boolean;
+  /** The household's matrix and attribution for the same window. */
+  insights: PerformanceInsights;
+  insightsLoading: boolean;
 }
+
+const NO_INSIGHTS: PerformanceInsights = { matrix: null, attribution: null };
 
 /**
  * The Performance sheet for a HOUSEHOLD.
@@ -85,6 +92,8 @@ export function FamilyPerformance({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [insights, setInsights] = useState<PerformanceInsights>(NO_INSIGHTS);
+  const [insightsLoading, setInsightsLoading] = useState(false);
 
   /**
    * Which index to measure the household against. Null = its own (the
@@ -199,10 +208,29 @@ export function FamilyPerformance({
     };
   }, [familyId, period, customFrom, customTo, compareCode, reloadTick, refreshSignal]);
 
+  /** Matrix and attribution follow the loaded window, as on the client sheet. */
   useEffect(() => {
-    onStateChange?.({ periodReturn, loading });
+    if (!periodReturn) {
+      setInsights(NO_INSIGHTS);
+      setInsightsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setInsightsLoading(true);
+    loadInsights({ kind: 'family', id: familyId }, periodReturn).then((i) => {
+      if (cancelled) return;
+      setInsights(i);
+      setInsightsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [familyId, periodReturn]);
+
+  useEffect(() => {
+    onStateChange?.({ periodReturn, loading, insights, insightsLoading });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periodReturn, loading]);
+  }, [periodReturn, loading, insights, insightsLoading]);
 
   const grouped = useMemo(() => {
     const out: Array<{ group: string; items: PeriodOption[] }> = [];
@@ -381,10 +409,22 @@ export function FamilyPerformance({
         ) : null}
       </Card>
 
-      {/* ── 2. Which account moved it. ──────────────────────────────────── */}
+      {/* ── 2. Every horizon at once, then which securities moved this window. */}
+      {r && (
+        <>
+          <PerformanceMatrixCard matrix={insights.matrix} loading={insightsLoading} />
+          <AttributionCard
+            attribution={insights.attribution}
+            loading={insightsLoading}
+            currency={currency}
+          />
+        </>
+      )}
+
+      {/* ── 3. Which account moved it. ──────────────────────────────────── */}
       {r && r.members.length > 0 && <MemberBreakdown r={r} />}
 
-      {/* ── 3. How the household figure was built. The audit trail. ─────── */}
+      {/* ── 4. How the household figure was built. The audit trail. ─────── */}
       {r && (
         <CapitalReconciliation
           r={r}

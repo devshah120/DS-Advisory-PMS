@@ -4,6 +4,17 @@ import { PeriodReturn, PortfolioAsOf } from './portfolio-history.api';
 import { FamilyMemberPerformance, FamilyPeriodReturn } from './family-performance.api';
 import { returnBasis } from './returnBasis';
 import {
+  CLAMP_MARK,
+  EMPTY_CELL,
+  type PerformanceInsights,
+  type PerformanceMatrix,
+  type SecurityAttribution,
+  type SecurityAttributionRow,
+  benchmarkRowLabel,
+  matrixCell,
+  matrixNotes,
+} from './performance-insights.api';
+import {
   applyWorkbookFont,
   EXCEL_BODY_SIZE,
   EXCEL_FONT,
@@ -517,6 +528,7 @@ export function buildPeriodPerformanceWorkbook(
   pr: PeriodReturn,
   asOf: PortfolioAsOf | null,
   currency: string,
+  insights?: PerformanceInsights,
 ): ExcelJS.Workbook {
   const wb = newWorkbook();
   const sheet = summarySheet(wb, 'Performance Summary');
@@ -546,6 +558,7 @@ export function buildPeriodPerformanceWorkbook(
 
   writeFooter(sheet, Math.max(row, FIRST_BODY_ROW + right.length) + 1, periodNotes(pr, asOf));
 
+  writeInsightSheets(wb, insights, periodTimeFrameLabel(pr), currency);
   if (asOf && asOf.positions.length) writeHoldingsSheet(wb, asOf, currency);
   return wb;
 }
@@ -671,8 +684,9 @@ export async function downloadPeriodPerformanceWorkbook(
   pr: PeriodReturn,
   asOf: PortfolioAsOf | null,
   currency: string,
+  insights?: PerformanceInsights,
 ): Promise<void> {
-  const wb = buildPeriodPerformanceWorkbook(clientName, pr, asOf, currency);
+  const wb = buildPeriodPerformanceWorkbook(clientName, pr, asOf, currency, insights);
   // The window, not just the end date, is in the filename: two exports of the
   // same client taken on the same day for different periods must not collide.
   const slug = pr.label.replace(/[^\w]+/g, '-').toLowerCase();
@@ -725,7 +739,11 @@ export function memberReturn(m: FamilyMemberPerformance): number | null {
   return null;
 }
 
-export function buildFamilyPerformanceWorkbook(fr: FamilyPeriodReturn, currency: string): ExcelJS.Workbook {
+export function buildFamilyPerformanceWorkbook(
+  fr: FamilyPeriodReturn,
+  currency: string,
+  insights?: PerformanceInsights,
+): ExcelJS.Workbook {
   const wb = newWorkbook();
   const sheet = summarySheet(wb, 'Household Summary');
 
@@ -745,6 +763,7 @@ export function buildFamilyPerformanceWorkbook(fr: FamilyPeriodReturn, currency:
   const lastRow = FIRST_BODY_ROW + Math.max(left[0].lines.length, right.length);
   writeFooter(sheet, lastRow + 1, []);
 
+  writeInsightSheets(wb, insights, familyTimeFrameLabel(fr), currency);
   if (fr.members.length) writeMembersSheet(wb, fr, currency);
   return wb;
 }
@@ -839,9 +858,308 @@ function writeMembersSheet(wb: ExcelJS.Workbook, fr: FamilyPeriodReturn, currenc
   );
 }
 
-export async function downloadFamilyPerformanceWorkbook(fr: FamilyPeriodReturn, currency: string): Promise<void> {
-  const wb = buildFamilyPerformanceWorkbook(fr, currency);
+export async function downloadFamilyPerformanceWorkbook(
+  fr: FamilyPeriodReturn,
+  currency: string,
+  insights?: PerformanceInsights,
+): Promise<void> {
+  const wb = buildFamilyPerformanceWorkbook(fr, currency, insights);
   const slug = fr.label.replace(/[^\w]+/g, '-').toLowerCase();
   const name = fr.familyName.replace(/\s+/g, '_').toLowerCase();
   await saveWorkbook(wb, `${name}-household-performance-${slug}-${fr.to.slice(0, 10)}.xlsx`);
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * Multi-period matrix and security attribution — shared by both statements.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/** The insight tabs, after the summary and before the detail tabs. Absent data adds no tab. */
+function writeInsightSheets(
+  wb: ExcelJS.Workbook,
+  insights: PerformanceInsights | undefined,
+  window: string,
+  currency: string,
+): void {
+  if (insights?.matrix) writeMatrixSheet(wb, insights.matrix);
+  if (insights?.attribution) {
+    writeAttributionSheet(wb, insights.attribution, window, currency);
+    writeSecurityDetailSheet(wb, insights.attribution, window, currency);
+  }
+}
+
+/** A detail tab with the house view settings. */
+function detailSheet(wb: ExcelJS.Workbook, name: string, widths: number[], frozenRows: number): ExcelJS.Worksheet {
+  const sheet = wb.addWorksheet(name, {
+    views: [{ showGridLines: false, state: 'frozen', ySplit: frozenRows }],
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true },
+  });
+  sheet.columns = widths.map((width) => ({ width }));
+  return sheet;
+}
+
+/** Row 2 of a detail tab: the window on the left, the amounts caption (or nothing) on the right. */
+function writeSubtitle(sheet: ExcelJS.Worksheet, columns: number, left: string, right: string | null): void {
+  const split = right ? Math.max(1, Math.floor(columns / 2)) : columns;
+  sheet.mergeCells(2, 1, 2, split);
+  const l = sheet.getCell(2, 1);
+  l.value = left;
+  l.font = { name: FONT, size: EXCEL_BODY_SIZE, color: { argb: MUTED } };
+  l.alignment = { horizontal: 'left', vertical: 'middle' };
+  if (right) {
+    sheet.mergeCells(2, split + 1, 2, columns);
+    const r = sheet.getCell(2, split + 1);
+    r.value = right;
+    r.font = { name: FONT, size: EXCEL_BODY_SIZE, italic: true, color: { argb: MUTED } };
+    r.alignment = { horizontal: 'right', vertical: 'middle' };
+  }
+  sheet.getRow(2).height = 18;
+}
+
+/** One body cell: ink Perpetua, banded or total fill, number format by kind. */
+function bodyCell(
+  cell: ExcelJS.Cell,
+  value: ExcelJS.CellValue,
+  opts: { align: 'left' | 'right'; numFmt?: string; bold?: boolean; fill: ExcelJS.Fill; muted?: boolean },
+): void {
+  cell.value = value;
+  cell.font = { name: FONT, size: EXCEL_BODY_SIZE, bold: !!opts.bold, color: { argb: opts.muted ? MUTED : INK } };
+  cell.fill = opts.fill;
+  cell.border = BORDER;
+  cell.alignment = { horizontal: opts.align, vertical: 'middle' };
+  if (opts.numFmt && (typeof value === 'number' || (value && typeof value === 'object' && 'formula' in value))) {
+    cell.numFmt = opts.numFmt;
+  }
+}
+
+/**
+ * Multi-Period Returns: one column per horizon, Portfolio / Benchmark / Net
+ * Alpha down the side, every cell on its own basis via `matrixCell()`. A
+ * horizon older than the mandate is "—", never 0.00%.
+ */
+function writeMatrixSheet(wb: ExcelJS.Workbook, m: PerformanceMatrix): void {
+  const cols = m.columns.length + 1;
+  const sheet = detailSheet(wb, 'Multi-Period Returns', [30, ...m.columns.map(() => 14)], 3);
+  writeTitleBar(sheet, cols, 'MULTI-PERIOD PERFORMANCE');
+  writeSubtitle(sheet, cols, `As of ${fmtLongDate(m.asOf)}`, null);
+
+  const cells = m.columns.map(matrixCell);
+  writeHeaderRow(sheet, 3, [
+    { label: '', kind: 'text' },
+    ...m.columns.map((c, i) => ({
+      label: `${c.label}${cells[i].clamped ? CLAMP_MARK : ''}${cells[i].annual ? ' (p.a.)' : ''}`,
+      kind: 'rate',
+    })),
+  ]);
+
+  const rows: Array<[string, (i: number) => number | null]> = [
+    ['Portfolio Return', (i) => cells[i].portfolio],
+    [benchmarkRowLabel(m), (i) => cells[i].benchmark],
+    ['Net Alpha', (i) => cells[i].alpha],
+  ];
+  rows.forEach(([label, pick], r) => {
+    const total = r === rows.length - 1;
+    const fill = total ? solid(LIGHT_NAVY) : bandFill(bandOf(r));
+    sheet.getRow(4 + r).height = 19.5;
+    bodyCell(sheet.getCell(4 + r, 1), label, { align: 'left', bold: total, fill });
+    m.columns.forEach((_, i) => {
+      const v = pick(i);
+      bodyCell(sheet.getCell(4 + r, i + 2), v ?? EMPTY_CELL, {
+        align: 'right',
+        numFmt: PERCENT,
+        bold: total,
+        fill,
+        muted: v === null,
+      });
+    });
+  });
+
+  let row = 4 + rows.length + 1;
+  for (const note of matrixNotes(m)) {
+    sheet.mergeCells(row, 1, row, cols);
+    const cell = sheet.getCell(row, 1);
+    cell.value = note;
+    cell.font = { name: FONT, size: EXCEL_BODY_SIZE, italic: true, color: { argb: MUTED } };
+    cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+    row += 1;
+  }
+}
+
+const ATTRIBUTION_HEADERS = ['Symbol', 'Avg Weight', 'Period Return', 'Net Gain', 'Contribution'];
+
+/**
+ * Attribution: Top 5 Contributors (A–E) beside Bottom 5 Detractors (G–K), each
+ * under a navy bar with a light-navy column header, as on the PDF.
+ */
+function writeAttributionSheet(
+  wb: ExcelJS.Workbook,
+  a: SecurityAttribution,
+  window: string,
+  currency: string,
+): void {
+  const widths = [20, 13, 14, 16, 14];
+  const sheet = detailSheet(wb, 'Attribution', [...widths, 3, ...widths], 4);
+  writeTitleBar(sheet, 11, 'TOP CONTRIBUTORS & BOTTOM DETRACTORS');
+  writeSubtitle(sheet, 11, window, amountsCaption(currency));
+
+  const block = (col: number, title: string, rows: SecurityAttributionRow[], empty: string) => {
+    sheet.mergeCells(3, col, 3, col + 4);
+    const bar = sheet.getCell(3, col);
+    bar.value = title;
+    bar.font = { name: FONT, size: EXCEL_HEADER_SIZE, bold: true, color: { argb: WHITE } };
+    bar.fill = solid(NAVY);
+    bar.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+    sheet.getRow(3).height = 21;
+
+    ATTRIBUTION_HEADERS.forEach((h, i) => {
+      const cell = sheet.getCell(4, col + i);
+      cell.value = h;
+      cell.font = { name: FONT, size: EXCEL_BODY_SIZE, bold: true, color: { argb: INK } };
+      cell.fill = solid(LIGHT_NAVY);
+      cell.border = BORDER;
+      cell.alignment = { horizontal: i === 0 ? 'left' : 'right', vertical: 'middle' };
+    });
+
+    if (!rows.length) {
+      sheet.mergeCells(5, col, 5, col + 4);
+      bodyCell(sheet.getCell(5, col), empty, { align: 'left', fill: bandFill('white'), muted: true });
+      return;
+    }
+    rows.forEach((r, idx) => {
+      const fill = bandFill(bandOf(idx));
+      const at = 5 + idx;
+      bodyCell(sheet.getCell(at, col), r.status === 'sold' ? `${r.symbol} (sold)` : r.symbol, {
+        align: 'left',
+        bold: true,
+        fill,
+      });
+      bodyCell(sheet.getCell(at, col + 1), r.avgWeight ?? EMPTY_CELL, { align: 'right', numFmt: PERCENT_PLAIN, fill });
+      bodyCell(sheet.getCell(at, col + 2), r.returnPct ?? EMPTY_CELL, { align: 'right', numFmt: PERCENT, fill });
+      bodyCell(sheet.getCell(at, col + 3), r.gain, { align: 'right', numFmt: MONEY, fill });
+      bodyCell(sheet.getCell(at, col + 4), r.contribution ?? EMPTY_CELL, { align: 'right', numFmt: PERCENT, fill });
+    });
+  };
+
+  block(1, 'TOP 5 CONTRIBUTORS', a.top, 'No security gained over this period');
+  block(7, 'BOTTOM 5 DETRACTORS', a.bottom, 'No security lost over this period');
+}
+
+/**
+ * Security Detail: every security that touched the window, with live formulas
+ * so the reconciliation can be audited in the workbook itself:
+ *
+ *   Net Gain     = Closing − Opening − Net Purchases + Income
+ *   Contribution = Net Gain ÷ Capital Base
+ *
+ * The securities' total plus account-level fees and charges is the period's
+ * Net Gain on the summary.
+ */
+function writeSecurityDetailSheet(
+  wb: ExcelJS.Workbook,
+  a: SecurityAttribution,
+  window: string,
+  currency: string,
+): void {
+  const headers: Array<{ label: string; width: number; kind: 'text' | 'money' | 'rate' | 'share' }> = [
+    { label: 'Symbol', width: 20, kind: 'text' },
+    { label: 'Status', width: 10, kind: 'text' },
+    { label: 'Opening Value', width: 16, kind: 'money' },
+    { label: 'Net Purchases', width: 16, kind: 'money' },
+    { label: 'Income', width: 13, kind: 'money' },
+    { label: 'Closing Value', width: 16, kind: 'money' },
+    { label: 'Net Gain', width: 15, kind: 'money' },
+    { label: 'Avg Weight', width: 12, kind: 'share' },
+    { label: 'Period Return', width: 14, kind: 'rate' },
+    { label: 'Contribution', width: 14, kind: 'rate' },
+  ];
+  const sheet = detailSheet(wb, 'Security Detail', headers.map((h) => h.width), 3);
+  writeTitleBar(sheet, headers.length, 'SECURITY-LEVEL ATTRIBUTION');
+  writeSubtitle(sheet, headers.length, window, amountsCaption(currency));
+  writeHeaderRow(sheet, 3, headers);
+
+  const first = 4;
+  const last = first + a.rows.length - 1;
+  const totalRow = last + 1;
+  const feesRow = totalRow + 1;
+  const netRow = feesRow + 1;
+  const baseRow = netRow + 1;
+  const base = `$C$${baseRow}`;
+  const status = { held: 'Held', bought: 'Bought', sold: 'Sold' } as const;
+
+  a.rows.forEach((r, idx) => {
+    const at = first + idx;
+    const fill = bandFill(bandOf(idx));
+    bodyCell(sheet.getCell(at, 1), r.symbol, { align: 'left', bold: true, fill });
+    bodyCell(sheet.getCell(at, 2), status[r.status], { align: 'left', fill });
+    bodyCell(sheet.getCell(at, 3), r.openingValue, { align: 'right', numFmt: MONEY, fill });
+    bodyCell(sheet.getCell(at, 4), r.netPurchases, { align: 'right', numFmt: MONEY, fill });
+    bodyCell(sheet.getCell(at, 5), r.income, { align: 'right', numFmt: MONEY, fill });
+    bodyCell(sheet.getCell(at, 6), r.closingValue, { align: 'right', numFmt: MONEY, fill });
+    bodyCell(sheet.getCell(at, 7), { formula: `F${at}-C${at}-D${at}+E${at}`, result: r.gain }, {
+      align: 'right',
+      numFmt: MONEY,
+      fill,
+    });
+    bodyCell(sheet.getCell(at, 8), r.avgWeight ?? EMPTY_CELL, { align: 'right', numFmt: PERCENT_PLAIN, fill });
+    bodyCell(sheet.getCell(at, 9), r.returnPct ?? EMPTY_CELL, { align: 'right', numFmt: PERCENT, fill });
+    bodyCell(
+      sheet.getCell(at, 10),
+      a.capitalBase !== null ? { formula: `G${at}/${base}`, result: r.contribution ?? 0 } : EMPTY_CELL,
+      { align: 'right', numFmt: PERCENT, fill },
+    );
+  });
+
+  const total = solid(LIGHT_NAVY);
+  const sum = (col: string, result: number) =>
+    a.rows.length ? { formula: `SUM(${col}${first}:${col}${last})`, result } : result;
+  const blank = (row: number, from: number, to: number) => {
+    for (let c = from; c <= to; c += 1) bodyCell(sheet.getCell(row, c), '', { align: 'right', fill: total });
+  };
+
+  // All securities.
+  bodyCell(sheet.getCell(totalRow, 1), 'ALL SECURITIES', { align: 'left', bold: true, fill: total });
+  blank(totalRow, 2, 2);
+  const sums: Array<[number, string, number]> = [
+    [3, 'C', a.rows.reduce((s, r) => s + r.openingValue, 0)],
+    [4, 'D', a.rows.reduce((s, r) => s + r.netPurchases, 0)],
+    [5, 'E', a.rows.reduce((s, r) => s + r.income, 0)],
+    [6, 'F', a.rows.reduce((s, r) => s + r.closingValue, 0)],
+    [7, 'G', a.securitiesGain],
+  ];
+  for (const [col, letter, result] of sums) {
+    bodyCell(sheet.getCell(totalRow, col), sum(letter, result), { align: 'right', numFmt: MONEY, bold: true, fill: total });
+  }
+  blank(totalRow, 8, 9);
+  bodyCell(
+    sheet.getCell(totalRow, 10),
+    a.capitalBase !== null ? { formula: `G${totalRow}/${base}`, result: a.securitiesGain / a.capitalBase } : EMPTY_CELL,
+    { align: 'right', numFmt: PERCENT, bold: true, fill: total },
+  );
+
+  // Fees and charges booked to the account rather than to a security.
+  const white = bandFill('white');
+  bodyCell(sheet.getCell(feesRow, 1), 'Fees & charges (no security)', { align: 'left', fill: white });
+  for (let c = 2; c <= 6; c += 1) bodyCell(sheet.getCell(feesRow, c), '', { align: 'right', fill: white });
+  bodyCell(sheet.getCell(feesRow, 7), a.unattributedGain, { align: 'right', numFmt: MONEY, fill: white });
+  for (let c = 8; c <= 10; c += 1) bodyCell(sheet.getCell(feesRow, c), '', { align: 'right', fill: white });
+
+  // The period's Net Gain, as the summary states it.
+  bodyCell(sheet.getCell(netRow, 1), 'NET GAIN', { align: 'left', bold: true, fill: total });
+  blank(netRow, 2, 6);
+  bodyCell(sheet.getCell(netRow, 7), { formula: `G${totalRow}+G${feesRow}`, result: a.portfolioGain }, {
+    align: 'right',
+    numFmt: MONEY,
+    bold: true,
+    fill: total,
+  });
+  blank(netRow, 8, 9);
+  bodyCell(
+    sheet.getCell(netRow, 10),
+    a.capitalBase !== null ? { formula: `G${netRow}/${base}`, result: a.totalContribution ?? 0 } : EMPTY_CELL,
+    { align: 'right', numFmt: PERCENT, bold: true, fill: total },
+  );
+
+  // The denominator every contribution divides by.
+  bodyCell(sheet.getCell(baseRow, 1), 'Capital Base (time-weighted)', { align: 'left', fill: white });
+  bodyCell(sheet.getCell(baseRow, 2), '', { align: 'right', fill: white });
+  bodyCell(sheet.getCell(baseRow, 3), a.capitalBase ?? EMPTY_CELL, { align: 'right', numFmt: MONEY, fill: white });
 }

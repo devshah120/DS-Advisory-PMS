@@ -19,6 +19,8 @@ import {
   returnBasis,
   signedPct,
 } from '@/components/performance/ReturnBasis';
+import { AttributionCard, PerformanceMatrixCard } from '@/components/performance/PerformanceInsights';
+import { loadInsights, PerformanceInsights } from '@/lib/performance-insights.api';
 import {
   DEFAULT_INCEPTION_ISO,
   isUsableRange,
@@ -75,7 +77,12 @@ export interface PeriodSheetState {
   periodReturn: PeriodReturn | null;
   asOf: PortfolioAsOf | null;
   loading: boolean;
+  /** The matrix and attribution for the same window; null members when unavailable. */
+  insights: PerformanceInsights;
+  insightsLoading: boolean;
 }
+
+const NO_INSIGHTS: PerformanceInsights = { matrix: null, attribution: null };
 
 export function PeriodPerformance({
   clientId,
@@ -113,6 +120,8 @@ export function PeriodPerformance({
   const [error, setError] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
+  const [insights, setInsights] = useState<PerformanceInsights>(NO_INSIGHTS);
+  const [insightsLoading, setInsightsLoading] = useState(false);
 
   /**
    * Which index to measure against. Null = the client's own benchmark. Keyed by
@@ -223,12 +232,36 @@ export function PeriodPerformance({
    * Export button left enabled after a failed reload would download the
    * previous period's figures under the newly selected period's name.
    */
+  /**
+   * The matrix and the attribution follow the LOADED window rather than the
+   * selector, so they can never describe a different window from the headline
+   * above them. Fetched after it, so the headline is not held up by the
+   * matrix's several horizons.
+   */
   useEffect(() => {
-    onStateChange?.({ periodReturn, asOf, loading });
+    if (!periodReturn) {
+      setInsights(NO_INSIGHTS);
+      setInsightsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setInsightsLoading(true);
+    loadInsights({ kind: 'client', id: clientId }, periodReturn).then((i) => {
+      if (cancelled) return;
+      setInsights(i);
+      setInsightsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId, periodReturn]);
+
+  useEffect(() => {
+    onStateChange?.({ periodReturn, asOf, loading, insights, insightsLoading });
     // `onStateChange` is intentionally not a dependency: the page passes an
     // inline callback, so including it would fire this on every parent render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periodReturn, asOf, loading]);
+  }, [periodReturn, asOf, loading, insights, insightsLoading]);
 
   async function seedBaselines() {
     setSeeding(true);
@@ -456,7 +489,19 @@ export function PeriodPerformance({
         ) : null}
       </Card>
 
-      {/* ── 2. How the headline was built. The audit trail. ─────────────── */}
+      {/* ── 2. Every horizon at once, then who moved this window. ────────── */}
+      {periodReturn && (
+        <>
+          <PerformanceMatrixCard matrix={insights.matrix} loading={insightsLoading} />
+          <AttributionCard
+            attribution={insights.attribution}
+            loading={insightsLoading}
+            currency={currency}
+          />
+        </>
+      )}
+
+      {/* ── 3. How the headline was built. The audit trail. ─────────────── */}
       {periodReturn && (
         <CapitalReconciliation
           r={periodReturn}
@@ -467,7 +512,7 @@ export function PeriodPerformance({
         />
       )}
 
-      {/* ── 3. The book on the window's end date. ───────────────────────── */}
+      {/* ── 4. The book on the window's end date. ───────────────────────── */}
       {asOf && (
         <>
           <Card>

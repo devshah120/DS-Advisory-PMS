@@ -290,14 +290,16 @@ export function PerformanceSummaryModal({
        * statement is generated. Loading it on the click keeps that weight off
        * the page's first paint — and off the five other cards that share it.
        */
-      const { downloadFamilyPerformancePdf, downloadPeriodPerformancePdf } = await import(
-        '@/lib/performancePdf'
-      );
+      const [{ downloadFamilyPerformancePdf, downloadPeriodPerformancePdf }, { loadInsights }] =
+        await Promise.all([import('@/lib/performancePdf'), import('@/lib/performance-insights.api')]);
+
+      // The matrix and attribution pages, for the same window as the statement.
+      const insights = subject ? await loadInsights(subject, result) : undefined;
 
       if (subject?.kind === 'family') {
-        await downloadFamilyPerformancePdf(result as FamilyPeriodReturn, currency);
+        await downloadFamilyPerformancePdf(result as FamilyPeriodReturn, currency, insights);
       } else {
-        await downloadPeriodPerformancePdf(subjectName, result as PeriodReturn, asOf, currency);
+        await downloadPeriodPerformancePdf(subjectName, result as PeriodReturn, asOf, currency, insights);
       }
       toast({
         tone: 'success',

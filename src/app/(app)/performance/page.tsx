@@ -57,6 +57,8 @@ export default function PerformancePage() {
   const [familyState, setFamilyState] = useState<FamilySheetState>({
     periodReturn: null,
     loading: true,
+    insights: { matrix: null, attribution: null },
+    insightsLoading: false,
   });
 
   /**
@@ -70,6 +72,8 @@ export default function PerformancePage() {
     periodReturn: null,
     asOf: null,
     loading: true,
+    insights: { matrix: null, attribution: null },
+    insightsLoading: false,
   });
   /** Bumped by Refresh; the period sheet reloads when it changes. */
   const [periodRefresh, setPeriodRefresh] = useState(0);
@@ -177,8 +181,8 @@ export default function PerformancePage() {
    * still looks like a statement.
    */
   const exportDisabled = familyId
-    ? familyState.loading || !familyState.periodReturn
-    : periodState.loading || !periodState.periodReturn;
+    ? familyState.loading || familyState.insightsLoading || !familyState.periodReturn
+    : periodState.loading || periodState.insightsLoading || !periodState.periodReturn;
 
   /**
    * The Performance Summary is generated HERE, in both formats, rather than
@@ -199,9 +203,9 @@ export default function PerformancePage() {
           if (!familyState.periodReturn) return;
           if (format === 'pdf') {
             const { downloadFamilyPerformancePdf } = await import('@/lib/performancePdf');
-            await downloadFamilyPerformancePdf(familyState.periodReturn, currency);
+            await downloadFamilyPerformancePdf(familyState.periodReturn, currency, familyState.insights);
           } else {
-            await downloadFamilyPerformanceWorkbook(familyState.periodReturn, currency);
+            await downloadFamilyPerformanceWorkbook(familyState.periodReturn, currency, familyState.insights);
           }
         } else {
           if (!periodState.periodReturn) return;
@@ -212,6 +216,7 @@ export default function PerformancePage() {
               periodState.periodReturn,
               periodState.asOf,
               currency,
+              periodState.insights,
             );
           } else {
             await downloadPeriodPerformanceWorkbook(
@@ -219,6 +224,7 @@ export default function PerformancePage() {
               periodState.periodReturn,
               periodState.asOf,
               currency,
+              periodState.insights,
             );
           }
         }
