@@ -9,6 +9,7 @@ import {
   drawAmountsCaption,
   drawBanner,
   drawIdentity,
+  drawRupee,
   amountFormatter,
   GUTTER,
   INK,
@@ -44,9 +45,12 @@ import {
 } from './performanceExport';
 import { returnBasis, signedPct } from './returnBasis';
 import { holdingLabel, isMutualFundSymbol } from './asset-class';
+import { equityCurveImage } from './equityCurveChart';
+import { CHART_NAVY, CHART_SLATE } from './chartTheme';
 import {
   CLAMP_MARK,
   EMPTY_CELL,
+  type EquityCurve,
   type PerformanceInsights,
   type PerformanceMatrix,
   type SecurityAttribution,
@@ -304,6 +308,69 @@ const SECTION_GAP = 22;
 /** Room kept clear above the page footer stamp. */
 const FOOTER_CLEARANCE = 44;
 
+/** The growth chart's plot size in points, full content width. */
+const CURVE_W = CONTENT_W;
+const CURVE_H = 120;
+
+/**
+ * Cumulative growth of 100, between the KPI band and the matrix on page 1. The
+ * plot is a picture; the title and the legend with both closing values are
+ * live text, so they stay sharp and searchable.
+ */
+function drawGrowth(doc: jsPDF, curve: EquityCurve, image: string, currency: string, y: number): number {
+  const barH = 19;
+  doc.setFillColor(...NAVY);
+  doc.rect(MARGIN, y, CONTENT_W, barH, 'F');
+  doc.setFont(PDF_FONT, 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(...WHITE);
+  const base = y + 12.5;
+  let x = MARGIN + 6;
+  const head = 'CUMULATIVE GROWTH OF ';
+  doc.text(head, x, base);
+  x += doc.getTextWidth(head);
+  if (currency === 'INR') {
+    doc.setDrawColor(...WHITE);
+    x += drawRupee(doc, x + 2, base, 9.5) + 2;
+    doc.text('100', x, base);
+  } else {
+    doc.text(currency === 'USD' ? '$100' : `${currency} 100`, x, base);
+  }
+
+  const last = curve.points[curve.points.length - 1];
+  const legendY = y + barH + 13;
+  let cursor = MARGIN + 6;
+  const entry = (label: string, value: number, color: string, width: number, dash: number[]) => {
+    doc.setDrawColor(color);
+    doc.setLineWidth(width);
+    doc.setLineDashPattern(dash, 0);
+    doc.line(cursor, legendY - 2.6, cursor + 20, legendY - 2.6);
+    doc.setLineDashPattern([], 0);
+    cursor += 25;
+    doc.setFont(PDF_FONT, 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(...MUTED);
+    doc.text(label, cursor, legendY);
+    cursor += doc.getTextWidth(label) + 5;
+    doc.setFont(PDF_FONT, 'bold');
+    doc.setTextColor(...INK);
+    doc.text(value.toFixed(2), cursor, legendY);
+    cursor += doc.getTextWidth(value.toFixed(2)) + 20;
+  };
+  entry('Portfolio', last.portfolio, CHART_NAVY, 2, []);
+  if (last.benchmark !== null) {
+    entry(curve.benchmark?.name ?? 'Benchmark', last.benchmark, CHART_SLATE, 1.5, [4, 2.5]);
+  }
+
+  const top = legendY + 5;
+  doc.addImage(image, 'PNG', MARGIN, top, CURVE_W, CURVE_H, undefined, 'FAST');
+
+  doc.setDrawColor(...BORDER);
+  doc.setLineWidth(RULE_W);
+  doc.rect(MARGIN, y, CONTENT_W, top + CURVE_H - y, 'S');
+  return top + CURVE_H + 12;
+}
+
 /**
  * The multi-period matrix, full width under the KPI band on page 1: one column
  * per horizon, Portfolio / Benchmark / Net Alpha down the side. Each column is
@@ -551,6 +618,8 @@ export function buildPeriodPerformancePdf(
   asOf: PortfolioAsOf | null,
   currency: string,
   insights?: PerformanceInsights,
+  /** The growth chart from `equityCurveImage`, drawn ahead because it is asynchronous. */
+  curveImage?: string | null,
 ): jsPDF {
   const doc = newDoc();
   doc.setProperties({
@@ -564,6 +633,7 @@ export function buildPeriodPerformancePdf(
   let y = drawBanner(doc);
   y = drawIdentity(doc, clientName, new Date(pr.to), periodTimeFrameLabel(pr), y);
   y = drawHeadline(doc, pr, y);
+  if (insights?.curve && curveImage) y = drawGrowth(doc, insights.curve, curveImage, currency, y);
   if (insights?.matrix) y = drawMatrix(doc, insights.matrix, y);
   y = drawAmountsCaption(doc, currency, y);
   y = drawTwoColumns(doc, y, periodLeftPanels(pr, asOf), periodRightLines(pr), money);
@@ -580,6 +650,8 @@ export function buildFamilyPerformancePdf(
   fr: FamilyPeriodReturn,
   currency: string,
   insights?: PerformanceInsights,
+  /** The growth chart from `equityCurveImage`, drawn ahead because it is asynchronous. */
+  curveImage?: string | null,
 ): jsPDF {
   const doc = newDoc();
   doc.setProperties({
@@ -593,6 +665,7 @@ export function buildFamilyPerformancePdf(
   let y = drawBanner(doc);
   y = drawIdentity(doc, fr.familyName, new Date(fr.to), familyTimeFrameLabel(fr), y);
   y = drawHeadline(doc, fr, y);
+  if (insights?.curve && curveImage) y = drawGrowth(doc, insights.curve, curveImage, currency, y);
   if (insights?.matrix) y = drawMatrix(doc, insights.matrix, y);
   y = drawAmountsCaption(doc, currency, y);
   y = drawTwoColumns(doc, y, familyLeftPanels(fr), familyRightLines(fr), money);
@@ -613,6 +686,16 @@ function fileSlug(name: string, label: string, to: string): string {
   return `${subject}-performance-${period}-${to.slice(0, 10)}`;
 }
 
+/** The statement is worth having without its picture, so a failed render only omits it. */
+async function growthImage(insights?: PerformanceInsights): Promise<string | null> {
+  try {
+    return await equityCurveImage(insights?.curve, CURVE_W, CURVE_H);
+  } catch (err) {
+    console.error('Growth chart could not be drawn for the PDF', err);
+    return null;
+  }
+}
+
 export async function downloadPeriodPerformancePdf(
   clientName: string,
   pr: PeriodReturn,
@@ -621,7 +704,7 @@ export async function downloadPeriodPerformancePdf(
   insights?: PerformanceInsights,
 ): Promise<void> {
   await loadPdfFonts();
-  const doc = buildPeriodPerformancePdf(clientName, pr, asOf, currency, insights);
+  const doc = buildPeriodPerformancePdf(clientName, pr, asOf, currency, insights, await growthImage(insights));
   doc.save(`${fileSlug(clientName, scopedFileLabel(pr), pr.to)}.pdf`);
 }
 
@@ -631,6 +714,6 @@ export async function downloadFamilyPerformancePdf(
   insights?: PerformanceInsights,
 ): Promise<void> {
   await loadPdfFonts();
-  const doc = buildFamilyPerformancePdf(fr, currency, insights);
+  const doc = buildFamilyPerformancePdf(fr, currency, insights, await growthImage(insights));
   doc.save(`${fileSlug(`${fr.familyName}-household`, scopedFileLabel(fr), fr.to)}.pdf`);
 }

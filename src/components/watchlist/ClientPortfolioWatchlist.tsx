@@ -18,6 +18,8 @@ import {
 } from '@/types';
 import { useMarket } from '@/components/layout/MarketContext';
 import { Card, Button, Select, useToast } from '@/components/ui';
+import { StockTearSheetDrawer } from '@/components/tradingview/StockTearSheetDrawer';
+import { useHeldPositions } from '@/components/tradingview/useHeldPositions';
 import { ContributionCell, ReturnCell, SortableHeader, type SortDir } from './WatchlistCells';
 
 const WINDOWS: ClientWatchlistWindow[] = ['mtd', 'qtd', 'ytd'];
@@ -78,6 +80,8 @@ export default function ClientPortfolioWatchlist() {
   const [data, setData] = useState<Watchlist | null>(null);
   const [loading, setLoading] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>(null);
+  const [tearSheet, setTearSheet] = useState<ClientWatchlistRow | null>(null);
+  const { load: loadHeld, heldIn } = useHeldPositions(market);
   // Only the latest request may land: switching clients mid-load must not let
   // the slower, earlier response paint the previous client's book.
   const requestSeq = useRef(0);
@@ -322,6 +326,10 @@ export default function ClientPortfolioWatchlist() {
                     primary={primary}
                     isPartial={isPartial}
                     cellTitle={cellTitle}
+                    onOpen={() => {
+                      loadHeld();
+                      setTearSheet(row);
+                    }}
                   />
                 ))
               )}
@@ -383,6 +391,21 @@ export default function ClientPortfolioWatchlist() {
         </div>
       </Card>
 
+      <StockTearSheetDrawer
+        subject={
+          tearSheet && {
+            ticker: tearSheet.symbol,
+            company: tearSheet.company,
+            market,
+            held: heldIn(tearSheet.symbol, {
+              ids: tearSheet.holders.map((h) => h.clientId),
+              label: data?.name ?? 'this client',
+            }),
+          }
+        }
+        onClose={() => setTearSheet(null)}
+      />
+
       {data && !loading && rows.length > 0 && (
         <div className="space-y-1 text-xs text-ink-tertiary">
           {isFamily ? (
@@ -433,6 +456,7 @@ function HoldingRow({
   primary,
   isPartial,
   cellTitle,
+  onOpen,
 }: {
   row: ClientWatchlistRow;
   currency: string;
@@ -441,12 +465,19 @@ function HoldingRow({
   primary?: Record<ClientWatchlistWindow, number | null>;
   isPartial: (w: ClientWatchlistWindow, r: PositionWindowReturn) => boolean;
   cellTitle: (w: ClientWatchlistWindow, r: PositionWindowReturn) => string | undefined;
+  /** Opens the stock's tear-sheet. */
+  onOpen: () => void;
 }) {
   const priceMissing = row.priceStatus === 'missing';
   return (
-    <tr className="border-b border-border last:border-0">
+    <tr
+      onClick={onOpen}
+      className="cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-surface-2"
+    >
       <td className="px-4 py-3">
-        <p className="font-semibold text-ink">{displayTicker(row.symbol)}</p>
+        <button type="button" className="font-semibold text-ink">
+          {displayTicker(row.symbol)}
+        </button>
         {row.company && <p className="max-w-[200px] truncate text-xs text-ink-tertiary">{row.company}</p>}
         {showHolders && row.holders.length > 0 && (
           <p

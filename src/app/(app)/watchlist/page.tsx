@@ -11,6 +11,9 @@ import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket } from '@/components/layout/MarketContext';
 import { Card, Input, Button, Tabs, Modal, Textarea, useToast } from '@/components/ui';
 import { ReturnCell, SortableHeader, type SortDir } from '@/components/watchlist/WatchlistCells';
+import { MacroTickerTape } from '@/components/tradingview/MacroTickerTape';
+import { StockTearSheetDrawer } from '@/components/tradingview/StockTearSheetDrawer';
+import { useHeldPositions } from '@/components/tradingview/useHeldPositions';
 
 type LookupStatus = 'idle' | 'loading' | 'found' | 'notfound' | 'error';
 const DEBOUNCE_MS = 500;
@@ -52,6 +55,13 @@ export default function WatchlistPage() {
   const [bulkLoading, setBulkLoading] = useState(false);
 
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>(null);
+
+  const [tearSheet, setTearSheet] = useState<Row | null>(null);
+  const { load: loadHeld, heldIn } = useHeldPositions(market);
+  const openTearSheet = (item: Row) => {
+    loadHeld();
+    setTearSheet(item);
+  };
 
   const loadReturns = useCallback(async (row: Watchlist) => {
     try {
@@ -296,6 +306,8 @@ export default function WatchlistPage() {
   return (
     <>
       <div className="space-y-6">
+        <MacroTickerTape />
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Tabs
             tabs={folders.map((f) => ({ value: f.slot, label: f.name }))}
@@ -377,9 +389,16 @@ export default function WatchlistPage() {
                   </tr>
                 ) : (
                   sortedItems.map((item) => (
-                    <tr key={item.id} className="border-b border-border last:border-0">
+                    <tr
+                      key={item.id}
+                      onClick={() => openTearSheet(item)}
+                      className="cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-surface-2"
+                    >
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-ink">{displayTicker(item.ticker)}</p>
+                        {/* A real button, so the tear-sheet opens from the keyboard; its click bubbles to the row. */}
+                        <button type="button" className="font-semibold text-ink">
+                          {displayTicker(item.ticker)}
+                        </button>
                         <p className="max-w-[200px] truncate text-xs text-ink-tertiary">{item.company}</p>
                       </td>
                       <td className="px-4 py-3 text-ink-secondary">{item.sector || '—'}</td>
@@ -390,7 +409,7 @@ export default function WatchlistPage() {
                       <ReturnCell value={item.returns?.mtd.returnPct} loading={item.returnsLoading} benchmark={primaryBenchmark?.mtd.returnPct} />
                       <ReturnCell value={item.returns?.qtd.returnPct} loading={item.returnsLoading} benchmark={primaryBenchmark?.qtd.returnPct} />
                       <ReturnCell value={item.returns?.ytd.returnPct} loading={item.returnsLoading} benchmark={primaryBenchmark?.ytd.returnPct} />
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <Button variant="ghost" size="sm" leftIcon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => handleDelete(item)}>
                           Remove
                         </Button>
@@ -424,6 +443,18 @@ export default function WatchlistPage() {
           </div>
         </Card>
       </div>
+
+      <StockTearSheetDrawer
+        subject={
+          tearSheet && {
+            ticker: tearSheet.ticker,
+            company: tearSheet.company,
+            market,
+            held: heldIn(tearSheet.ticker),
+          }
+        }
+        onClose={() => setTearSheet(null)}
+      />
 
       <Modal
         isOpen={!!renaming}

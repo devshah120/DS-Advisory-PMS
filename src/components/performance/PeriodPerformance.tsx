@@ -22,6 +22,7 @@ import {
   signedPct,
 } from '@/components/performance/ReturnBasis';
 import { AttributionCard, PerformanceMatrixCard } from '@/components/performance/PerformanceInsights';
+import { EquityCurveCard } from '@/components/performance/EquityCurveCard';
 import { loadInsights, PerformanceInsights } from '@/lib/performance-insights.api';
 import {
   DEFAULT_INCEPTION_ISO,
@@ -85,7 +86,7 @@ export interface PeriodSheetState {
   insightsLoading: boolean;
 }
 
-const NO_INSIGHTS: PerformanceInsights = { matrix: null, attribution: null };
+const NO_INSIGHTS: PerformanceInsights = { curve: null, matrix: null, attribution: null };
 
 export function PeriodPerformance({
   clientId,
@@ -499,6 +500,7 @@ export function PeriodPerformance({
       {/* ── 2. Every horizon at once, then who moved this window. ────────── */}
       {periodReturn && (
         <>
+          <EquityCurveCard curve={insights.curve} loading={insightsLoading} currency={currency} />
           <PerformanceMatrixCard matrix={insights.matrix} loading={insightsLoading} />
           <AttributionCard
             attribution={insights.attribution}

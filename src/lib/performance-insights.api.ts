@@ -84,8 +84,31 @@ export interface SecurityAttribution {
   bottom: SecurityAttributionRow[];
 }
 
+/** One session on the growth-of-100 line. */
+export interface EquityCurvePoint {
+  /** YYYY-MM-DD. */
+  date: string;
+  portfolio: number;
+  benchmark: number | null;
+}
+
+/**
+ * Growth of 100 over the window. Money-weighted like every other figure on the
+ * sheet: the last point is 100 × (1 + the period return), and the benchmark's
+ * is the cash-flow matched index on the same basis.
+ */
+export interface EquityCurve {
+  from: string;
+  to: string;
+  benchmark: { code: string; name: string } | null;
+  points: EquityCurvePoint[];
+  /** Why there is no line, when `points` is empty. */
+  reason?: string;
+}
+
 /** What the sheet hands the exports alongside the period figures. */
 export interface PerformanceInsights {
+  curve: EquityCurve | null;
   matrix: PerformanceMatrix | null;
   attribution: SecurityAttribution | null;
 }
@@ -93,13 +116,13 @@ export interface PerformanceInsights {
 const day = (iso: string) => iso.slice(0, 10);
 
 /**
- * Both panels for the window on screen.
+ * Every panel for the window on screen.
  *
  * The attribution is asked for over the loaded window's own dates (a custom
  * range from its opening valuation to its close), so it measures exactly the
  * window the headline does, whatever period code produced it. The matrix runs
- * to the window's close against the index the headline used. Either failing
- * leaves the other, and the sheet, intact.
+ * to the window's close against the index the headline used. Any one failing
+ * leaves the others, and the sheet, intact.
  */
 export async function loadInsights(
   subject: { kind: 'client' | 'family'; id: string },
@@ -113,7 +136,18 @@ export async function loadInsights(
       : `/families/${subject.id}/performance`;
   const http = apiClient.getClient();
 
-  const [matrix, attribution] = await Promise.all([
+  const [curve, matrix, attribution] = await Promise.all([
+    http
+      .get<EquityCurve>(`${base}/equity-curve`, {
+        params: {
+          from: day(window.from),
+          to: day(window.to),
+          ...(window.benchmark ? { benchmark: window.benchmark.code } : {}),
+          ...scopeParams(scope),
+        },
+      })
+      .then((r) => r.data)
+      .catch(() => null),
     http
       .get<PerformanceMatrix>(`${base}/matrix`, {
         params: {
@@ -131,7 +165,7 @@ export async function loadInsights(
       .then((r) => r.data)
       .catch(() => null),
   ]);
-  return { matrix, attribution };
+  return { curve, matrix, attribution };
 }
 
 /* ── Reading the matrix ─────────────────────────────────────────────────── */

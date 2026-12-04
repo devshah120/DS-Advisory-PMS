@@ -34,6 +34,14 @@ export interface MarketCapQuote {
   quoteType: string | null;
 }
 
+/** One daily close. A mutual fund's is its NAV. */
+export interface DailyClose {
+  date: string;
+  /** Split-adjusted: the series to draw. */
+  close: number;
+  rawClose: number;
+}
+
 export class SymbolNotFoundError extends Error {
   constructor(ticker: string) {
     super(`No symbol found for "${ticker}"`);
@@ -61,6 +69,14 @@ export const marketApi = {
       if (err?.response?.status === 404) throw new SymbolNotFoundError(ticker);
       throw err;
     }
+  },
+
+  /** Daily closes from `from` (YYYY-MM-DD) to today; AMFI NAVs for a fund's ISIN. */
+  async history(ticker: string, from: string): Promise<DailyClose[]> {
+    const res = await apiClient
+      .getClient()
+      .get<DailyClose[]>(`/market/history/${encodeURIComponent(ticker)}`, { params: { from } });
+    return res.data;
   },
 
   /**

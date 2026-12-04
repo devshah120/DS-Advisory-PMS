@@ -316,10 +316,11 @@ export function drawIdentity(
 }
 
 /**
- * Draws ₹ as vector strokes. Perpetua has no rupee glyph, and the caption is
- * the one place the symbol is wanted; returns the advance width.
+ * Draws ₹ as vector strokes in the current draw colour, since Perpetua has no
+ * rupee glyph. Returns the advance width. Only for the amounts caption and the
+ * growth chart's title: figures never carry a currency mark.
  */
-function drawRupee(doc: jsPDF, x: number, baseline: number, size: number): number {
+export function drawRupee(doc: jsPDF, x: number, baseline: number, size: number): number {
   const w = size * 0.5;
   const h = size * 0.66;
   const top = baseline - h;

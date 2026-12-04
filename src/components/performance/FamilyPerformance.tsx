@@ -19,6 +19,7 @@ import {
 import { MARKET_BENCHMARKS } from '@/lib/market-scope';
 import { clientsApi } from '@/lib/clients.api';
 import { AttributionCard, PerformanceMatrixCard } from '@/components/performance/PerformanceInsights';
+import { EquityCurveCard } from '@/components/performance/EquityCurveCard';
 import { loadInsights, PerformanceInsights } from '@/lib/performance-insights.api';
 import {
   DEFAULT_INCEPTION_ISO,
@@ -51,7 +52,7 @@ export interface FamilySheetState {
   insightsLoading: boolean;
 }
 
-const NO_INSIGHTS: PerformanceInsights = { matrix: null, attribution: null };
+const NO_INSIGHTS: PerformanceInsights = { curve: null, matrix: null, attribution: null };
 
 /**
  * The Performance sheet for a HOUSEHOLD.
@@ -416,6 +417,7 @@ export function FamilyPerformance({
       {/* ── 2. Every horizon at once, then which securities moved this window. */}
       {r && (
         <>
+          <EquityCurveCard curve={insights.curve} loading={insightsLoading} currency={currency} />
           <PerformanceMatrixCard matrix={insights.matrix} loading={insightsLoading} />
           <AttributionCard
             attribution={insights.attribution}

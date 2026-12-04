@@ -31,6 +31,7 @@ import { EditPositionModal } from '@/components/holdings/EditPositionModal';
 import { ContractNoteImportModal } from '@/components/holdings/ContractNoteImportModal';
 import { MutualFundImportModal } from '@/components/holdings/MutualFundImportModal';
 import { AssetSummaryStrip } from '@/components/holdings/AssetSummaryStrip';
+import { StockTearSheetDrawer, type TearSheetSubject } from '@/components/tradingview/StockTearSheetDrawer';
 import {
   GroupedHoldingsTable,
   HoldingsLayout,
@@ -444,6 +445,8 @@ export default function HoldingsPage() {
    * reader check that the aggregate on the table is the sum of its parts.
    */
   const [activeLotPosition, setActiveLotPosition] = useState<ClientPositionRow | null>(null);
+  /** The stock whose tear-sheet is open. Every position row opens it; our own drill-downs are buttons on it. */
+  const [tearSheet, setTearSheet] = useState<TearSheetSubject | null>(null);
   const [lots, setLots] = useState<Transaction[]>([]);
   const [lotsLoading, setLotsLoading] = useState(false);
   /**
@@ -2044,6 +2047,66 @@ export default function HoldingsPage() {
     },
   ];
 
+  const openSymbolSheet = (r: SymbolRow) => {
+    const cost = r.totalMarketValue - r.totalPnL;
+    setTearSheet({
+      ticker: r.symbol,
+      company: r.company,
+      market,
+      held: {
+        owner: `${r.accounts} account${r.accounts === 1 ? '' : 's'}`,
+        quantity: r.totalQuantity,
+        averageCost: r.totalQuantity ? cost / r.totalQuantity : 0,
+        value: r.totalMarketValue,
+        pnl: r.totalPnL,
+      },
+      actions: [{ label: 'Holders', onClick: () => setActiveSymbol(r) }],
+    });
+  };
+
+  const openPositionSheet = (r: ClientPositionRow) =>
+    setTearSheet({
+      ticker: r.symbol,
+      company: r.name,
+      market,
+      held: {
+        owner: r.ownerName,
+        quantity: r.quantity,
+        averageCost: r.averageCostBasis,
+        value: r.currentValue,
+        pnl: r.pl,
+      },
+      actions: [{ label: 'Cost breakdown', onClick: () => setActiveLotPosition(r) }],
+    });
+
+  const openFamilySheet = (p: FamilyPosition) =>
+    setTearSheet({
+      ticker: p.ticker,
+      company: p.company,
+      market,
+      held: {
+        owner: `${activeFamily?.familyName ?? 'the household'}, ${p.accounts} account${p.accounts === 1 ? '' : 's'}`,
+        quantity: p.quantity,
+        averageCost: p.averageCost,
+        value: p.marketValue,
+        pnl: p.unrealizedPnL,
+      },
+    });
+
+  const openHoldingSheet = (h: HoldingRow) =>
+    setTearSheet({
+      ticker: h.ticker,
+      company: h.company,
+      market,
+      held: {
+        owner: h.client?.name ?? 'this account',
+        quantity: h.quantity,
+        averageCost: h.averageCost,
+        value: h.quantity * h.currentPrice,
+        pnl: h.quantity * (h.currentPrice - h.averageCost),
+      },
+    });
+
   const allColumns: Column<HoldingRow>[] = [
     {
       key: 'ticker',
@@ -2183,7 +2246,10 @@ export default function HoldingsPage() {
             )}
             currency={currency}
             layout="grouped"
-            onRowClick={(key) => setActiveSymbol(symbolRows.find((r) => r.symbol === key) ?? null)}
+            onRowClick={(key) => {
+              const row = symbolRows.find((r) => r.symbol === key);
+              if (row) openSymbolSheet(row);
+            }}
             emptyText="Add your first position to populate holdings."
           />
         )}
@@ -2195,7 +2261,7 @@ export default function HoldingsPage() {
             loading={loading}
             rowKey={(r) => r.symbol}
             searchPlaceholder="Search symbols or companies…"
-            onRowClick={(r) => setActiveSymbol(r)}
+            onRowClick={openSymbolSheet}
             onExport={(rows) => {
               if (isClientLogin) {
                 const symbols = new Set(rows.map((r) => r.symbol));
@@ -2318,6 +2384,7 @@ export default function HoldingsPage() {
             data={holdings}
             loading={loading}
             rowKey={(r) => r.id}
+            onRowClick={openHoldingSheet}
             selectable
             searchPlaceholder="Search positions…"
             bulkActions={(rows) => (
@@ -2337,6 +2404,8 @@ export default function HoldingsPage() {
           />
         )}
       </div>
+
+      <StockTearSheetDrawer subject={tearSheet} onClose={() => setTearSheet(null)} />
 
       {/* Family drill-down — the integrated household view */}
       <Drawer
@@ -2520,6 +2589,10 @@ export default function HoldingsPage() {
                     currency={currency}
                     layout={layout}
                     cash={familyAggregate.totals.cashBalance}
+                    onRowClick={(key) => {
+                      const p = familyAggregate.positions.find((x) => x.ticker === key);
+                      if (p) openFamilySheet(p);
+                    }}
                     emptyText="No member of this family holds an open position yet."
                   />
                 )}
@@ -2528,6 +2601,7 @@ export default function HoldingsPage() {
                   columns={familyPositionColumns}
                   data={familyAggregate.positions.filter((p) => inAssetScope(p.ticker, scope))}
                   rowKey={(r) => r.ticker}
+                  onRowClick={openFamilySheet}
                   searchPlaceholder="Search the family's positions…"
                   emptyTitle="No open positions"
                   emptyDescription="No member of this family holds an open position yet."
@@ -2655,7 +2729,10 @@ export default function HoldingsPage() {
                 currency={currency}
                 layout={layout}
                 cash={activeClient.cashBalance}
-                onRowClick={(key) => setActiveLotPosition(clientPositions.find((r) => r.id === key) ?? null)}
+                onRowClick={(key) => {
+                  const row = clientPositions.find((r) => r.id === key);
+                  if (row) openPositionSheet(row);
+                }}
                 emptyText="This client has no open positions."
               />
             )}
@@ -2663,7 +2740,7 @@ export default function HoldingsPage() {
             {scope !== 'ALL' && (
             <DataTable
               columns={clientPositionColumns}
-              onRowClick={(r) => setActiveLotPosition(r)}
+              onRowClick={openPositionSheet}
               data={clientPositions}
               rowKey={(r) => r.id}
               pageSize={20}
@@ -2899,7 +2976,7 @@ export default function HoldingsPage() {
 
             <DataTable
               columns={sectorPositionColumns}
-              onRowClick={(r) => setActiveLotPosition(r)}
+              onRowClick={openPositionSheet}
               data={sectorPositions}
               rowKey={(r) => r.id}
               pageSize={20}

@@ -58,7 +58,7 @@ export default function PerformancePage() {
   const [familyState, setFamilyState] = useState<FamilySheetState>({
     periodReturn: null,
     loading: true,
-    insights: { matrix: null, attribution: null },
+    insights: { curve: null, matrix: null, attribution: null },
     insightsLoading: false,
   });
 
@@ -73,7 +73,7 @@ export default function PerformancePage() {
     periodReturn: null,
     asOf: null,
     loading: true,
-    insights: { matrix: null, attribution: null },
+    insights: { curve: null, matrix: null, attribution: null },
     insightsLoading: false,
   });
   /** Bumped by Refresh; the period sheet reloads when it changes. */
