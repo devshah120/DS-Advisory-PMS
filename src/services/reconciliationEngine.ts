@@ -406,7 +406,7 @@ export interface ReconciliationRow {
   statementAvgPrice: number | null;
   /** The Holdings page's own quantity for this symbol (stored Holding row), 0 when none. */
   storedQty: number;
-  /** An INF… ISIN: a mutual fund, which GGC does not track. */
+  /** A mutual fund unit, which is booked from its own statement and not from here. */
   isMutualFund: boolean;
   lines: number[];
 }
@@ -562,7 +562,8 @@ export function reconcile(ctx: ReconciliationContext, statement: StatementHoldin
       valueImpact: price !== null ? h.quantity * price : null,
       statementAvgPrice: h.avgPrice,
       storedQty: stored(symbol),
-      isMutualFund: !!h.isin?.startsWith('INF'),
+      // An ETF's ISIN starts INF too, but the server knows it by its exchange symbol.
+      isMutualFund: !!h.isin?.startsWith('INF') && !(symbol && /\.(NS|BO)$/.test(symbol)),
       lines: h.lines,
     });
   }

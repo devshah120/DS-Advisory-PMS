@@ -2,7 +2,7 @@ import axios, { AxiosError, AxiosInstance } from 'axios';
 import { AuthToken } from '@/types';
 import { mockClients, mockHoldings, mockTransactions } from './mockData';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
 // Run the whole app without the backend/database. Defaults to ON; set
 // NEXT_PUBLIC_USE_MOCK="false" to talk to the real API instead.

@@ -15,6 +15,7 @@ import {
   Radar,
   CreditCard,
   ClipboardCheck,
+  RefreshCw,
   type LucideIcon,
 } from 'lucide-react';
 import { isSuperAdmin, type UserRole } from '@/types';
@@ -50,6 +51,7 @@ export const navSections: NavSection[] = [
       // Staff-only, like the API behind it: a reconciliation ends in booking
       // trades, which a client login must not do to its own book.
       { label: 'Reconcile Holdings', href: '/reconciliation', icon: ClipboardCheck, visible: isNotClientLogin },
+      { label: 'Zerodha Sync', href: '/zerodha', icon: RefreshCw, visible: isNotClientLogin },
     ],
   },
   {

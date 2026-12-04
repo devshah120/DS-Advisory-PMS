@@ -21,6 +21,7 @@ import { Badge, Button, Card, CardHeader, Input, Select, StatCard, Tabs, useToas
 import { FixDiscrepancyModal } from '@/components/reconciliation/FixDiscrepancyModal';
 import { clientsApi } from '@/lib/clients.api';
 import { reconciliationApi } from '@/lib/reconciliation.api';
+import { snapshotStatement, zerodhaApi, zerodhaError } from '@/lib/zerodha.api';
 import { ACCEPTED_STATEMENT_TYPES, readStatementFile, type StatementFile } from '@/lib/statementFile';
 import { downloadReconciliationPdf, downloadReconciliationWorkbook } from '@/lib/reconciliationExport';
 import { cn, formatCurrency, formatSignedCurrency } from '@/lib/utils';
@@ -112,6 +113,28 @@ export default function ReconciliationPage() {
       cancelled = true;
     };
   }, [market, ready, toast]);
+
+  // Opened from Zerodha Sync: the last reading stands in for the uploaded file.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('client');
+    if (!ready || !id || params.get('source') !== 'zerodha') return;
+    let cancelled = false;
+    zerodhaApi
+      .detail(id)
+      .then((d) => {
+        const read = snapshotStatement(d);
+        if (cancelled || !read) return;
+        setClientId(id);
+        setDate(d.snapshot!.asOf);
+        setStatement(read);
+        setMapping(autoMapColumns(read.table.headers));
+      })
+      .catch((err) => toast({ tone: 'error', title: 'Could not load the Zerodha holdings', description: zerodhaError(err) }));
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, toast]);
 
   // A report belongs to one client, date, statement and mapping. Change any and it is stale.
   useEffect(() => {
@@ -590,7 +613,7 @@ function ResultRow({
         <div className="flex items-center gap-1.5">
           <span className="font-semibold text-ink">{r.displaySymbol}</span>
           {r.isMutualFund && (
-            <Badge tone="neutral" title="Mutual fund. GGC does not track mutual funds.">
+            <Badge tone="neutral" title="Mutual fund">
               MF
             </Badge>
           )}
@@ -641,7 +664,7 @@ function ResultRow({
             leftIcon={<Wrench className="h-3.5 w-3.5" />}
             onClick={onFix}
             disabled={r.isMutualFund}
-            title={r.isMutualFund ? 'Mutual funds are not booked in GGC' : undefined}
+            title={r.isMutualFund ? 'Book mutual funds with the statement import on the Holdings page' : undefined}
           >
             Fix
           </Button>
