@@ -1,7 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   TrendingUp,
   Coins,
@@ -21,7 +20,7 @@ import { displayTicker } from '@/lib/market-scope';
 import { useMarket } from '@/components/layout/MarketContext';
 import { PortfolioEvent, PortfolioEventType } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
-import { Badge, Button, DataTable, useToast, type Column } from '@/components/ui';
+import { Badge, Button, DataTable, HoverPanel, useToast, type Column } from '@/components/ui';
 import { exportToCsv } from '@/components/ui';
 import { DemergerDesk, demergerToEvent } from '@/components/events/DemergerPanel';
 import { demergersApi, type DemergerRecord } from '@/lib/demergers.api';
@@ -85,54 +84,6 @@ const FREQUENCY_LABEL: Record<number, string> = {
   4: 'quarterly',
   12: 'monthly',
 };
-
-/**
- * The per-client breakdown behind the Held By count.
- *
- * Rendered through a portal onto document.body rather than inside the cell:
- * DataTable wraps its table in `overflow-hidden` and `overflow-x-auto`, either
- * of which would clip a panel positioned within the row. Fixing that in the
- * shared component would change every other table's chrome, so the escape
- * happens here instead.
- *
- * Position is measured from the trigger and flipped up when the panel would
- * cross the viewport bottom, which is what makes it correct on the last rows of
- * a page regardless of where the table sits on screen.
- */
-function HolderPanel({ event, currency, anchor }: {
-  event: PortfolioEvent;
-  currency: string;
-  anchor: DOMRect;
-}) {
-  const WIDTH = 340;
-  const MARGIN = 8;
-
-  // Estimated height drives only the flip decision; being a little off shifts
-  // the panel, it does not break it.
-  const estimatedHeight = 120 + event.holders.length * 24;
-  const flipUp = anchor.bottom + estimatedHeight + MARGIN > window.innerHeight;
-
-  const top = flipUp ? anchor.top - MARGIN : anchor.bottom + MARGIN;
-  // Right-aligned to the trigger, clamped so a narrow viewport never pushes the
-  // panel off the left edge.
-  const left = Math.max(MARGIN, Math.min(anchor.right - WIDTH, window.innerWidth - WIDTH - MARGIN));
-
-  return createPortal(
-    <div
-      className="pointer-events-none fixed z-50"
-      style={{
-        top,
-        left,
-        width: WIDTH,
-        transform: flipUp ? 'translateY(-100%)' : undefined,
-      }}
-      role="tooltip"
-    >
-      <HolderBreakdown event={event} currency={currency} />
-    </div>,
-    document.body,
-  );
-}
 
 function HolderBreakdown({ event, currency }: {
   event: PortfolioEvent;
@@ -250,48 +201,15 @@ function HolderBreakdown({ event, currency }: {
   );
 }
 
-/**
- * The Held By count, with the per-client breakdown on hover or keyboard focus.
- *
- * The anchor rect is measured on open rather than on render: the table scrolls
- * and paginates underneath, and a stale rect would strand the panel away from
- * its trigger. Focus opens it too, so the breakdown is reachable without a
- * mouse.
- */
+/** The Held By count, with the per-client breakdown on hover or keyboard focus. */
 function HeldByCell({ event, currency }: { event: PortfolioEvent; currency: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
-
-  const open = useCallback(() => {
-    if (ref.current) setAnchor(ref.current.getBoundingClientRect());
-  }, []);
-  const close = useCallback(() => setAnchor(null), []);
-
-  // A scroll or resize while the panel is open would leave it floating beside
-  // nothing, so it closes rather than trying to track the trigger.
-  useEffect(() => {
-    if (!anchor) return;
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [anchor, close]);
-
   return (
-    <span
-      ref={ref}
-      className="relative inline-block cursor-help tabular-nums text-ink-secondary underline decoration-dotted underline-offset-4"
-      tabIndex={0}
-      onMouseEnter={open}
-      onMouseLeave={close}
-      onFocus={open}
-      onBlur={close}
+    <HoverPanel
+      label={`${event.clientCount} client${event.clientCount === 1 ? '' : 's'}`}
+      estimatedHeight={120 + event.holders.length * 24}
     >
-      {event.clientCount} client{event.clientCount === 1 ? '' : 's'}
-      {anchor && <HolderPanel event={event} currency={currency} anchor={anchor} />}
-    </span>
+      <HolderBreakdown event={event} currency={currency} />
+    </HoverPanel>
   );
 }
 

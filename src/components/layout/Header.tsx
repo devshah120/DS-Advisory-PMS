@@ -43,6 +43,7 @@ const crumbLabels: Record<string, string> = {
   auth: 'Account',
   // The route is still /users; only what it is called changed.
   users: 'Portfolio Managers',
+  'market-scanner': 'Market Scanner',
 };
 
 /**

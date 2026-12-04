@@ -25,6 +25,11 @@ export interface TearSheetSubject {
   company?: string | null;
   market: Market;
   held?: HeldPosition | null;
+  /**
+   * The TradingView symbol, when the opener knows it from the exchange's own
+   * files; null when there is none. Left out, it is worked out from the ticker.
+   */
+  tvSymbol?: string | null;
   /** Ways back to our own data on this name ("Holders", "Cost breakdown"). */
   actions?: Array<{ label: string; onClick: () => void }>;
 }
@@ -126,7 +131,7 @@ function TearSheetBody({ s }: { s: TearSheetSubject }) {
       .catch(() => !controller.signal.aborted && setExchange(null));
     return () => controller.abort();
   }, [s.ticker, s.market]);
-  const symbol = toTradingViewSymbol(s.ticker, s.market, exchange);
+  const symbol = s.tvSymbol !== undefined ? s.tvSymbol : toTradingViewSymbol(s.ticker, s.market, exchange);
   const currency = MARKET_META[s.market].currency;
 
   // The widgets measure their container when they start; wait for the panel to

@@ -84,7 +84,7 @@ function drawKpiBand(doc: jsPDF, y: number, tiles: Array<{ label: string; value:
 }
 
 /** The house table: navy header, zebra body, light-navy foot. Returns the y below it. */
-function houseTable(
+export function houseTable(
   doc: jsPDF,
   y: number,
   head: string[],

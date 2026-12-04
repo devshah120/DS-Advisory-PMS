@@ -16,6 +16,7 @@ import {
 import { Button } from './Button';
 import { Skeleton } from './Skeleton';
 import { EmptyState } from './EmptyState';
+import { Dropdown } from './Dropdown';
 import { cn } from '@/lib/utils';
 
 export interface Column<T> {
@@ -53,7 +54,13 @@ interface DataTableProps<T> {
    */
   bulkActions?: (selected: T[], clearSelection: () => void) => ReactNode;
   onExport?: (rows: T[]) => void;
+  /** For a table that exports to more than one format: an Export menu in place of the button. */
+  exportMenu?: Array<{ label: string; icon?: ReactNode; onSelect: (rows: T[]) => void }>;
+  /** The sort the table opens with, shown on its header like one the user chose. */
+  defaultSort?: { key: string; dir: 'asc' | 'desc' };
   onRowClick?: (row: T) => void;
+  /** Tighter columns and wrapping headers, for a table with many of them. */
+  dense?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
   toolbar?: ReactNode;
@@ -72,14 +79,17 @@ export function DataTable<T>({
   pageSize = 8,
   bulkActions,
   onExport,
+  exportMenu,
+  defaultSort,
   onRowClick,
+  dense,
   emptyTitle = 'No records found',
   emptyDescription = 'Try adjusting your search or filters.',
   toolbar,
 }: DataTableProps<T>) {
   const [query, setQuery] = useState('');
-  const [sortKey, setSortKey] = useState<string | null>(null);
-  const [sortDir, setSortDir] = useState<SortDir>(null);
+  const [sortKey, setSortKey] = useState<string | null>(defaultSort?.key ?? null);
+  const [sortDir, setSortDir] = useState<SortDir>(defaultSort?.dir ?? null);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [hidden, setHidden] = useState<Set<string>>(
@@ -88,6 +98,7 @@ export function DataTable<T>({
   const [colMenuOpen, setColMenuOpen] = useState(false);
 
   const visibleColumns = columns.filter((c) => !hidden.has(c.key));
+  const cellX = dense ? 'px-2 first:pl-4 last:pr-4' : 'px-4';
 
   // --- filter ---
   const filtered = useMemo(() => {
@@ -245,6 +256,27 @@ export function DataTable<T>({
             Export
           </Button>
         )}
+
+        {exportMenu && (
+          <Dropdown
+            width={170}
+            trigger={
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={sorted.length === 0}
+                leftIcon={<Download className="h-3.5 w-3.5" />}
+              >
+                Export
+              </Button>
+            }
+            items={exportMenu.map((m) => ({
+              label: m.label,
+              icon: m.icon,
+              onClick: () => m.onSelect(selectedRows.length ? selectedRows : sorted),
+            }))}
+          />
+        )}
       </div>
 
       {/* Bulk action bar */}
@@ -286,7 +318,9 @@ export function DataTable<T>({
                   key={c.key}
                   style={{ width: c.width }}
                   className={cn(
-                    'whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary',
+                    'py-3 text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary',
+                    cellX,
+                    !dense && 'whitespace-nowrap',
                     c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left'
                   )}
                 >
@@ -295,18 +329,18 @@ export function DataTable<T>({
                       onClick={() => toggleSort(c.key)}
                       className={cn(
                         'inline-flex items-center gap-1 transition-colors hover:text-ink',
-                        c.align === 'right' && 'flex-row-reverse'
+                        c.align === 'right' && 'flex-row-reverse text-right'
                       )}
                     >
                       {c.header}
                       {sortKey === c.key ? (
                         sortDir === 'asc' ? (
-                          <ChevronUp className="h-3.5 w-3.5 text-brand" />
+                          <ChevronUp className="h-3.5 w-3.5 shrink-0 text-brand" />
                         ) : (
-                          <ChevronDown className="h-3.5 w-3.5 text-brand" />
+                          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-brand" />
                         )
                       ) : (
-                        <ChevronsUpDown className="h-3.5 w-3.5 opacity-40" />
+                        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-40" />
                       )}
                     </button>
                   ) : (
@@ -326,7 +360,7 @@ export function DataTable<T>({
                     </td>
                   )}
                   {visibleColumns.map((c) => (
-                    <td key={c.key} className="px-4 py-3.5">
+                    <td key={c.key} className={cn('py-3.5', cellX)}>
                       <Skeleton className="h-3.5 w-full max-w-[120px]" />
                     </td>
                   ))}
@@ -365,7 +399,8 @@ export function DataTable<T>({
                       <td
                         key={c.key}
                         className={cn(
-                          'px-4 py-3.5 text-[13px] text-ink',
+                          'py-3.5 text-[13px] text-ink',
+                          cellX,
                           c.align === 'right' ? 'text-right tabular-nums' : c.align === 'center' ? 'text-center' : 'text-left'
                         )}
                       >

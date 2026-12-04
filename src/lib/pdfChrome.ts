@@ -291,6 +291,7 @@ export function drawIdentity(
   asOf: Date,
   subLine: string,
   y: number,
+  stamp = 'Statement as at',
 ): number {
   doc.setFont(PDF_FONT, 'bold');
   doc.setFontSize(14);
@@ -300,7 +301,7 @@ export function drawIdentity(
   doc.setFont(PDF_FONT, 'normal');
   doc.setFontSize(10);
   doc.setTextColor(...MUTED);
-  doc.text(`Statement as at ${fmtDate(asOf)}`, pageW(doc) - MARGIN, y, { align: 'right' });
+  doc.text(`${stamp} ${fmtDate(asOf)}`, pageW(doc) - MARGIN, y, { align: 'right' });
 
   let cursor = y + 15;
 
