@@ -40,7 +40,41 @@ export interface ClassificationQueue {
   };
 }
 
+/** One symbol the automatic classifier placed. */
+export interface ReclassifyChange {
+  symbol: string;
+  company: string;
+  from: string;
+  to: string;
+  industry: string;
+  /** AUTO_ETF (fund rules), YAHOO or NSE. */
+  source: string;
+}
+
+export interface ReclassifyReport {
+  examined: number;
+  classified: ReclassifyChange[];
+  unresolved: Array<{ symbol: string; company: string; sector: string }>;
+  cacheRefreshed: number;
+  dryRun: boolean;
+}
+
 export const classificationApi = {
+  /**
+   * Re-run the automatic classifier over the book's unmapped symbols
+   * (Miscellaneous or no sector). Manual sectors are never touched.
+   */
+  async reclassifyUnmapped(market?: Market): Promise<ReclassifyReport> {
+    const res = await apiClient
+      .getClient()
+      .post<ReclassifyReport>('/holdings/classification/reclassify-unmapped', null, {
+        params: market ? { market } : undefined,
+        // Provider calls per symbol; a book with many unmapped names takes a while.
+        timeout: 120_000,
+      });
+    return res.data;
+  },
+
   async unclassified(market?: Market): Promise<ClassificationQueue> {
     const res = await apiClient
       .getClient()

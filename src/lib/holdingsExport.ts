@@ -116,12 +116,19 @@ const CASH = 'Cash';
 /**
  * The sector a position is reported under, in its own column and in the sector
  * table alike: the table is a SUMIF over that column, so the two must agree.
- * Commodity funds read as Commodities on both tables, whatever sector the
- * holding carries (they were filed under Miscellaneous).
+ * A commodity fund still filed under Miscellaneous (or nothing) reads as
+ * Commodities; once the API's classifier has given it a real category
+ * (Precious Metals for a gold ETF, Basic Materials for a copper fund) that
+ * category is used, so the workbook and the in-app Sector Allocation agree.
  */
 function sectorOf(row: HoldingsExportRow, quote: MarketCapQuote | undefined): string {
-  return isCommodityFund(row, quote) ? COMMODITIES : row.sector || 'Uncategorized';
+  const stored = (row.sector ?? '').trim();
+  const unmapped = !stored || UNMAPPED_SECTORS.has(stored.toLowerCase());
+  return unmapped && isCommodityFund(row, quote) ? COMMODITIES : stored || 'Uncategorized';
 }
+
+/** Sectors that are not a real answer: Miscellaneous and the placeholders. */
+const UNMAPPED_SECTORS = new Set(['miscellaneous', 'unclassified', 'uncategorized', 'unknown', 'n/a', '-']);
 
 /**
  * Rolls positions up by sector, largest first, with cash as its own slice.

@@ -435,6 +435,8 @@ export default function HoldingsPage() {
   const isClientLogin = role === 'viewer';
   const [activeClient, setActiveClient] = useState<ClientRow | null>(null);
   const [activeSector, setActiveSector] = useState<SectorRow | null>(null);
+  /** True while the "Re-classify Unmapped" request is running. */
+  const [reclassifying, setReclassifying] = useState(false);
   const [activeSymbol, setActiveSymbol] = useState<SymbolRow | null>(null);
 
   // --- cost-basis breakdown (the lot drawer) ---
@@ -1788,6 +1790,38 @@ export default function HoldingsPage() {
    * consistent in a single step. A background reload then reconciles with the
    * server, which also picks up any row this manager does not own.
    */
+  /**
+   * Re-run the automatic classifier over the book's Miscellaneous and
+   * unclassified symbols, then reload so the sector table shows the result.
+   * The server never touches a sector a person chose (other than
+   * Miscellaneous), so this is safe to press at any time.
+   */
+  async function handleReclassifyUnmapped() {
+    setReclassifying(true);
+    try {
+      const r = await classificationApi.reclassifyUnmapped(market);
+      if (r.classified.length) await loadHoldings();
+      const left = r.unresolved.length;
+      toast({
+        tone: r.classified.length ? 'success' : 'info',
+        title: r.classified.length
+          ? `${r.classified.length} ${r.classified.length === 1 ? 'security' : 'securities'} re-classified`
+          : 'Nothing new to classify',
+        description:
+          r.classified
+            .slice(0, 4)
+            .map((c) => `${c.company || c.symbol}: ${c.to}`)
+            .join(' · ') +
+          (r.classified.length > 4 ? ' …' : '') +
+          (left ? `${r.classified.length ? '. ' : ''}${left} still unmapped (retried weekly).` : ''),
+      });
+    } catch {
+      toast({ tone: 'error', title: 'Re-classification failed', description: 'Please try again shortly.' });
+    } finally {
+      setReclassifying(false);
+    }
+  }
+
   function handleSectorAssigned(symbol: string, sector: string) {
     setHoldings((prev) =>
       prev.map((h) => (h.ticker === symbol ? { ...h, sector } : h)),
@@ -2329,6 +2363,23 @@ export default function HoldingsPage() {
 
         {view === 'sectors' && (
           <>
+            {/* Automatic classification for Miscellaneous and unclassified
+                symbols (fund rules, then Yahoo, then NSE). Desk only: a client
+                login cannot write to the securities master. */}
+            {!isClientLogin && (
+              <div className="mb-3 flex justify-end">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                  onClick={() => void handleReclassifyUnmapped()}
+                  loading={reclassifying}
+                  disabled={reclassifying || loading}
+                >
+                  Re-classify Unmapped
+                </Button>
+              </div>
+            )}
             {/* The prompt to clear the bucket, shown only while one exists.
                 An unclassified wedge is not a finding about the portfolio, it
                 is unfinished data entry — so it is surfaced as a task with the
