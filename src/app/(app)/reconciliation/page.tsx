@@ -114,7 +114,7 @@ export default function ReconciliationPage() {
     };
   }, [market, ready, toast]);
 
-  // Opened from Zerodha Sync: the last reading stands in for the uploaded file.
+  // Opened from Broker API Sync: the last reading stands in for the uploaded file.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const id = params.get('client');

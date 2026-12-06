@@ -10,7 +10,7 @@ import { fmtDay, periodRange, taxYearLabel } from '@/lib/taxExportStyle';
 import { CapitalGainsReport, RealizedGainRow } from '@/types/reports';
 import { Client } from '@/types';
 import { useMarket } from '@/components/layout/MarketContext';
-import { Badge, Button, Card, CardHeader, EmptyState, Select, Skeleton, Tabs, useToast } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, HoldingLabel, Select, Skeleton, Tabs, useToast } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { isMutualFundSymbol } from '@/lib/asset-class';
 
@@ -488,7 +488,7 @@ export function TaxReportsPanel() {
                 <table className="w-full text-[13px]">
                   <thead>
                     <tr className="border-b border-border bg-surface-2 text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
-                      <th className="whitespace-nowrap px-4 py-3 text-left">Symbol</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-left">Holding</th>
                       <th className="whitespace-nowrap px-4 py-3 text-left">ISIN</th>
                       <th className="whitespace-nowrap px-4 py-3 text-left">Buy Date</th>
                       <th className="whitespace-nowrap px-4 py-3 text-left">Sell Date</th>
@@ -510,11 +510,13 @@ export function TaxReportsPanel() {
                     )}
                     {rows.map((r, i) => (
                       <tr key={`${r.ticker}-${r.acquiredOn}-${r.soldOn}-${i}`} className="hover:bg-surface-2">
-                        <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">
-                          <div className="flex items-center gap-1.5" title={rowNotes(r).join('; ') || undefined}>
-                            {r.ticker}
-                            {r.fromBonus && <Gift className="h-3.5 w-3.5 text-brand" aria-label="Bonus issue" />}
-                          </div>
+                        <td className="px-4 py-3" title={rowNotes(r).join('; ') || undefined}>
+                          <HoldingLabel
+                            symbol={r.ticker}
+                            name={report.instruments[r.ticker]?.name}
+                            maxWidth={260}
+                            suffix={r.fromBonus ? <Gift className="h-3.5 w-3.5 shrink-0 text-brand" aria-label="Bonus issue" /> : undefined}
+                          />
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-ink-secondary">
                           {report.instruments[r.ticker]?.isin ?? '—'}
@@ -642,7 +644,7 @@ export function TaxReportsPanel() {
                 <table className="w-full text-[13px]">
                   <thead>
                     <tr className="border-b border-border bg-surface-2 text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
-                      <th className="px-4 py-3 text-left">Symbol</th>
+                      <th className="px-4 py-3 text-left">Holding</th>
                       <th className="px-4 py-3 text-left">ISIN</th>
                       <th className="px-4 py-3 text-right">Qty</th>
                       <th className="px-4 py-3 text-left">Buy Date</th>
@@ -653,7 +655,7 @@ export function TaxReportsPanel() {
                   <tbody className="divide-y divide-border">
                     {report.openLots.map((l, i) => (
                       <tr key={`${l.ticker}-${l.acquiredOn}-${i}`} className="hover:bg-surface-2">
-                        <td className="px-4 py-3 font-medium text-ink">{l.ticker}</td>
+                        <td className="px-4 py-3"><HoldingLabel symbol={l.ticker} name={report.instruments[l.ticker]?.name} maxWidth={260} /></td>
                         <td className="px-4 py-3 text-ink-secondary">{report.instruments[l.ticker]?.isin ?? '—'}</td>
                         <td className="px-4 py-3 text-right tabular-nums">{qty(l.quantity)}</td>
                         <td className="px-4 py-3 text-ink-secondary">{fmtDay(l.acquiredOn)}</td>

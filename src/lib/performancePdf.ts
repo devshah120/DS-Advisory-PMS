@@ -10,6 +10,8 @@ import {
   drawBanner,
   drawIdentity,
   drawRupee,
+  drawHoldingCode,
+  holdingCell,
   amountFormatter,
   GUTTER,
   INK,
@@ -44,7 +46,7 @@ import {
   type Line,
 } from './performanceExport';
 import { returnBasis, signedPct } from './returnBasis';
-import { holdingLabel, isMutualFundSymbol } from './asset-class';
+import { isMutualFundSymbol } from './asset-class';
 import { equityCurveImage } from './equityCurveChart';
 import { CHART_NAVY, CHART_SLATE } from './chartTheme';
 import {
@@ -435,7 +437,8 @@ function drawMatrix(doc: jsPDF, m: PerformanceMatrix, y: number): number {
  * gain, the account-level charges, and the Net Gain they sum to.
  */
 function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: number): number {
-  const tableH = 16 * (2 + Math.max(1, a.top.length, a.bottom.length)) + 30;
+  // A row carries the name, possibly wrapped, and the ticker beneath it.
+  const tableH = 16 * 2 + 26 * Math.max(1, a.top.length, a.bottom.length) + 30;
   let top = y + SECTION_GAP;
   if (top + tableH > PAGE_H - FOOTER_CLEARANCE) {
     doc.addPage();
@@ -444,7 +447,8 @@ function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: nu
 
   const ret = (v: number | null) => (v === null ? EMPTY_CELL : rateText(v));
   const weight = (v: number | null) => (v === null ? EMPTY_CELL : shareText(v));
-  const columns = ['Symbol', 'Avg Weight', 'Period Return', 'Net Gain', 'Contribution'];
+  const columns = ['Holding', 'Avg Weight', 'Period Return', 'Net Gain', 'Contribution'];
+  const pad = { top: 3.5, bottom: 3.5, left: 4, right: 4 };
 
   const side = (title: string, rows: SecurityAttributionRow[], x: number, empty: string) => {
     autoTable(doc, {
@@ -456,23 +460,24 @@ function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: nu
       head: detailHead(title, columns, 1),
       body: rows.length
         ? rows.map((r) => [
-            r.status === 'sold' ? `${holdingLabel(r.symbol, r.name)} (sold)` : holdingLabel(r.symbol, r.name),
+            holdingCell(r.symbol, r.name, pad, { suffix: r.status === 'sold' ? '(sold)' : undefined }),
             weight(r.avgWeight),
             ret(r.returnPct),
             money(r.gain),
             ret(r.contribution),
           ])
         : [[{ content: empty, colSpan: 5, styles: { halign: 'center' as const, textColor: MUTED } }]],
-      styles: { ...TABLE_STYLES, fontSize: 8, cellPadding: { top: 3.5, bottom: 3.5, left: 4, right: 4 } },
+      styles: { ...TABLE_STYLES, fontSize: 8, cellPadding: pad },
       headStyles: { fontSize: 8 },
+      didDrawCell: drawHoldingCode,
       columnStyles: {
         // Contribution gets the room its one-word heading needs; the two-word
         // headings wrap between their words.
-        0: { cellWidth: COL_W * 0.26, fontStyle: 'bold' },
-        1: { cellWidth: COL_W * 0.15, halign: 'right' },
-        2: { cellWidth: COL_W * 0.17, halign: 'right' },
-        3: { cellWidth: COL_W * 0.19, halign: 'right' },
-        4: { cellWidth: COL_W * 0.23, halign: 'right' },
+        0: { cellWidth: COL_W * 0.3, fontStyle: 'bold' },
+        1: { cellWidth: COL_W * 0.14, halign: 'right' },
+        2: { cellWidth: COL_W * 0.16, halign: 'right' },
+        3: { cellWidth: COL_W * 0.18, halign: 'right' },
+        4: { cellWidth: COL_W * 0.22, halign: 'right' },
       },
       alternateRowStyles: { fillColor: ZEBRA },
     });
@@ -494,6 +499,8 @@ function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: nu
   return cursor;
 }
 
+const HOLDINGS_PAD = { top: 4, bottom: 4, left: 4, right: 4 };
+
 /** The holdings detail, under the summary, ranked by market value. */
 function drawHoldingsTable(doc: jsPDF, asOf: PortfolioAsOf, money: Money, y: number): number {
   const positions = [...asOf.positions].sort((a, b) => b.marketValue - a.marketValue);
@@ -510,11 +517,11 @@ function drawHoldingsTable(doc: jsPDF, asOf: PortfolioAsOf, money: Money, y: num
     showHead: 'everyPage',
     head: detailHead(
       `HOLDINGS AS AT ${fmtLongDate(asOf.asOfDate).toUpperCase()}`,
-      ['Ticker', 'Sector', 'Quantity', 'Avg Cost', 'Close', 'Market Value', 'Cost Basis', 'Unrealized', 'Weight'],
+      ['Holding', 'Sector', 'Quantity', 'Avg Cost', 'Close', 'Market Value', 'Cost Basis', 'Unrealized', 'Weight'],
       2,
     ),
     body: positions.map((p) => [
-      holdingLabel(p.ticker, p.name),
+      holdingCell(p.ticker, p.name, HOLDINGS_PAD),
       p.sector || '—',
       p.quantity.toLocaleString('en-IN', { maximumFractionDigits: 4 }),
       unitPrice(p.ticker, p.averageCost),
@@ -536,9 +543,9 @@ function drawHoldingsTable(doc: jsPDF, asOf: PortfolioAsOf, money: Money, y: num
       shareText(positions.reduce((s, p) => s + p.weight, 0)),
     ]],
     footStyles: FOOT_STYLES,
-    styles: { ...TABLE_STYLES, fontSize: 8.5, cellPadding: { top: 4, bottom: 4, left: 4, right: 4 } },
+    styles: { ...TABLE_STYLES, fontSize: 8.5, cellPadding: HOLDINGS_PAD },
     columnStyles: {
-      0: { fontStyle: 'bold' },
+      0: { fontStyle: 'bold', cellWidth: CONTENT_W * 0.24 },
       2: { halign: 'right' },
       3: { halign: 'right' },
       4: { halign: 'right' },
@@ -551,6 +558,7 @@ function drawHoldingsTable(doc: jsPDF, asOf: PortfolioAsOf, money: Money, y: num
     didParseCell: (data) => {
       if (data.section === 'foot' && data.column.index >= 2) data.cell.styles.halign = 'right';
     },
+    didDrawCell: drawHoldingCode,
   });
   return (doc as any).lastAutoTable.finalY as number;
 }

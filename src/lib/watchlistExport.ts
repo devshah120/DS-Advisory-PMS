@@ -67,8 +67,9 @@ interface ColumnSpec {
 export function buildWatchlistWorkbook(data: ClientPortfolioWatchlist, rows: ClientWatchlistRow[]): ExcelJS.Workbook {
   const isFamily = data.kind === 'family';
   const columns: ColumnSpec[] = [
-    { header: 'Symbol', width: 16, align: 'left' },
+    // The company leads, as on screen; the ticker follows it, smaller and grey.
     { header: 'Company', width: 40, align: 'left' },
+    { header: 'Symbol', width: 14, align: 'left' },
     // A household's sheet also says which accounts each row was merged from.
     ...(isFamily ? [{ header: 'Held in', width: 32, align: 'left' as const }] : []),
     { header: 'Sector', width: 20, align: 'left' },
@@ -140,8 +141,8 @@ export function buildWatchlistWorkbook(data: ClientPortfolioWatchlist, rows: Cli
 
   for (const r of rows) {
     const leading: Cell[] = [
+      r.company || displayTicker(r.symbol),
       displayTicker(r.symbol),
-      r.company ?? '',
       ...(isFamily ? [r.holders.map((h) => `${h.clientName} (${h.quantity})`).join('; ')] : []),
       r.sector,
       r.industry,
@@ -149,6 +150,7 @@ export function buildWatchlistWorkbook(data: ClientPortfolioWatchlist, rows: Cli
     ];
     const row = sheet.addRow(leading);
     styleRow(row);
+    row.getCell(2).font = { name: FONT_NAME, size: BODY_SIZE - 2, color: { argb: 'FF595959' } };
     RETURN_WINDOWS.forEach((w, i) => {
       const cell = row.getCell(firstReturnCol + i);
       writeReturn(cell, r[w].returnPct);

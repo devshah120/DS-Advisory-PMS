@@ -55,7 +55,7 @@ export function ZerodhaPage() {
   const current = useRef('');
   current.current = selected;
 
-  usePageHeading({ title: 'Zerodha Sync', subtitle: 'Holdings and trades read from clients’ Zerodha accounts' });
+  usePageHeading({ title: 'Broker API Sync', subtitle: 'Holdings and trades read from clients’ Zerodha accounts' });
 
   const loadRows = useCallback(async () => {
     try {

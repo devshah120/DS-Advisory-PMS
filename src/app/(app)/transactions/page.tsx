@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftRight, ArrowDownLeft, ArrowUpRight, Coins, Plus, Wallet, Layers, List, Trash2, Pencil, AlertTriangle, Upload } from 'lucide-react';
+import { ArrowLeftRight, ArrowDownLeft, ArrowUpRight, Coins, Plus, Wallet, Layers, List, Trash2, Pencil, AlertTriangle, Upload, FileText } from 'lucide-react';
 import { clientsApi } from '@/lib/clients.api';
 import { transactionsApi } from '@/lib/transactions.api';
 import { formatCurrency, formatCompactCurrency, cn } from '@/lib/utils';
@@ -12,6 +12,7 @@ import { useMarket } from '@/components/layout/MarketContext';
 import { CashFlowModal } from '@/components/transactions/CashFlowModal';
 import { DividendModal } from '@/components/transactions/DividendModal';
 import { BulkImportModal } from '@/components/transactions/BulkImportModal';
+import { ContractNoteImportModal } from '@/components/holdings/ContractNoteImportModal';
 import { GroupedByDate } from '@/components/transactions/GroupedByDate';
 import {
   Card,
@@ -72,6 +73,7 @@ export default function TransactionsPage() {
   const [flowModalOpen, setFlowModalOpen] = useState(false);
   const [dividendModalOpen, setDividendModalOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [contractNoteOpen, setContractNoteOpen] = useState(false);
 
   // Deleting is staged rather than immediate: a transaction is ledger data, and
   // removing one silently rewrites the client's XIRR. `pending` holds the rows
@@ -436,6 +438,16 @@ export default function TransactionsPage() {
       subtitle: "Trade and cash activity across every managed account",
       actions: (
         <>
+                  {/* A contract note is an Indian broker statement, so it is only offered in that book. */}
+                  {market === 'INDIA' && (
+                    <Button
+                      variant="outline"
+                      leftIcon={<FileText className="h-4 w-4" />}
+                      onClick={() => setContractNoteOpen(true)}
+                    >
+                      Upload Contract Note
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     leftIcon={<Upload className="h-4 w-4" />}
@@ -461,7 +473,7 @@ export default function TransactionsPage() {
                     leftIcon={<Plus className="h-4 w-4" />}
                     onClick={() => router.push('/symbols/add')}
                   >
-                    Trade
+                    Add Position
                   </Button>
                 </>
       ),
@@ -722,6 +734,13 @@ export default function TransactionsPage() {
       <BulkImportModal
         isOpen={importOpen}
         onClose={() => setImportOpen(false)}
+        onImported={loadLedger}
+      />
+
+      <ContractNoteImportModal
+        isOpen={contractNoteOpen}
+        onClose={() => setContractNoteOpen(false)}
+        clients={clients}
         onImported={loadLedger}
       />
     </>

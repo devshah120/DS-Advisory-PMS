@@ -9,7 +9,7 @@ import { displayTicker } from '@/lib/market-scope';
 import { Watchlist, WatchlistReturns, BenchmarkReturns, WatchlistFolder, WatchlistSlot } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket } from '@/components/layout/MarketContext';
-import { Card, Input, Button, Tabs, Modal, Textarea, useToast } from '@/components/ui';
+import { Card, Input, Button, Tabs, Modal, Textarea, useToast, HoldingLabel } from '@/components/ui';
 import { ReturnCell, SortableHeader, type SortDir } from '@/components/watchlist/WatchlistCells';
 import { MacroTickerTape } from '@/components/tradingview/MacroTickerTape';
 import { StockTearSheetDrawer } from '@/components/tradingview/StockTearSheetDrawer';
@@ -396,10 +396,9 @@ export default function WatchlistPage() {
                     >
                       <td className="px-4 py-3">
                         {/* A real button, so the tear-sheet opens from the keyboard; its click bubbles to the row. */}
-                        <button type="button" className="font-semibold text-ink">
-                          {displayTicker(item.ticker)}
+                        <button type="button" className="block text-left">
+                          <HoldingLabel symbol={item.ticker} name={item.company} maxWidth={240} />
                         </button>
-                        <p className="max-w-[200px] truncate text-xs text-ink-tertiary">{item.company}</p>
                       </td>
                       <td className="px-4 py-3 text-ink-secondary">{item.sector || '—'}</td>
                       <td className="px-4 py-3 text-ink-secondary">{item.industry || '—'}</td>

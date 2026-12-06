@@ -4,16 +4,16 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, ArrowDown, ArrowUp, Rows3, List } from 'lucide-react';
 import { cn, formatCurrency, formatSignedCurrency } from '@/lib/utils';
 import { SLEEVE_LABEL, SLEEVE_PILL, sleeveOf, type AssetSleeve } from '@/lib/asset-class';
+import { HoldingLabel } from '@/components/ui/HoldingLabel';
 
 /** One position, in the shape every holdings drill-down can supply. */
 export interface GroupedHoldingRow {
   key: string;
-  /** The held symbol: a ticker, or an INF… ISIN for a fund. */
+  /** The held symbol: a ticker, or an INF… ISIN for a fund. Shown small, under the name. */
   symbol: string;
-  /** What the reader sees in the symbol column (a fund shows its scheme name instead). */
-  displaySymbol?: string;
+  /** The company or scheme name: the row's headline. */
   name: string;
-  /** Optional second line under the name: the account, the AMFI category. */
+  /** Added to the small line after the ticker: "3 accounts", the AMFI category. */
   detail?: string;
   quantity: number;
   avgCost: number;
@@ -112,6 +112,7 @@ export function GroupedHoldingsTable({
   layout,
   cash,
   onRowClick,
+  renderActions,
   emptyText = 'No open positions.',
 }: {
   rows: GroupedHoldingRow[];
@@ -119,6 +120,11 @@ export function GroupedHoldingsTable({
   layout: HoldingsLayout;
   cash?: number;
   onRowClick?: (key: string) => void;
+  /**
+   * Per-row controls (edit, delete) in a trailing column. A click inside it
+   * must stop propagation itself, or it also fires `onRowClick`.
+   */
+  renderActions?: (key: string) => ReactNode;
   emptyText?: string;
 }) {
   const [collapsed, setCollapsed] = useState<Record<AssetSleeve, boolean>>({ EQUITY: false, MF: false });
@@ -141,6 +147,7 @@ export function GroupedHoldingsTable({
     return { bySleeve, cost, value, denominator };
   }, [rows, cash]);
 
+  const colCount = renderActions ? 10 : 9;
   const alloc = (v: number) => (totals.denominator > 0 ? (v / totals.denominator) * 100 : 0);
 
   const sorted = useMemo(() => {
@@ -196,12 +203,7 @@ export function GroupedHoldingsTable({
       <td className="px-3 py-2">
         <div className="flex items-start gap-2">
           {withPill && <SleevePill symbol={r.symbol} className="mt-0.5" />}
-          <div className="min-w-0">
-            <p className="max-w-[320px] truncate font-semibold text-ink" title={r.name}>
-              {r.displaySymbol ?? r.symbol}
-            </p>
-            <p className="max-w-[320px] truncate text-2xs text-ink-tertiary">{r.detail ?? r.name}</p>
-          </div>
+          <HoldingLabel symbol={r.symbol} name={r.name} detail={r.detail} maxWidth={320} />
         </div>
       </td>
       <td className="px-3 py-2 text-right tabular-nums">{fmtQty(r.quantity)}</td>
@@ -211,6 +213,7 @@ export function GroupedHoldingsTable({
       <td className="px-3 py-2 text-right font-semibold tabular-nums">{formatCurrency(r.value, currency)}</td>
       {pnlCell(r.costBasis, r.value)}
       <td className="px-3 py-2 text-right tabular-nums">{fmtPct(alloc(r.value))}</td>
+      {renderActions && <td className="px-2 py-2 text-center">{renderActions(r.key)}</td>}
     </tr>
   );
 
@@ -232,6 +235,7 @@ export function GroupedHoldingsTable({
       <td className="px-3 py-2 text-right font-semibold tabular-nums">{formatCurrency(shownValue, currency)}</td>
       {pnlCell(cost, value, true)}
       <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtPct(allocValue ?? alloc(value))}</td>
+      {renderActions && <td />}
     </tr>
   );
 
@@ -251,6 +255,7 @@ export function GroupedHoldingsTable({
             <th className="px-3 py-2.5 text-right font-medium">{layout === 'flat' ? sortHeader('pnl', 'P&L') : 'P&L'}</th>
             <th className="px-3 py-2.5 text-right font-medium">{layout === 'flat' ? sortHeader('pnlPct', '% P&L') : '% P&L'}</th>
             <th className="px-3 py-2.5 text-right font-medium">{layout === 'flat' ? sortHeader('alloc', '% Alloc') : '% Alloc'}</th>
+            {renderActions && <th className="w-[88px] px-2 py-2.5"><span className="sr-only">Actions</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -262,7 +267,7 @@ export function GroupedHoldingsTable({
                 return (
                   <Fragment key={sleeve}>
                   <tr className="border-t border-border bg-surface">
-                    <td colSpan={9} className="px-3 py-2">
+                    <td colSpan={colCount} className="px-3 py-2">
                       <button
                         type="button"
                         onClick={() => setCollapsed((c) => ({ ...c, [sleeve]: !c[sleeve] }))}
@@ -291,6 +296,7 @@ export function GroupedHoldingsTable({
               <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(cash, currency)}</td>
               <td colSpan={2} />
               <td className="px-3 py-2 text-right tabular-nums">{fmtPct(alloc(cash))}</td>
+              {renderActions && <td />}
             </tr>
           )}
           {totalRow(

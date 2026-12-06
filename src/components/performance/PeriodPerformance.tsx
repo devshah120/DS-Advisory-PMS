@@ -10,7 +10,7 @@ import {
   scopeAsOf,
 } from '@/lib/portfolio-history.api';
 import { formatCurrency, formatSignedCurrency, cn } from '@/lib/utils';
-import { holdingLabel } from '@/lib/asset-class';
+import { HoldingLabel } from '@/components/ui/HoldingLabel';
 import { useCurrency, useMarket } from '@/components/layout/MarketContext';
 import { MARKET_BENCHMARKS } from '@/lib/market-scope';
 import { clientsApi } from '@/lib/clients.api';
@@ -594,7 +594,7 @@ export function PeriodPerformance({
                 <table className="w-full text-[13px]">
                   <thead>
                     <tr className="border-b border-border text-left text-ink-tertiary">
-                      <th className="pb-2 font-medium">Ticker</th>
+                      <th className="pb-2 font-medium">Holding</th>
                       <th className="pb-2 text-right font-medium">Qty</th>
                       <th className="pb-2 text-right font-medium">Avg Cost</th>
                       <th className="pb-2 text-right font-medium">Close</th>
@@ -606,7 +606,7 @@ export function PeriodPerformance({
                   <tbody className="divide-y divide-border">
                     {asOf.positions.map((p) => (
                       <tr key={p.ticker}>
-                        <td className="py-2.5 font-semibold text-ink" title={p.ticker}>{holdingLabel(p.ticker, p.name)}</td>
+                        <td className="py-2.5 pr-3"><HoldingLabel symbol={p.ticker} name={p.name} maxWidth={300} /></td>
                         <td className="py-2.5 text-right tabular-nums text-ink-secondary">
                           {p.quantity.toLocaleString()}
                         </td>

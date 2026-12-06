@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Download, FileWarning, Info, Sparkles } from 'lucide-react';
 import { useMarket } from '@/components/layout/MarketContext';
 import { AssetScopeSelect, useAssetScope } from '@/components/layout/AssetScopeContext';
-import { Badge, Button, EmptyState, Modal, Select, Skeleton, Textarea, useToast } from '@/components/ui';
+import { Badge, Button, EmptyState, HoldingLabel, Modal, Select, Skeleton, Textarea, useToast } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import {
   decodeSubject,
@@ -792,8 +792,7 @@ export function ReportGeneratorModal({
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-border bg-surface-2 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
-                      <th className="px-3 py-2">Symbol</th>
-                      <th className="px-3 py-2">Name</th>
+                      <th className="px-3 py-2">Holding</th>
                       <th className="px-3 py-2">Sector</th>
                       <th className="px-3 py-2 text-right">Value</th>
                       <th className="px-3 py-2 text-right">Weight</th>
@@ -802,9 +801,8 @@ export function ReportGeneratorModal({
                   <tbody className="divide-y divide-border">
                     {analysis.positions.slice(0, 8).map((p) => (
                       <tr key={p.symbol}>
-                        <td className="px-3 py-2 text-[13px] font-semibold text-ink">{p.symbol}</td>
-                        <td className="max-w-[220px] truncate px-3 py-2 text-[13px] text-ink-secondary">
-                          {p.name}
+                        <td className="px-3 py-2 text-[13px]">
+                          <HoldingLabel symbol={p.symbol} name={p.name} maxWidth={280} />
                         </td>
                         <td className="px-3 py-2 text-[13px] text-ink-tertiary">{p.sector}</td>
                         <td className="px-3 py-2 text-right text-[13px] tabular-nums text-ink">

@@ -6,7 +6,6 @@ import { watchlistApi } from '@/lib/watchlist.api';
 import { clientsApi } from '@/lib/clients.api';
 import { familiesApi } from '@/lib/families.api';
 import { formatCurrency } from '@/lib/utils';
-import { displayTicker } from '@/lib/market-scope';
 import { downloadWatchlistWorkbook } from '@/lib/watchlistExport';
 import {
   Client,
@@ -17,7 +16,7 @@ import {
   PositionWindowReturn,
 } from '@/types';
 import { useMarket } from '@/components/layout/MarketContext';
-import { Card, Button, Select, useToast } from '@/components/ui';
+import { Card, Button, HoldingLabel, Select, useToast } from '@/components/ui';
 import { StockTearSheetDrawer } from '@/components/tradingview/StockTearSheetDrawer';
 import { useHeldPositions } from '@/components/tradingview/useHeldPositions';
 import { ContributionCell, ReturnCell, SortableHeader, type SortDir } from './WatchlistCells';
@@ -475,10 +474,9 @@ function HoldingRow({
       className="cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-surface-2"
     >
       <td className="px-4 py-3">
-        <button type="button" className="font-semibold text-ink">
-          {displayTicker(row.symbol)}
+        <button type="button" className="block text-left">
+          <HoldingLabel symbol={row.symbol} name={row.company} maxWidth={240} />
         </button>
-        {row.company && <p className="max-w-[200px] truncate text-xs text-ink-tertiary">{row.company}</p>}
         {showHolders && row.holders.length > 0 && (
           <p
             className="max-w-[200px] truncate text-xs text-ink-secondary"

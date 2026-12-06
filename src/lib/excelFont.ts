@@ -1,4 +1,5 @@
 import type ExcelJS from 'exceljs';
+import { holdingCode, holdingName } from './asset-class';
 
 /**
  * The firm's typeface for every generated workbook.
@@ -32,3 +33,35 @@ export function applyWorkbookFont(wb: ExcelJS.Workbook): void {
     });
   });
 }
+
+/** The ticker line under a holding's name: smaller, and grey. */
+const HOLDING_CODE_COLOR = 'FF595959';
+
+/**
+ * A holding as one cell, laid out like the screen and the PDFs: the company or
+ * scheme name, then the ticker (or a fund's ISIN) on a second line, smaller and
+ * grey. The cell needs `wrapText` and a row tall enough for two lines
+ * (`HOLDING_ROW_HEIGHT`). With no known name it is the ticker alone.
+ */
+export function holdingRichText(
+  symbol: string,
+  name: string | null | undefined,
+  font: Partial<ExcelJS.Font> = {},
+  suffix?: string,
+): ExcelJS.CellRichTextValue {
+  const title = holdingName(symbol, name);
+  const code = holdingCode(symbol);
+  const head = suffix ? `${title} ${suffix}` : title;
+  const base = { name: EXCEL_FONT, size: EXCEL_BODY_SIZE, ...font };
+  const runs: ExcelJS.RichText[] = [{ text: head, font: base }];
+  if (code !== title) {
+    runs.push({
+      text: `\n${code}`,
+      font: { name: EXCEL_FONT, size: (base.size ?? EXCEL_BODY_SIZE) - 2.5, color: { argb: HOLDING_CODE_COLOR } },
+    });
+  }
+  return { richText: runs };
+}
+
+/** Row height (points) that shows a `holdingRichText` cell's two lines. */
+export const HOLDING_ROW_HEIGHT = 30;

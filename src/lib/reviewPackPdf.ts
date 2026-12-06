@@ -29,6 +29,8 @@ import {
   STONE,
   SUCCESS,
   WHITE,
+  drawHoldingCode,
+  holdingCell,
 } from './pdfChrome';
 
 /**
@@ -340,10 +342,9 @@ function drawHoldings(
     margin: { left: MARGIN, right: MARGIN },
     tableWidth: CONTENT_W,
     theme: 'plain',
-    head: [['Symbol', 'Name', 'Sector', 'Quantity', 'Value', 'Weight', 'Return']],
+    head: [['Holding', 'Sector', 'Quantity', 'Value', 'Weight', 'Return']],
     body: shown.map((p) => [
-      p.symbol,
-      p.name,
+      holdingCell(p.symbol, p.name, { top: 3.5, bottom: 3.5, left: 5, right: 5 }, { styles: { fontStyle: 'bold' } }),
       p.sector || 'Unclassified',
       p.quantity.toLocaleString('en-US', { maximumFractionDigits: 2 }),
       money(p.currentValue),
@@ -367,23 +368,23 @@ function drawHoldings(
       overflow: 'ellipsize',
     },
     columnStyles: {
-      0: { cellWidth: CONTENT_W * 0.11, fontStyle: 'bold' },
-      1: { cellWidth: CONTENT_W * 0.28 },
-      2: { cellWidth: CONTENT_W * 0.17, textColor: GREY },
-      3: { cellWidth: CONTENT_W * 0.11, halign: 'right' },
-      4: { cellWidth: CONTENT_W * 0.15, halign: 'right' },
-      5: { cellWidth: CONTENT_W * 0.09, halign: 'right', fontStyle: 'bold' },
-      6: { cellWidth: CONTENT_W * 0.09, halign: 'right' },
+      0: { cellWidth: CONTENT_W * 0.39 },
+      1: { cellWidth: CONTENT_W * 0.17, textColor: GREY },
+      2: { cellWidth: CONTENT_W * 0.11, halign: 'right' },
+      3: { cellWidth: CONTENT_W * 0.15, halign: 'right' },
+      4: { cellWidth: CONTENT_W * 0.09, halign: 'right', fontStyle: 'bold' },
+      5: { cellWidth: CONTENT_W * 0.09, halign: 'right' },
     },
     didParseCell: (data) => {
       if (data.section !== 'body') return;
       const p = shown[data.row.index];
       if (!p) return;
-      if (data.column.index === 6) {
+      if (data.column.index === 5) {
         data.cell.styles.textColor = p.pl >= 0 ? SUCCESS : DANGER;
       }
       if (data.row.index % 2 === 0) data.cell.styles.fillColor = STONE;
     },
+    didDrawCell: drawHoldingCode,
   });
 
   cursor = (doc as any).lastAutoTable.finalY as number;

@@ -7,6 +7,7 @@ import { transactionsApi } from '@/lib/transactions.api';
 import { Transaction } from '@/types';
 import { Modal, Button, Input, Select, Badge, useToast } from '@/components/ui';
 import { formatCurrency, cn } from '@/lib/utils';
+import { holdingCode, holdingName } from '@/lib/asset-class';
 
 /**
  * The position this modal corrects.
@@ -244,10 +245,10 @@ export function EditPositionModal({
     try {
       if (adding) {
         await holdingsApi.addLot(position.id, input);
-        toast({ tone: 'success', title: 'Fill added', description: `${position.symbol} rebuilt from the ledger.` });
+        toast({ tone: 'success', title: 'Fill added', description: `${holdingName(position.symbol, position.name)} rebuilt from the ledger.` });
       } else {
         await holdingsApi.updateLot(position.id, draft.id, input);
-        toast({ tone: 'success', title: 'Fill corrected', description: `${position.symbol} rebuilt from the ledger.` });
+        toast({ tone: 'success', title: 'Fill corrected', description: `${holdingName(position.symbol, position.name)} rebuilt from the ledger.` });
       }
       cancelEdit();
       await refresh();
@@ -270,7 +271,7 @@ export function EditPositionModal({
       setPendingLotDelete(null);
       await refresh();
       onSaved();
-      toast({ tone: 'success', title: 'Fill removed', description: `${position.symbol} rebuilt from the ledger.` });
+      toast({ tone: 'success', title: 'Fill removed', description: `${holdingName(position.symbol, position.name)} rebuilt from the ledger.` });
     } catch (err: any) {
       const message =
         err?.response?.data?.message ??
@@ -289,8 +290,8 @@ export function EditPositionModal({
       onClose={() => {
         if (!saving) onClose();
       }}
-      title={position ? `Edit ${position.symbol}` : undefined}
-      description={position ? `${position.name} · ${position.ownerName}` : undefined}
+      title={position ? `Edit ${holdingName(position.symbol, position.name)}` : undefined}
+      description={position ? `${holdingCode(position.symbol)} · ${position.ownerName}` : undefined}
       size="2xl"
       footer={
         <div className="flex items-center justify-between gap-3">
@@ -591,7 +592,7 @@ export function EditPositionModal({
               if (!saving) setPendingLotDelete(null);
             }}
             title="Remove this fill?"
-            description={`${position.symbol} will be rebuilt from the fills that remain.`}
+            description={`${holdingName(position.symbol, position.name)} will be rebuilt from the fills that remain.`}
             size="md"
             footer={
               <div className="flex items-center justify-end gap-2">

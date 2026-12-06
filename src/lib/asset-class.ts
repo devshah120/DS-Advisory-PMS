@@ -58,6 +58,35 @@ export function holdingLabel(symbol: string, name?: string | null): string {
     .trim();
 }
 
+/**
+ * The headline a holding is shown under on screen: the company ("Senores
+ * Pharmaceuticals Ltd."), or a fund's scheme name. Falls back to the ticker,
+ * without its exchange suffix, only when no name is known.
+ *
+ * Used on screen (HoldingLabel), in PDFs (pdfChrome's holdingCell) and in
+ * workbooks (excelFont's holdingRichText): the name leads and the ticker sits
+ * small beneath it (`holdingCode`).
+ */
+export function holdingName(symbol: string, name?: string | null): string {
+  if (isMutualFundSymbol(symbol)) return holdingLabel(symbol, name);
+  const n = (name ?? '').trim();
+  return n && n.toUpperCase() !== symbol.toUpperCase() ? n : shortTicker(symbol);
+}
+
+/** The small line under a holding's name: the ticker sans ".NS"/".BO", or a fund's ISIN. */
+export function holdingCode(symbol: string): string {
+  return isMutualFundSymbol(symbol) ? symbol : shortTicker(symbol);
+}
+
+/** Same rule as market-scope's displayTicker, kept here so this module imports nothing. */
+function shortTicker(symbol: string): string {
+  const s = (symbol ?? '').trim().toUpperCase();
+  for (const suffix of ['.NS', '.BO']) {
+    if (s.endsWith(suffix)) return s.slice(0, -suffix.length);
+  }
+  return s;
+}
+
 /** A row with no symbol (fees) belongs to the whole book only. */
 export function inAssetScope(symbol: string | null | undefined, scope: AssetScope): boolean {
   if (scope === 'ALL') return true;

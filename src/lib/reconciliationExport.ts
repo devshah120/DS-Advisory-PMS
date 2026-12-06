@@ -16,6 +16,8 @@ import {
   drawBanner,
   drawFooter,
   drawIdentity,
+  drawHoldingCode,
+  holdingCell,
   drawSectionTitle,
   loadPdfFonts,
   newDoc,
@@ -169,6 +171,7 @@ function houseTable(
         data.cell.styles.halign = 'right';
       }
     },
+    didDrawCell: drawHoldingCode,
   });
   return (doc as any).lastAutoTable.finalY + 18;
 }
@@ -211,13 +214,13 @@ export async function downloadReconciliationPdf(
     },
   ]);
 
-  const head = ['Symbol', 'ISIN', 'Security', 'GGC Qty', 'Demat Qty', 'Difference', 'Price', 'Value Impact', 'Status'];
-  const numeric = [3, 4, 5, 6, 7];
-  const widths = { 0: 70, 1: 78, 3: 60, 4: 60, 5: 60, 6: 62, 7: 72, 8: 78 };
+  // The security leads with its ticker set small beneath it, as on screen.
+  const head = ['Security', 'ISIN', 'GGC Qty', 'Demat Qty', 'Difference', 'Price', 'Value Impact', 'Status'];
+  const numeric = [2, 3, 4, 5, 6];
+  const widths = { 0: 150, 1: 78, 2: 60, 3: 60, 4: 60, 5: 62, 6: 72, 7: 78 };
   const line = (r: ReconciliationRow): RowInput => [
-    r.displaySymbol,
+    holdingCell(r.displaySymbol, r.company, { top: 4, bottom: 4, left: 4, right: 4 }),
     r.isin ?? '',
-    r.company,
     qtyText(r.ggcQty),
     qtyText(r.dematQty),
     r.status === 'MATCHED' ? '0' : qtyText(r.diff, true),
@@ -240,7 +243,7 @@ export async function downloadReconciliationPdf(
     y = houseTable(doc, y, head, open.map(line), {
       numeric,
       widths,
-      foot: [[{ content: 'Net Unreconciled Value', colSpan: 7 }, whole(s.netUnreconciledValue), '']],
+      foot: [[{ content: 'Net Unreconciled Value', colSpan: 6 }, whole(s.netUnreconciledValue), '']],
     });
   }
 
@@ -257,9 +260,10 @@ export async function downloadReconciliationPdf(
 /* ── Workbook ────────────────────────────────────────────────────────────── */
 
 const COLUMNS: Array<{ header: string; width: number; numeric: boolean }> = [
+  // The security leads, as on screen; its ticker follows, smaller and grey.
+  { header: 'Security', width: 38, numeric: false },
   { header: 'Symbol', width: 16, numeric: false },
   { header: 'ISIN', width: 16, numeric: false },
-  { header: 'Security', width: 38, numeric: false },
   { header: 'GGC Qty', width: 13, numeric: true },
   { header: 'Demat Qty', width: 13, numeric: true },
   { header: 'Difference', width: 13, numeric: true },
@@ -339,9 +343,9 @@ export function buildReconciliationWorkbook(
     const first = row;
     rows.forEach((r, i) => {
       const values = [
+        r.company || r.displaySymbol,
         r.displaySymbol,
         r.isin ?? '',
-        r.company,
         r.ggcQty,
         r.dematQty,
         { formula: `E${row}-D${row}`, result: r.diff },
@@ -351,6 +355,7 @@ export function buildReconciliationWorkbook(
         r.matchedBy ? MATCH_BASIS[r.matchedBy] : '',
       ] as Parameters<typeof writeBodyRow>[2];
       writeBodyRow(sheet, row, values, [undefined, undefined, undefined, QUANTITY, QUANTITY, QUANTITY, RATE, AMOUNT], i);
+      sheet.getCell(row, 2).font = { name: EXCEL_FONT, size: EXCEL_BODY_SIZE - 2, color: { argb: XL_MUTED } };
       row += 1;
     });
     if (withTotal && rows.length > 0) {

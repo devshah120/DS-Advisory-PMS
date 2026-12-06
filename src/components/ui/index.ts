@@ -20,3 +20,4 @@ export { FlagIcon } from './FlagIcon';
 export type { MenuItemDef } from './Dropdown';
 export { DataTable, exportToCsv } from './DataTable';
 export type { Column } from './DataTable';
+export { HoldingLabel } from './HoldingLabel';

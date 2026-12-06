@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { Card, CardHeader, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { signedPct } from '@/lib/returnBasis';
-import { holdingLabel, isMutualFundSymbol } from '@/lib/asset-class';
+import { HoldingLabel } from '@/components/ui/HoldingLabel';
 import {
   CLAMP_MARK,
   EMPTY_CELL,
@@ -239,7 +239,7 @@ function AttributionTable({
             </th>
           </tr>
           <tr className={cn(ACCENT, 'text-ink')}>
-            <th className="px-3 py-1.5 text-left font-semibold">Symbol</th>
+            <th className="px-3 py-1.5 text-left font-semibold">Holding</th>
             <th className="px-3 py-1.5 text-right font-semibold">Avg Weight</th>
             <th className="px-3 py-1.5 text-right font-semibold">Period Return</th>
             <th className="px-3 py-1.5 text-right font-semibold">Net Gain</th>
@@ -256,14 +256,17 @@ function AttributionTable({
           ) : (
             rows.map((r, i) => (
               <tr key={r.symbol} className={cn('border-t border-[#CBD5E1]', i % 2 === 1 && 'bg-[#F7F9FC]')}>
-                <td
-                  className={cn('px-3 py-2 text-left font-semibold text-ink', !isMutualFundSymbol(r.symbol) && 'whitespace-nowrap')}
-                  title={r.symbol}
-                >
-                  {holdingLabel(r.symbol, r.name)}
-                  {r.status === 'sold' && (
-                    <span className="ml-1.5 text-[11px] font-normal text-ink-tertiary">sold</span>
-                  )}
+                <td className="px-3 py-2 text-left">
+                  <HoldingLabel
+                    symbol={r.symbol}
+                    name={r.name}
+                    maxWidth={300}
+                    suffix={
+                      r.status === 'sold' ? (
+                        <span className="shrink-0 text-[11px] font-normal text-ink-tertiary">sold</span>
+                      ) : undefined
+                    }
+                  />
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums text-ink">{share(r.avgWeight)}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-ink">{rate(r.returnPct)}</td>

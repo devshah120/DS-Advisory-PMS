@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
   Briefcase,
@@ -10,13 +11,13 @@ import {
   PiggyBank,
   Trash2,
   Pencil,
-  Tag,
   Users,
   ChevronRight,
   Download,
   CalendarDays,
   History,
-  FileText,
+  ClipboardCheck,
+  RefreshCw,
   XCircle,
   Landmark,
 } from 'lucide-react';
@@ -28,7 +29,6 @@ import { familiesApi } from '@/lib/families.api';
 import { classificationApi } from '@/lib/classification.api';
 import { SectorAssignCell } from '@/components/holdings/SectorAssignCell';
 import { EditPositionModal } from '@/components/holdings/EditPositionModal';
-import { ContractNoteImportModal } from '@/components/holdings/ContractNoteImportModal';
 import { MutualFundImportModal } from '@/components/holdings/MutualFundImportModal';
 import { AssetSummaryStrip } from '@/components/holdings/AssetSummaryStrip';
 import { StockTearSheetDrawer, type TearSheetSubject } from '@/components/tradingview/StockTearSheetDrawer';
@@ -40,7 +40,7 @@ import {
   type GroupedHoldingRow,
 } from '@/components/holdings/GroupedHoldingsTable';
 import { AssetScopeSelect, useAssetScope } from '@/components/layout/AssetScopeContext';
-import { ASSET_SCOPE_LABEL, inAssetScope, isMutualFundSymbol, sleeveTotals } from '@/lib/asset-class';
+import { ASSET_SCOPE_LABEL, holdingCode, holdingName, inAssetScope, sleeveTotals } from '@/lib/asset-class';
 import {
   downloadClientHoldingsWorkbook,
   downloadFamilyHoldingsWorkbook,
@@ -77,6 +77,7 @@ import {
   DataTable,
   exportToCsv,
   useToast,
+  HoldingLabel,
   type Column,
 } from '@/components/ui';
 
@@ -396,6 +397,7 @@ function priceExceptionNotes(statement: HoldingsAsOf): string[] {
 }
 
 export default function HoldingsPage() {
+  const router = useRouter();
   const { toast } = useToast();
   // The selected book. `currency` drives every money column on this page, so an
   // Indian portfolio renders in rupees with lakh/crore grouping throughout.
@@ -483,8 +485,7 @@ export default function HoldingsPage() {
   const [familyAggregate, setFamilyAggregate] = useState<FamilyAggregate | null>(null);
   const [familyLoading, setFamilyLoading] = useState(false);
 
-  // --- contract note import (bulk spreadsheet import lives on Transactions) ---
-  const [contractNoteOpen, setContractNoteOpen] = useState(false);
+  // --- mutual fund import (trade entry and imports live on Transactions) ---
   const [mfImportOpen, setMfImportOpen] = useState(false);
 
   // --- delete a position ---
@@ -609,7 +610,7 @@ export default function HoldingsPage() {
       toast({
         tone: 'success',
         title: 'Position deleted',
-        description: `${pendingDelete.symbol} removed from this account.`,
+        description: `${holdingName(pendingDelete.symbol, pendingDelete.name)} removed from this account.`,
       });
     } catch (err: any) {
       const message =
@@ -1298,27 +1299,24 @@ export default function HoldingsPage() {
   // --- column defs ---
   const symbolColumns: Column<SymbolRow>[] = [
     {
-      key: 'symbol',
-      header: 'Symbol',
-      accessor: (r) => r.symbol,
+      key: 'holding',
+      header: 'Holding',
+      accessor: (r) => holdingName(r.symbol, r.company),
       render: (r) => (
-        <div className="flex items-center gap-3">
-          <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-surface-3 text-2xs font-bold text-ink-secondary">
-            {r.symbol.slice(0, 4)}
-          </span>
-          <div>
-            <p className="flex items-center gap-1.5 font-semibold text-ink group-hover:text-brand">
-              {scope === 'ALL' && <SleevePill symbol={r.symbol} />}
-              {isMutualFundSymbol(r.symbol) ? <span className="max-w-[260px] truncate">{r.company}</span> : r.symbol}
-            </p>
-            <p className="max-w-[180px] truncate text-xs text-ink-tertiary">
-              {isMutualFundSymbol(r.symbol) ? r.symbol : r.company}
-            </p>
-          </div>
-          <ChevronRight className="h-4 w-4 text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100" />
+        <div className="flex items-center gap-2">
+          <HoldingLabel
+            symbol={r.symbol}
+            name={r.company}
+            prefix={scope === 'ALL' ? <SleevePill symbol={r.symbol} /> : undefined}
+            nameClassName="group-hover:text-brand"
+          />
+          <ChevronRight className="h-4 w-4 shrink-0 text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100" />
         </div>
       ),
     },
+    // Hidden by default: the ticker already sits under the name. Kept as a column
+    // so it can still be shown, searched and exported on its own.
+    { key: 'symbol', header: 'Symbol', accessor: (r) => r.symbol, defaultHidden: true },
     { key: 'sector', header: 'Sector', accessor: (r) => r.sector, render: (r) => <Badge tone="neutral">{r.sector}</Badge> },
     { key: 'totalQuantity', header: 'Quantity', accessor: (r) => r.totalQuantity, align: 'right', render: (r) => r.totalQuantity.toLocaleString() },
     { key: 'currentPrice', header: 'Price', accessor: (r) => r.currentPrice, align: 'right', render: (r) => formatCurrency(r.currentPrice, currency) },
@@ -1476,16 +1474,14 @@ export default function HoldingsPage() {
   /** One merged household position — the family drawer's main table. */
   const familyPositionColumns: Column<FamilyPosition>[] = [
     {
-      key: 'displayTicker',
-      header: 'Symbol',
-      accessor: (r) => r.displayTicker,
-      render: (r) => (
-        <div>
-          <p className="font-semibold text-ink">{r.displayTicker}</p>
-          <p className="max-w-[200px] truncate text-2xs text-ink-tertiary">{r.company}</p>
-        </div>
-      ),
+      key: 'holding',
+      header: 'Holding',
+      accessor: (r) => holdingName(r.ticker, r.company),
+      render: (r) => <HoldingLabel symbol={r.ticker} name={r.company} maxWidth={260} />,
     },
+    // Hidden by default: the ticker already sits under the name. Kept as a column
+    // so it can still be shown, searched and exported on its own.
+    { key: 'symbol', header: 'Symbol', accessor: (r) => r.displayTicker, defaultHidden: true },
     { key: 'sector', header: 'Sector', accessor: (r) => r.sector },
     {
       key: 'accounts',
@@ -1676,20 +1672,55 @@ export default function HoldingsPage() {
     },
   ];
 
+  /**
+   * Edit and Delete for one of the open client's positions. Shared by the
+   * grouped table (All Assets) and the scoped DataTable, so the controls never
+   * drop out of one view again when the other is redesigned.
+   */
+  const positionActions = (r: ClientPositionRow) => (
+    <div className="flex items-center justify-center gap-1">
+      <button
+        type="button"
+        aria-label={`Edit ${holdingName(r.symbol, r.name)}`}
+        title="Edit quantity or cost"
+        onClick={(e) => {
+          // Same reason as Delete below: the row itself opens the cost
+          // breakdown, and the drawer must not slide in behind the editor.
+          e.stopPropagation();
+          setPendingEdit(r);
+        }}
+        className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-ink-tertiary transition-colors hover:bg-brand-soft hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
+        <Pencil className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        aria-label={`Delete ${holdingName(r.symbol, r.name)}`}
+        title="Delete this position"
+        onClick={(e) => {
+          // The row opens the cost breakdown, so without this a click on
+          // Delete would also open the drawer behind the confirmation.
+          e.stopPropagation();
+          setPendingDelete(r);
+        }}
+        className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-ink-tertiary transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
+      >
+        <Trash2 className="h-4 w-4" />
+      </button>
+    </div>
+  );
+
   const clientPositionColumns: Column<ClientPositionRow>[] = [
     { key: 'srNo', header: 'Sr No', accessor: (r) => r.srNo, align: 'center', width: '64px' },
     {
-      key: 'symbol',
-      header: 'Symbol',
-      accessor: (r) => r.symbol,
-      render: (r) => <span className="font-semibold text-ink">{r.symbol}</span>,
+      key: 'holding',
+      header: 'Holding',
+      accessor: (r) => holdingName(r.symbol, r.name),
+      render: (r) => <HoldingLabel symbol={r.symbol} name={r.name} maxWidth={260} />,
     },
-    {
-      key: 'name',
-      header: 'Name',
-      accessor: (r) => r.name,
-      render: (r) => <span className="block max-w-[220px] truncate text-ink-secondary">{r.name}</span>,
-    },
+    // Hidden by default: the ticker already sits under the name. Kept as a column
+    // so it can still be shown, searched and exported on its own.
+    { key: 'symbol', header: 'Symbol', accessor: (r) => r.symbol, defaultHidden: true },
     { key: 'quantity', header: 'Quantity', accessor: (r) => r.quantity, align: 'right', render: (r) => r.quantity.toLocaleString() },
     { key: 'averageCostBasis', header: 'Average Cost Basis', accessor: (r) => r.averageCostBasis, align: 'right', render: (r) => formatCurrency(r.averageCostBasis, currency) },
     { key: 'costBasisTotal', header: 'Cost Basis Total', accessor: (r) => r.costBasisTotal, align: 'right', render: (r) => formatCurrency(r.costBasisTotal, currency) },
@@ -1744,38 +1775,7 @@ export default function HoldingsPage() {
       sortable: false,
       align: 'center',
       width: '88px',
-      render: (r) => (
-        <div className="flex items-center justify-center gap-1">
-          <button
-            type="button"
-            aria-label={`Edit ${r.symbol}`}
-            title={`Edit ${r.symbol}`}
-            onClick={(e) => {
-              // Same reason as Delete below: the row itself opens the cost
-              // breakdown, and the drawer must not slide in behind the editor.
-              e.stopPropagation();
-              setPendingEdit(r);
-            }}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-ink-tertiary transition-colors hover:bg-brand-soft hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label={`Delete ${r.symbol}`}
-            title={`Delete ${r.symbol}`}
-            onClick={(e) => {
-              // The row opens the cost breakdown, so without this a click on
-              // Delete would also open the drawer behind the confirmation.
-              e.stopPropagation();
-              setPendingDelete(r);
-            }}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-ink-tertiary transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
-      ),
+      render: (r) => positionActions(r),
     },
   ];
 
@@ -1810,17 +1810,14 @@ export default function HoldingsPage() {
   const sectorPositionColumns: Column<SectorPositionRow>[] = [
     { key: 'srNo', header: 'Sr No', accessor: (r) => r.srNo, align: 'center', width: '64px' },
     {
-      key: 'symbol',
-      header: 'Symbol',
-      accessor: (r) => r.symbol,
-      render: (r) => <span className="font-semibold text-ink">{r.symbol}</span>,
+      key: 'holding',
+      header: 'Holding',
+      accessor: (r) => holdingName(r.symbol, r.name),
+      render: (r) => <HoldingLabel symbol={r.symbol} name={r.name} maxWidth={260} />,
     },
-    {
-      key: 'name',
-      header: 'Name',
-      accessor: (r) => r.name,
-      render: (r) => <span className="block max-w-[220px] truncate text-ink-secondary">{r.name}</span>,
-    },
+    // Hidden by default: the ticker already sits under the name. Kept as a column
+    // so it can still be shown, searched and exported on its own.
+    { key: 'symbol', header: 'Symbol', accessor: (r) => r.symbol, defaultHidden: true },
     {
       key: 'clientName',
       header: 'Client',
@@ -2109,16 +2106,14 @@ export default function HoldingsPage() {
 
   const allColumns: Column<HoldingRow>[] = [
     {
-      key: 'ticker',
-      header: 'Symbol',
-      accessor: (r) => r.ticker,
-      render: (r) => (
-        <div>
-          <p className="font-semibold text-ink">{r.ticker}</p>
-          <p className="max-w-[160px] truncate text-xs text-ink-tertiary">{r.company}</p>
-        </div>
-      ),
+      key: 'holding',
+      header: 'Holding',
+      accessor: (r) => holdingName(r.ticker, r.company),
+      render: (r) => <HoldingLabel symbol={r.ticker} name={r.company} maxWidth={240} />,
     },
+    // Hidden by default: the ticker already sits under the name. Kept as a column
+    // so it can still be shown, searched and exported on its own.
+    { key: 'symbol', header: 'Symbol', accessor: (r) => r.ticker, defaultHidden: true },
     { key: 'client', header: 'Client', accessor: (r) => r.client?.name ?? '', render: (r) => r.client?.name ?? '—' },
     { key: 'sector', header: 'Sector', accessor: (r) => r.sector, render: (r) => <Badge tone="neutral">{r.sector}</Badge>, defaultHidden: true },
     { key: 'quantity', header: 'Qty', accessor: (r) => r.quantity, align: 'right', render: (r) => r.quantity.toLocaleString() },
@@ -2143,7 +2138,7 @@ export default function HoldingsPage() {
       title: "Holdings & Allocations",
       subtitle: "Consolidated positions across every managed account",
       actions: (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
                   <AssetScopeSelect />
                   {/* Mutual funds are held in the Indian book only. */}
                   {market === 'INDIA' && (
@@ -2155,19 +2150,22 @@ export default function HoldingsPage() {
                       Import Mutual Funds
                     </Button>
                   )}
-                  {/* A contract note is an Indian broker statement, so it is only offered in that book. */}
-                  {market === 'INDIA' && (
+                  {/* Both end in booking trades, so a client login is not offered them. */}
+                  {!isClientLogin && (
                     <Button
                       variant="secondary"
-                      leftIcon={<FileText className="h-4 w-4" />}
-                      onClick={() => setContractNoteOpen(true)}
+                      leftIcon={<ClipboardCheck className="h-4 w-4" />}
+                      onClick={() => router.push('/reconciliation')}
                     >
-                      Upload Contract Note
+                      Reconcile Holdings
                     </Button>
                   )}
-                  <Button leftIcon={<Tag className="h-4 w-4" />} onClick={() => (window.location.href = '/symbols/add')}>
-                    Add Position
-                  </Button>
+                  {/* The connected broker, Zerodha, only holds Indian accounts. */}
+                  {!isClientLogin && market === 'INDIA' && (
+                    <Button leftIcon={<RefreshCw className="h-4 w-4" />} onClick={() => router.push('/zerodha')}>
+                      Broker API Sync
+                    </Button>
+                  )}
                 </div>
       ),
     }
@@ -2229,13 +2227,11 @@ export default function HoldingsPage() {
             rows={symbolRows.map(
               (r): GroupedHoldingRow => {
                 const cost = r.totalMarketValue - r.totalPnL;
-                const mf = isMutualFundSymbol(r.symbol);
                 return {
                   key: r.symbol,
                   symbol: r.symbol,
-                  displaySymbol: mf ? r.company : r.symbol,
                   name: r.company,
-                  detail: `${mf ? r.symbol : r.company} · ${r.accounts} account${r.accounts === 1 ? '' : 's'}`,
+                  detail: `${r.accounts} account${r.accounts === 1 ? '' : 's'}`,
                   quantity: r.totalQuantity,
                   avgCost: r.totalQuantity ? cost / r.totalQuantity : 0,
                   costBasis: cost,
@@ -2576,9 +2572,8 @@ export default function HoldingsPage() {
                       (p): GroupedHoldingRow => ({
                         key: p.ticker,
                         symbol: p.ticker,
-                        displaySymbol: isMutualFundSymbol(p.ticker) ? p.company : p.displayTicker,
                         name: p.company,
-                        detail: `${isMutualFundSymbol(p.ticker) ? p.ticker : p.company} · ${p.accounts} account${p.accounts === 1 ? '' : 's'}`,
+                        detail: `${p.accounts} account${p.accounts === 1 ? '' : 's'}`,
                         quantity: p.quantity,
                         avgCost: p.averageCost,
                         costBasis: p.costBasis,
@@ -2716,9 +2711,7 @@ export default function HoldingsPage() {
                   (r): GroupedHoldingRow => ({
                     key: r.id,
                     symbol: r.symbol,
-                    displaySymbol: isMutualFundSymbol(r.symbol) ? r.name : r.symbol,
                     name: r.name,
-                    detail: isMutualFundSymbol(r.symbol) ? r.symbol : r.name,
                     quantity: r.quantity,
                     avgCost: r.averageCostBasis,
                     costBasis: r.costBasisTotal,
@@ -2732,6 +2725,10 @@ export default function HoldingsPage() {
                 onRowClick={(key) => {
                   const row = clientPositions.find((r) => r.id === key);
                   if (row) openPositionSheet(row);
+                }}
+                renderActions={(key) => {
+                  const row = clientPositions.find((r) => r.id === key);
+                  return row ? positionActions(row) : null;
                 }}
                 emptyText="This client has no open positions."
               />
@@ -2758,10 +2755,10 @@ export default function HoldingsPage() {
       <Drawer
         isOpen={!!activeLotPosition}
         onClose={() => setActiveLotPosition(null)}
-        title={activeLotPosition ? `${activeLotPosition.symbol} — Cost Breakdown` : ''}
+        title={activeLotPosition ? `${holdingName(activeLotPosition.symbol, activeLotPosition.name)} — Cost Breakdown` : ''}
         description={
           activeLotPosition
-            ? `${activeLotPosition.name} · ${activeLotPosition.ownerName}`
+            ? `${holdingCode(activeLotPosition.symbol)} · ${activeLotPosition.ownerName}`
             : ''
         }
         width={1040}
@@ -2896,7 +2893,7 @@ export default function HoldingsPage() {
         title="Delete this position?"
         description={
           pendingDelete
-            ? `${pendingDelete.symbol} — ${pendingDelete.name}`
+            ? `${holdingName(pendingDelete.symbol, pendingDelete.name)} · ${holdingCode(pendingDelete.symbol)}`
             : undefined
         }
         size="md"
@@ -2996,10 +2993,10 @@ export default function HoldingsPage() {
       <Drawer
         isOpen={!!activeSymbol}
         onClose={() => setActiveSymbol(null)}
-        title={activeSymbol ? `${activeSymbol.symbol} — Holders` : ''}
+        title={activeSymbol ? `${holdingName(activeSymbol.symbol, activeSymbol.company)} — Holders` : ''}
         description={
           activeSymbol
-            ? `${activeSymbol.company} · ${symbolHolders.length} client${
+            ? `${holdingCode(activeSymbol.symbol)} · ${symbolHolders.length} client${
                 symbolHolders.length === 1 ? '' : 's'
               } · ${formatCurrency(symbolTotals.currentValue, currency)} current value` +
               (symbolNonHolders.length ? ` · ${symbolNonHolders.length} not holding` : '')
@@ -3095,12 +3092,6 @@ export default function HoldingsPage() {
         )}
       </Drawer>
 
-      <ContractNoteImportModal
-        isOpen={contractNoteOpen}
-        onClose={() => setContractNoteOpen(false)}
-        clients={allClients}
-        onImported={loadHoldings}
-      />
       <MutualFundImportModal
         isOpen={mfImportOpen}
         onClose={() => setMfImportOpen(false)}

@@ -21,7 +21,10 @@ import {
   STONE,
   SUCCESS,
   WHITE,
+  drawHoldingCode,
+  holdingCell,
 } from './pdfChrome';
+import { holdingName } from './asset-class';
 
 /**
  * The Risk & Exposure Report.
@@ -162,7 +165,9 @@ export function analyseRisk(input: RiskReportInput): RiskAnalysis {
   const topFiveWeight = weighted.slice(0, 5).reduce((s, p) => s + p.weight, 0);
   const cashWeight = portfolioValue > 0 ? cashBalance / portfolioValue : 0;
 
-  const largest = weighted.length ? { label: weighted[0].symbol, weight: weighted[0].weight } : null;
+  const largest = weighted.length
+    ? { label: holdingName(weighted[0].symbol, weighted[0].name), weight: weighted[0].weight }
+    : null;
   const largestSector = sectors.length
     ? { label: sectors[0].label, weight: sectors[0].weight }
     : null;
@@ -535,11 +540,10 @@ function drawPositions(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number
     margin: { left: MARGIN, right: MARGIN },
     tableWidth: CONTENT_W,
     theme: 'plain',
-    head: [['#', 'Symbol', 'Name', 'Sector', 'Value', 'Weight', 'P&L']],
+    head: [['#', 'Holding', 'Sector', 'Value', 'Weight', 'P&L']],
     body: a.positions.map((p, i) => [
       String(i + 1),
-      p.symbol,
-      p.name,
+      holdingCell(p.symbol, p.name, { top: 3.5, bottom: 3.5, left: 5, right: 5 }, { styles: { fontStyle: 'bold' } }),
       p.sector || 'Unclassified',
       money(p.currentValue),
       pct(p.weight),
@@ -563,25 +567,25 @@ function drawPositions(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number
     },
     columnStyles: {
       0: { cellWidth: CONTENT_W * 0.05, halign: 'center', textColor: GREY },
-      1: { cellWidth: CONTENT_W * 0.12, fontStyle: 'bold' },
-      2: { cellWidth: CONTENT_W * 0.29 },
-      3: { cellWidth: CONTENT_W * 0.18, textColor: GREY },
-      4: { cellWidth: CONTENT_W * 0.16, halign: 'right' },
-      5: { cellWidth: CONTENT_W * 0.1, halign: 'right', fontStyle: 'bold' },
-      6: { cellWidth: CONTENT_W * 0.1, halign: 'right' },
+      1: { cellWidth: CONTENT_W * 0.41 },
+      2: { cellWidth: CONTENT_W * 0.18, textColor: GREY },
+      3: { cellWidth: CONTENT_W * 0.16, halign: 'right' },
+      4: { cellWidth: CONTENT_W * 0.1, halign: 'right', fontStyle: 'bold' },
+      5: { cellWidth: CONTENT_W * 0.1, halign: 'right' },
     },
     didParseCell: (data) => {
       if (data.section !== 'body') return;
       const p = a.positions[data.row.index];
       if (!p) return;
-      if (data.column.index === 5 && p.weight > CONCENTRATION_LIMITS.singlePosition) {
+      if (data.column.index === 4 && p.weight > CONCENTRATION_LIMITS.singlePosition) {
         data.cell.styles.fillColor = SEVERITY_FILL.breach;
         data.cell.styles.textColor = DANGER;
       }
-      if (data.column.index === 6) {
+      if (data.column.index === 5) {
         data.cell.styles.textColor = p.pl >= 0 ? SUCCESS : DANGER;
       }
     },
+    didDrawCell: drawHoldingCode,
   });
 
   return (doc as any).lastAutoTable.finalY as number;

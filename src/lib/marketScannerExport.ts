@@ -16,6 +16,7 @@ import {
   drawBanner,
   drawFooter,
   drawIdentity,
+  holdingCell,
   loadPdfFonts,
   newDoc,
   stampPageNumbers,
@@ -63,8 +64,9 @@ const MULTIPLE = '0.00"x"';
 
 function columnsFor(lookback: Lookback): ScanColumn[] {
   return [
+    // The company leads, as on screen; the ticker follows it.
+    { header: 'Company', width: 42, value: (r) => r.name || r.symbol },
     { header: 'Symbol', width: 17, value: (r) => r.symbol },
-    { header: 'Name', width: 42, value: (r) => r.name },
     { header: 'Exchange', width: 11, value: (r) => r.exchange },
     { header: 'Close', width: 12, format: RATE, value: (r) => r.close },
     { header: '1D Change %', width: 11, format: PERCENT, value: (r) => r.dayChangePct },
@@ -171,14 +173,19 @@ export async function downloadScanPdf(x: ScanExport): Promise<void> {
     'Prices as at',
   );
   y = drawAmountsCaption(doc, 'INR', y) + 8;
+  // In the PDF the ticker is set small under the company, as on screen, so
+  // the Symbol column folds into the first.
+  const shown = columns.filter((c) => c.header !== 'Symbol');
   y = houseTable(
     doc,
     y,
-    columns.map((c) => c.header),
-    x.rows.map((r) => columns.map((c) => pdfCell(c, r))),
+    shown.map((c) => c.header),
+    x.rows.map((r) =>
+      shown.map((c, i) => (i === 0 ? holdingCell(r.symbol, r.name, { top: 4, bottom: 4, left: 4, right: 4 }) : pdfCell(c, r))),
+    ),
     {
-      numeric: columns.flatMap((c, i) => (c.format ? [i] : [])),
-      widths: { 0: 66, 1: 124, 2: 40, 13: 42 },
+      numeric: shown.flatMap((c, i) => (c.format ? [i] : [])),
+      widths: { 0: 150, 1: 40, [shown.length - 1]: 42 },
       fontSize: 7.5,
     },
   );

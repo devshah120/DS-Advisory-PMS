@@ -14,6 +14,8 @@ import {
   drawAmountsCaption,
   drawBanner,
   drawFooter,
+  drawHoldingCode,
+  holdingCell,
   drawIdentity,
   drawSectionTitle,
   loadPdfFonts,
@@ -134,6 +136,8 @@ export function houseTable(
         data.cell.styles.halign = 'right';
       }
     },
+    // Prints the ticker under any holdingCell; a no-op on every other cell.
+    didDrawCell: drawHoldingCode,
   });
   return (doc as any).lastAutoTable.finalY + 18;
 }
@@ -204,9 +208,9 @@ export async function downloadCapitalGainsPdf(report: CapitalGainsReport): Promi
   y = houseTable(
     doc,
     y,
-    ['Symbol', 'ISIN', 'Buy Date', 'Sell Date', 'Qty', 'Buy Price', 'Sell Price', 'Holding Days', 'Type', 'Realized Gain', 'Notes'],
+    ['Holding', 'ISIN', 'Buy Date', 'Sell Date', 'Qty', 'Buy Price', 'Sell Price', 'Holding Days', 'Type', 'Realized Gain', 'Notes'],
     s.rows.map((r) => [
-      r.ticker,
+      holdingCell(r.ticker, report.instruments[r.ticker]?.name, { top: 4, bottom: 4, left: 4, right: 4 }),
       report.instruments[r.ticker]?.isin ?? '',
       fmtDay(r.acquiredOn),
       fmtDay(r.soldOn),
@@ -220,7 +224,7 @@ export async function downloadCapitalGainsPdf(report: CapitalGainsReport): Promi
     ]),
     {
       numeric: [4, 5, 6, 7, 9],
-      widths: { 10: 150 },
+      widths: { 0: 120, 10: 150 },
       fontSize: 7.5,
       foot: [['Total', '', '', '', '', '', '', '', '', money(s.total.net), '']],
     },

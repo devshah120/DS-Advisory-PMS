@@ -6,7 +6,7 @@ import { fundamentalsApi } from '@/lib/fundamentals.api';
 import { formatCompactCurrency, formatSignedPct, formatDate, cn } from '@/lib/utils';
 import { FundamentalView } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
-import { Button, DataTable, useToast, type Column } from '@/components/ui';
+import { Button, DataTable, HoldingLabel, useToast, type Column } from '@/components/ui';
 import { ScoreHoverCard } from './ScoreHoverCard';
 
 function pillarCell(score: number) {
@@ -102,15 +102,10 @@ export default function FundamentalsPage() {
     () => [
       {
         key: 'symbol',
-        header: 'Symbol',
-        accessor: (r) => r.symbol,
-        render: (r) => (
-          <div>
-            <p className="font-semibold text-ink">{r.symbol}</p>
-            <p className="max-w-[180px] truncate text-xs text-ink-tertiary">{r.company}</p>
-          </div>
-        ),
-        width: '180px',
+        header: 'Company',
+        accessor: (r) => r.company || r.symbol,
+        render: (r) => <HoldingLabel symbol={r.symbol} name={r.company} maxWidth={220} />,
+        width: '220px',
       },
       { key: 'sector', header: 'Sector', accessor: (r) => r.sector, render: (r) => <span className="text-ink-secondary">{r.sector}</span> },
       {

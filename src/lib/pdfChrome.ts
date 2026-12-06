@@ -1,4 +1,6 @@
 import { jsPDF } from 'jspdf';
+import type { CellDef, CellHookData, Styles } from 'jspdf-autotable';
+import { holdingCode, holdingName } from './asset-class';
 
 /**
  * The firm's PDF furniture — the masthead, the identity block, the footer and
@@ -470,4 +472,54 @@ export function drawSectionTitle(doc: jsPDF, title: string, y: number, minBodyH 
 export function fileSlug(subject: string, kind: string, asOf: Date): string {
   const name = subject.replace(/[^\w]+/g, '_').replace(/^_|_$/g, '').toLowerCase();
   return `${name}-${kind}-${asOf.toISOString().slice(0, 10)}`;
+}
+
+// ── Holding cells: the name leads, the ticker sits small beneath ─────────────
+
+/** Point size of the ticker line under a holding's name. */
+const HOLDING_CODE_SIZE = 6.5;
+/** Space between the name's last line and the ticker. */
+const HOLDING_CODE_GAP = 1.5;
+
+/** An autoTable cell that carries the ticker for `drawHoldingCode` to print. */
+type HoldingCellDef = CellDef & { holdingCode?: string };
+
+/**
+ * A table cell for a holding, laid out like the screen: the company or scheme
+ * name ("Senores Pharmaceuticals Ltd.") in the cell's own font, with the
+ * ticker ("SENORES") or a fund's ISIN set small and muted beneath it.
+ *
+ * The cell's bottom padding grows by one small line to make room; the ticker
+ * itself is drawn by `drawHoldingCode`, which the table must call from its
+ * `didDrawCell` hook. `pad` is the table's normal cell padding for this cell.
+ */
+export function holdingCell(
+  symbol: string,
+  name: string | null | undefined,
+  pad: { top: number; bottom: number; left: number; right: number },
+  opts: { suffix?: string; styles?: Partial<Styles> } = {},
+): HoldingCellDef {
+  const title = holdingName(symbol, name);
+  const code = holdingCode(symbol);
+  const showCode = code !== title;
+  return {
+    content: opts.suffix ? `${title} ${opts.suffix}` : title,
+    styles: {
+      ...opts.styles,
+      cellPadding: showCode ? { ...pad, bottom: pad.bottom + HOLDING_CODE_SIZE + HOLDING_CODE_GAP } : pad,
+    },
+    holdingCode: showCode ? code : undefined,
+  };
+}
+
+/** `didDrawCell` hook for tables built with `holdingCell`. Safe on any cell. */
+export function drawHoldingCode(data: CellHookData): void {
+  const code = (data.cell.raw as HoldingCellDef | null)?.holdingCode;
+  if (!code || data.section !== 'body') return;
+  const doc = data.doc as jsPDF;
+  const baseBottom = data.cell.padding('bottom') - HOLDING_CODE_SIZE - HOLDING_CODE_GAP;
+  doc.setFont(PDF_FONT, 'normal');
+  doc.setFontSize(HOLDING_CODE_SIZE);
+  doc.setTextColor(...MUTED);
+  doc.text(code, data.cell.x + data.cell.padding('left'), data.cell.y + data.cell.height - baseBottom - 1);
 }

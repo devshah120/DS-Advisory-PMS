@@ -5,7 +5,7 @@ import { Drawer, Skeleton } from '@/components/ui';
 import { marketApi } from '@/lib/market.api';
 import { cn, formatCurrency, formatSignedCurrency, formatSignedPct } from '@/lib/utils';
 import { displayTicker, MARKET_META, type Market } from '@/lib/market-scope';
-import { holdingLabel, isMutualFundSymbol } from '@/lib/asset-class';
+import { holdingCode, holdingName, isMutualFundSymbol } from '@/lib/asset-class';
 import { toTradingViewSymbol } from '@/utils/tvSymbolMapper';
 import { TradingViewWidget } from './TradingViewWidget';
 import { PriceHistoryChart } from './PriceHistoryChart';
@@ -68,9 +68,9 @@ function TearSheetHeader({ s }: { s: TearSheetSubject }) {
   return (
     <>
       <h2 className="truncate text-[18px] font-semibold tracking-tight">
-        {fund ? holdingLabel(s.ticker, s.company) : displayTicker(s.ticker)}
+        {holdingName(s.ticker, s.company)}
       </h2>
-      <p className="mt-0.5 truncate text-[13px] text-white/75">{fund ? s.ticker : s.company}</p>
+      <p className="mt-0.5 truncate text-[13px] text-white/75">{holdingCode(s.ticker)}</p>
 
       {held && (
         <>

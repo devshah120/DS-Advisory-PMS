@@ -20,7 +20,7 @@ import { displayTicker } from '@/lib/market-scope';
 import { useMarket } from '@/components/layout/MarketContext';
 import { PortfolioEvent, PortfolioEventType } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
-import { Badge, Button, DataTable, HoverPanel, useToast, type Column } from '@/components/ui';
+import { Badge, Button, DataTable, HoldingLabel, HoverPanel, useToast, type Column } from '@/components/ui';
 import { exportToCsv } from '@/components/ui';
 import { DemergerDesk, demergerToEvent } from '@/components/events/DemergerPanel';
 import { demergersApi, type DemergerRecord } from '@/lib/demergers.api';
@@ -294,16 +294,10 @@ export default function EventCenterPage() {
   const columns: Column<PortfolioEvent>[] = [
     {
       key: 'ticker',
-      header: 'Symbol',
-      accessor: (e) => e.ticker,
-      // 'RELIANCE.NS' reads as 'RELIANCE' — the exchange suffix is plumbing the
-      // desk does not need to see, and the Indian book is entirely suffixed.
-      render: (e) => (
-        <div>
-          <p className="font-semibold text-ink">{displayTicker(e.ticker)}</p>
-          <p className="max-w-[220px] truncate text-xs text-ink-tertiary">{e.company}</p>
-        </div>
-      ),
+      header: 'Holding',
+      accessor: (e) => e.company || displayTicker(e.ticker),
+      // The company leads; the ticker, without its exchange suffix, sits beneath.
+      render: (e) => <HoldingLabel symbol={e.ticker} name={e.company} maxWidth={220} />,
       width: '220px',
     },
     {

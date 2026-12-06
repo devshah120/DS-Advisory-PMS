@@ -35,6 +35,8 @@ export interface NavItem {
    * hidden item is a tidier UI, never the security boundary.
    */
   visible?: (role: UserRole | null | undefined) => boolean;
+  /** Pages opened from this one that have no sidebar row; it stays highlighted on them. */
+  childPaths?: string[];
 }
 
 export interface NavSection {
@@ -47,11 +49,7 @@ export const navSections: NavSection[] = [
     title: 'Overview',
     items: [
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { label: 'Holdings', href: '/holdings', icon: Briefcase },
-      // Staff-only, like the API behind it: a reconciliation ends in booking
-      // trades, which a client login must not do to its own book.
-      { label: 'Reconcile Holdings', href: '/reconciliation', icon: ClipboardCheck, visible: isNotClientLogin },
-      { label: 'Zerodha Sync', href: '/zerodha', icon: RefreshCw, visible: isNotClientLogin },
+      { label: 'Holdings', href: '/holdings', icon: Briefcase, childPaths: ['/reconciliation', '/zerodha'] },
     ],
   },
   {
@@ -91,9 +89,20 @@ export const settingsItem: NavItem = {
   icon: Settings,
 };
 
+/**
+ * Opened from buttons on the Holdings page rather than the sidebar, and still
+ * searchable. Staff-only, like the API behind them: both end in booking trades,
+ * which a client login must not do to its own book.
+ */
+const holdingsTools: NavItem[] = [
+  { label: 'Reconcile Holdings', href: '/reconciliation', icon: ClipboardCheck, visible: isNotClientLogin },
+  { label: 'Broker API Sync (Zerodha)', href: '/zerodha', icon: RefreshCw, visible: isNotClientLogin },
+];
+
 /** Flat list for command palette / search. */
 export const allNavItems: NavItem[] = [
   ...navSections.flatMap((s) => s.items),
+  ...holdingsTools,
   settingsItem,
 ];
 

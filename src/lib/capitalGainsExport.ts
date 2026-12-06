@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { applyWorkbookFont } from './excelFont';
+import { applyWorkbookFont, holdingRichText } from './excelFont';
 import { CapitalGainsReport, RealizedGainRow } from '@/types/reports';
 import {
   AMOUNT,
@@ -194,7 +194,7 @@ function summarySheet(wb: ExcelJS.Workbook, report: CapitalGainsReport): void {
 }
 
 const REALIZED_COLUMNS = [
-  'Symbol',
+  'Holding',
   'ISIN',
   'Buy Date',
   'Sell Date',
@@ -213,7 +213,7 @@ function realizedSheet(wb: ExcelJS.Workbook, report: CapitalGainsReport): void {
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true },
   });
   const WIDTH = REALIZED_COLUMNS.length;
-  sheet.columns = [16, 16, 13, 13, 11, 13, 13, 10, 10, 16, 40].map((width) => ({ width }));
+  sheet.columns = [30, 16, 13, 13, 11, 13, 13, 10, 10, 16, 40].map((width) => ({ width }));
 
   let row = writeSheetHead(sheet, WIDTH, identity(report, 'Realized Gains, lot by lot'));
   row = writeHeaderRow(sheet, row + 1, REALIZED_COLUMNS, [false, false, false, false, true, true, true, true, false, true, false]);
@@ -226,7 +226,7 @@ function realizedSheet(wb: ExcelJS.Workbook, report: CapitalGainsReport): void {
       sheet,
       row,
       [
-        r.ticker,
+        holdingRichText(r.ticker, report.instruments[r.ticker]?.name),
         report.instruments[r.ticker]?.isin ?? '',
         excelDate(r.acquiredOn),
         excelDate(r.soldOn),
@@ -328,15 +328,15 @@ function unmatchedSheet(wb: ExcelJS.Workbook, report: CapitalGainsReport): void 
   if (report.unmatchedSales.length === 0) return;
   const sheet = wb.addWorksheet('Unmatched Sales', { views: [{ showGridLines: false }] });
   const WIDTH = 5;
-  sheet.columns = [16, 16, 12, 14, 18].map((width) => ({ width }));
+  sheet.columns = [30, 16, 12, 14, 18].map((width) => ({ width }));
   let row = writeSheetHead(sheet, WIDTH, identity(report, 'Sales with no recorded purchase'));
   row = writeNote(sheet, row + 1, WIDTH, 'No cost basis can be defended for these sales; they are excluded from every gain figure.');
-  row = writeHeaderRow(sheet, row, ['Symbol', 'ISIN', 'Qty', 'Sell Date', 'Sale Consideration'], [false, false, true, false, true]);
+  row = writeHeaderRow(sheet, row, ['Holding', 'ISIN', 'Qty', 'Sell Date', 'Sale Consideration'], [false, false, true, false, true]);
   report.unmatchedSales.forEach((u, i) => {
     writeBodyRow(
       sheet,
       row,
-      [u.ticker, report.instruments[u.ticker]?.isin ?? '', u.quantity, excelDate(u.date), u.proceeds],
+      [holdingRichText(u.ticker, report.instruments[u.ticker]?.name), report.instruments[u.ticker]?.isin ?? '', u.quantity, excelDate(u.date), u.proceeds],
       [undefined, undefined, QUANTITY, DATE, AMOUNT],
       i,
     );
@@ -348,12 +348,12 @@ function openLotsSheet(wb: ExcelJS.Workbook, report: CapitalGainsReport): void {
   if (report.openLots.length === 0) return;
   const sheet = wb.addWorksheet('Open Lots', { views: [{ showGridLines: false }] });
   const WIDTH = 7;
-  sheet.columns = [16, 16, 12, 13, 13, 12, 18].map((width) => ({ width }));
+  sheet.columns = [30, 16, 12, 13, 13, 12, 18].map((width) => ({ width }));
   let row = writeSheetHead(sheet, WIDTH, identity(report, 'Open lots, oldest first'));
   row = writeHeaderRow(
     sheet,
     row + 1,
-    ['Symbol', 'ISIN', 'Qty', 'Buy Date', 'Buy Price', 'Days Held', 'Cost of Acquisition'],
+    ['Holding', 'ISIN', 'Qty', 'Buy Date', 'Buy Price', 'Days Held', 'Cost of Acquisition'],
     [false, false, true, false, true, true, true],
   );
   const today = Date.now();
@@ -363,7 +363,7 @@ function openLotsSheet(wb: ExcelJS.Workbook, report: CapitalGainsReport): void {
       sheet,
       row,
       [
-        lot.ticker,
+        holdingRichText(lot.ticker, report.instruments[lot.ticker]?.name),
         report.instruments[lot.ticker]?.isin ?? '',
         lot.quantity,
         excelDate(lot.acquiredOn),

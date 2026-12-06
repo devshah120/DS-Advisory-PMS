@@ -20,8 +20,10 @@ import {
   EXCEL_FONT,
   EXCEL_HEADER_SIZE,
   EXCEL_TITLE_SIZE,
+  HOLDING_ROW_HEIGHT,
+  holdingRichText,
 } from './excelFont';
-import { ASSET_SCOPE_LABEL, ASSET_SCOPE_OPTION, holdingLabel, type AssetScope } from './asset-class';
+import { ASSET_SCOPE_LABEL, ASSET_SCOPE_OPTION, type AssetScope } from './asset-class';
 
 /**
  * The client-facing Performance statement: a navy banner, an identity block,
@@ -611,7 +613,7 @@ function writeHoldingsSheet(wb: ExcelJS.Workbook, asOf: PortfolioAsOf, currency:
   });
 
   const headers: Array<{ label: string; width: number; kind: 'text' | 'number' | 'money' | 'percent' }> = [
-    { label: 'Ticker', width: 16, kind: 'text' },
+    { label: 'Holding', width: 34, kind: 'text' },
     { label: 'Sector', width: 22, kind: 'text' },
     { label: 'Quantity', width: 14, kind: 'number' },
     { label: 'Avg Cost', width: 14, kind: 'money' },
@@ -639,7 +641,7 @@ function writeHoldingsSheet(wb: ExcelJS.Workbook, asOf: PortfolioAsOf, currency:
   positions.forEach((p, i) => {
     const r = 4 + i;
     const values: Array<number | string> = [
-      holdingLabel(p.ticker, p.name),
+      '', // the holding cell, written below with its ticker line
       p.sector || '—',
       p.quantity,
       p.averageCost,
@@ -663,6 +665,7 @@ function writeHoldingsSheet(wb: ExcelJS.Workbook, asOf: PortfolioAsOf, currency:
         else if (kind === 'number') cell.numFmt = '#,##0.####';
       }
     });
+    holdingBodyCell(sheet.getCell(r, 1), p.ticker, p.name, bandFill(bandOf(i)));
   });
 
   const totalRow = 4 + positions.length;
@@ -944,6 +947,26 @@ function bodyCell(
 }
 
 /**
+ * A holding's cell: the name in bold, the ticker small and grey beneath it, as
+ * on screen and in the PDF. Grows its row to fit both lines.
+ */
+function holdingBodyCell(
+  cell: ExcelJS.Cell,
+  symbol: string,
+  name: string | null | undefined,
+  fill: ExcelJS.Fill,
+  suffix?: string,
+): void {
+  cell.value = holdingRichText(symbol, name, { bold: true, color: { argb: INK } }, suffix);
+  cell.font = { name: FONT, size: EXCEL_BODY_SIZE, bold: true, color: { argb: INK } };
+  cell.fill = fill;
+  cell.border = BORDER;
+  cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+  const row = cell.worksheet.getRow(Number(cell.row));
+  row.height = Math.max(row.height ?? 0, HOLDING_ROW_HEIGHT);
+}
+
+/**
  * Multi-Period Returns: one column per horizon, Portfolio / Benchmark / Net
  * Alpha down the side, every cell on its own basis via `matrixCell()`. A
  * horizon older than the mandate is "—", never 0.00%.
@@ -996,7 +1019,7 @@ function writeMatrixSheet(wb: ExcelJS.Workbook, m: PerformanceMatrix): void {
   }
 }
 
-const ATTRIBUTION_HEADERS = ['Symbol', 'Avg Weight', 'Period Return', 'Net Gain', 'Contribution'];
+const ATTRIBUTION_HEADERS = ['Holding', 'Avg Weight', 'Period Return', 'Net Gain', 'Contribution'];
 
 /**
  * Attribution: Top 5 Contributors (A–E) beside Bottom 5 Detractors (G–K), each
@@ -1008,7 +1031,7 @@ function writeAttributionSheet(
   window: string,
   currency: string,
 ): void {
-  const widths = [20, 13, 14, 16, 14];
+  const widths = [30, 13, 14, 16, 14];
   const sheet = detailSheet(wb, 'Attribution', [...widths, 3, ...widths], 4);
   writeTitleBar(sheet, 11, 'TOP CONTRIBUTORS & BOTTOM DETRACTORS');
   writeSubtitle(sheet, 11, window, amountsCaption(currency));
@@ -1039,11 +1062,7 @@ function writeAttributionSheet(
     rows.forEach((r, idx) => {
       const fill = bandFill(bandOf(idx));
       const at = 5 + idx;
-      bodyCell(sheet.getCell(at, col), r.status === 'sold' ? `${holdingLabel(r.symbol, r.name)} (sold)` : holdingLabel(r.symbol, r.name), {
-        align: 'left',
-        bold: true,
-        fill,
-      });
+      holdingBodyCell(sheet.getCell(at, col), r.symbol, r.name, fill, r.status === 'sold' ? '(sold)' : undefined);
       bodyCell(sheet.getCell(at, col + 1), r.avgWeight ?? EMPTY_CELL, { align: 'right', numFmt: PERCENT_PLAIN, fill });
       bodyCell(sheet.getCell(at, col + 2), r.returnPct ?? EMPTY_CELL, { align: 'right', numFmt: PERCENT, fill });
       bodyCell(sheet.getCell(at, col + 3), r.gain, { align: 'right', numFmt: MONEY, fill });
@@ -1072,7 +1091,7 @@ function writeSecurityDetailSheet(
   currency: string,
 ): void {
   const headers: Array<{ label: string; width: number; kind: 'text' | 'money' | 'rate' | 'share' }> = [
-    { label: 'Symbol', width: 20, kind: 'text' },
+    { label: 'Holding', width: 32, kind: 'text' },
     { label: 'Status', width: 10, kind: 'text' },
     { label: 'Opening Value', width: 16, kind: 'money' },
     { label: 'Net Purchases', width: 16, kind: 'money' },
@@ -1100,7 +1119,7 @@ function writeSecurityDetailSheet(
   a.rows.forEach((r, idx) => {
     const at = first + idx;
     const fill = bandFill(bandOf(idx));
-    bodyCell(sheet.getCell(at, 1), holdingLabel(r.symbol, r.name), { align: 'left', bold: true, fill });
+    holdingBodyCell(sheet.getCell(at, 1), r.symbol, r.name, fill);
     bodyCell(sheet.getCell(at, 2), status[r.status], { align: 'left', fill });
     bodyCell(sheet.getCell(at, 3), r.openingValue, { align: 'right', numFmt: MONEY, fill });
     bodyCell(sheet.getCell(at, 4), r.netPurchases, { align: 'right', numFmt: MONEY, fill });

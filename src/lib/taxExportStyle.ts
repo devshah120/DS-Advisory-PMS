@@ -1,5 +1,5 @@
 import type ExcelJS from 'exceljs';
-import { EXCEL_BODY_SIZE, EXCEL_FONT, EXCEL_HEADER_SIZE, EXCEL_TITLE_SIZE } from './excelFont';
+import { EXCEL_BODY_SIZE, EXCEL_FONT, EXCEL_HEADER_SIZE, EXCEL_TITLE_SIZE, HOLDING_ROW_HEIGHT } from './excelFont';
 import { BORDER_COLOR, INK, LIGHT_NAVY, MUTED, NAVY, ZEBRA, amountsCaption } from './performanceExport';
 
 /**
@@ -166,7 +166,8 @@ export function writeHeaderRow(
 }
 
 /** A literal, or a live formula carrying its cached result. */
-export type CellValue = string | number | Date | null | ExcelJS.CellFormulaValue;
+/** Rich text is a holding cell (`holdingRichText`): name, then the ticker beneath it. */
+export type CellValue = string | number | Date | null | ExcelJS.CellFormulaValue | ExcelJS.CellRichTextValue;
 
 /**
  * One body row. `formats[i]` is the number format for column i (undefined for
@@ -189,10 +190,16 @@ export function writeBodyRow(
     cell.border = BORDER;
     const fmt = formats[i];
     if (fmt) cell.numFmt = fmt;
+    const twoLine = !!value && typeof value === 'object' && 'richText' in value;
     cell.alignment = {
       horizontal: fmt && fmt !== DATE ? 'right' : 'left',
       vertical: 'middle',
+      wrapText: twoLine || undefined,
     };
+    if (twoLine) {
+      const r = sheet.getRow(row);
+      r.height = Math.max(r.height ?? 0, HOLDING_ROW_HEIGHT);
+    }
   });
   return sheet.getRow(row);
 }

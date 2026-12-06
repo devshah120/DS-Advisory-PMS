@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { applyWorkbookFont } from './excelFont';
 import { marketApi, type MarketCapQuote } from './market.api';
-import { isMutualFundSymbol } from './asset-class';
+import { holdingCode, isMutualFundSymbol } from './asset-class';
 
 /**
  * One position as it appears in a client's holdings export. Mirrors the
@@ -52,6 +52,8 @@ export interface HoldingsExportRow {
 const FONT_NAME = 'Perpetua';
 const HEADING_SIZE = 13;
 const BODY_SIZE = 11;
+/** The ticker beside a holding's name: present, but quieter than the name. */
+const MUTED_TEXT = 'FF595959';
 
 /** Whole numbers with thousands separators — the firm reports no cents. */
 const WHOLE_NUMBER = '#,##0';
@@ -377,6 +379,8 @@ interface ColumnSpec {
   /** Undefined for the text columns, which stay left-aligned and unformatted. */
   numFmt?: string;
   align: 'left' | 'center' | 'right';
+  /** Set a size smaller and in grey: the ticker, which sits beside the name it qualifies. */
+  muted?: boolean;
 }
 
 /**
@@ -390,8 +394,9 @@ interface ColumnSpec {
  */
 const BASE_COLUMNS: ColumnSpec[] = [
   { key: 'srNo', header: 'Sr No', width: 7, align: 'center' },
-  { key: 'symbol', header: 'Symbol', width: 11, align: 'left' },
+  // The name leads, as on screen; the ticker follows, smaller, as its qualifier.
   { key: 'name', header: 'Name', width: 34, align: 'left' },
+  { key: 'symbol', header: 'Symbol', width: 11, align: 'left', muted: true },
   { key: 'sector', header: 'Sector', width: 22, align: 'left' },
   { key: 'marketCap', header: 'Market Cap', width: 13, align: 'left' },
   { key: 'quantity', header: 'Quantity', width: 11, align: 'right', numFmt: WHOLE_NUMBER },
@@ -411,7 +416,9 @@ const BASE_COLUMNS: ColumnSpec[] = [
  */
 const ACCOUNTS_COLUMN: ColumnSpec = { key: 'accounts', header: 'Accounts', width: 10, align: 'center' };
 
-const NAME_COLUMN_INDEX = 3; // 1-based position of 'Name'
+const NAME_COLUMN_INDEX = 2; // 1-based position of 'Name'
+/** Columns naming the holding (Sr No, Name, Symbol): the family's Accounts column follows them. */
+const IDENTITY_COLUMNS = 3;
 
 /**
  * What turns the sheet into a statement AS OF a past date. Absent for the
@@ -458,7 +465,7 @@ function columnsFor(variant: 'client' | 'family', asOf?: string): ColumnSpec[] {
     ? BASE_COLUMNS.map((c) => (c.key === 'price' ? { ...c, header: 'Closing Price', width: 14 } : c))
     : BASE_COLUMNS;
   if (variant === 'client') return base;
-  return [...base.slice(0, NAME_COLUMN_INDEX), ACCOUNTS_COLUMN, ...base.slice(NAME_COLUMN_INDEX)];
+  return [...base.slice(0, IDENTITY_COLUMNS), ACCOUNTS_COLUMN, ...base.slice(IDENTITY_COLUMNS)];
 }
 
 /** 1 → 'A', 27 → 'AA'. */
@@ -656,8 +663,8 @@ export function buildClientHoldingsWorkbook(
     const quote = caps?.[capKey(row)];
     const added = writeLine(sheet, layout, {
       srNo: row.srNo,
-      symbol: row.symbol,
-      name: row.name,
+      symbol: holdingCode(row.symbol),
+      name: row.name?.trim() || holdingCode(row.symbol),
       accounts: row.accounts ?? 1,
       sector: sectorOf(row, quote),
       // Without quotes the band is unknown; blank says so, where 'Unclassified'
@@ -738,7 +745,9 @@ function writeLine(
   const row = sheet.addRow(columns.map((c) => cells[c.key] ?? null));
   row.eachCell({ includeEmpty: true }, (cell, col) => {
     const spec = columns[col - 1];
-    cell.font = { name: FONT_NAME, size: BODY_SIZE, italic: !!style.italic, bold: !!style.bold };
+    cell.font = spec.muted
+      ? { name: FONT_NAME, size: BODY_SIZE - 2, italic: !!style.italic, color: { argb: MUTED_TEXT } }
+      : { name: FONT_NAME, size: BODY_SIZE, italic: !!style.italic, bold: !!style.bold };
     cell.border = style.totalRule
       ? { ...THIN_BORDER, top: { style: 'medium', color: { argb: 'FF000000' } } }
       : THIN_BORDER;
@@ -915,13 +924,12 @@ function addStatementNotes(sheet: ExcelJS.Worksheet, notes: string[]): void {
  * The allocation tables below the TOTAL. Deliberately table-only — a pie
  * beside them repeated the same numbers.
  *
- * The sector table starts at column C rather than A: the narrow 'Sr No' and
- * 'Symbol' widths above clipped the sector names, whereas column C carries the
- * wide 'Name' width and gives every label room to read in full. The market-cap
- * table sits to its right after one blank column, on the same rows, so both
- * read as one panel.
+ * The sector table starts at the Name column rather than A: the narrow 'Sr No'
+ * width clipped the sector names, whereas Name is wide and gives every label
+ * room to read in full. The market-cap table sits to its right after one blank
+ * column, on the same rows, so both read as one panel.
  */
-const SECTOR_FIRST_COL = 3;
+const SECTOR_FIRST_COL = NAME_COLUMN_INDEX;
 const MARKET_CAP_FIRST_COL = SECTOR_FIRST_COL + 4;
 
 /**

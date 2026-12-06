@@ -22,7 +22,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
   const pathname = usePathname();
   const { role } = useSession();
 
-  const isActive = (href: string) => pathname === href;
+  const isActive = (item: NavItem) => pathname === item.href || !!item.childPaths?.includes(pathname);
 
   // Role-gated items (currently just Users) are dropped for everyone else.
   const sections = useMemo(() => navSectionsFor(role), [role]);
@@ -127,7 +127,7 @@ function SidebarBody({
   footer,
 }: {
   sections: NavSection[];
-  isActive: (href: string) => boolean;
+  isActive: (item: NavItem) => boolean;
   collapsed: boolean;
   /**
    * Namespaces the sliding active-pill `layoutId`s. Only the rail sets it: the
@@ -168,7 +168,7 @@ function SidebarBody({
               <SidebarLink
                 key={section.title + item.label}
                 item={item}
-                active={isActive(item.href)}
+                active={isActive(item)}
                 collapsed={collapsed}
                 layoutPrefix={layoutPrefix}
               />

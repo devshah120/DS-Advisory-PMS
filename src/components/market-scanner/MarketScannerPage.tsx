@@ -179,12 +179,14 @@ export default function MarketScannerPage() {
   const columns: Column<ScanRow>[] = [
     {
       key: 'symbol',
-      header: 'Symbol & Name',
-      accessor: (r) => r.symbol,
+      header: 'Company',
+      accessor: (r) => r.name || r.symbol,
       render: (r) => (
         <div className="min-w-[150px]">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-semibold text-ink">{r.symbol}</span>
+            <span className="max-w-[240px] truncate font-semibold text-ink" title={r.name || r.symbol}>
+              {r.name || r.symbol}
+            </span>
             <span className="rounded-[5px] border border-border px-1 text-2xs font-medium text-ink-tertiary">
               {r.exchange}
             </span>
@@ -197,9 +199,7 @@ export default function MarketScannerPage() {
               </span>
             )}
           </div>
-          <p className="max-w-[200px] truncate text-xs text-ink-tertiary" title={r.name}>
-            {r.name}
-          </p>
+          {r.name && <p className="text-2xs tracking-wide text-ink-tertiary">{r.symbol}</p>}
         </div>
       ),
     },
