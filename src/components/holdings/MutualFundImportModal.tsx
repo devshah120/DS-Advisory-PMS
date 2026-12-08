@@ -623,7 +623,12 @@ export function MutualFundImportModal({
                             </Badge>
                           )}
                         </span>
-                        {BOOKABLE.has(r.side) && !r.duplicate && (r.resolution === 'ambiguous' || r.resolution === 'unresolved' || c?.picked) && (
+                        {BOOKABLE.has(r.side) && !r.duplicate && r.resolution === 'ambiguous' && !c?.picked && (
+                          <PlanChoices row={r} onPick={(s) => pickScheme(r, s)} />
+                        )}
+                        {BOOKABLE.has(r.side) &&
+                          !r.duplicate &&
+                          (r.resolution === 'ambiguous' || r.resolution === 'unresolved' || r.resolution === 'nav' || c?.picked) && (
                           <SchemePicker
                             row={r}
                             current={c?.isin ?? null}
@@ -745,11 +750,53 @@ function ResolutionBadge({ row, picked }: { row: MfPreviewRow; picked: boolean }
           Name match{row.matchScore !== null ? ` ${Math.round(row.matchScore * 100)}%` : ''}
         </Badge>
       );
+    case 'nav':
+      return <Badge tone="success">Plan from value</Badge>;
     case 'ambiguous':
       return <Badge tone="warning">Confirm plan / option</Badge>;
     default:
       return <Badge tone="danger">Not matched</Badge>;
   }
+}
+
+/** "Direct · Growth" for a plan's full AMFI name; null when it states neither. */
+function shortPlanLabel(name: string): string | null {
+  const plan = /\b(direct|regular)\b/i.exec(name)?.[1];
+  const option = /\b(growth|idcw|dividend|bonus|cumulative)\b/i.exec(name)?.[1];
+  const parts = [plan, option].filter(Boolean).map((w) => w![0].toUpperCase() + w!.slice(1).toLowerCase());
+  return parts.length ? parts.join(' · ') : null;
+}
+
+/**
+ * One click to settle a row whose name left the plan open: each candidate plan
+ * with its NAV, beside what the statement values a unit at, so the reviewer
+ * can see which one the statement holds.
+ */
+function PlanChoices({ row, onPick }: { row: MfPreviewRow; onPick: (scheme: SchemeOption) => void }) {
+  if (row.alternatives.length < 2) return null;
+  const labels = row.alternatives.map((s) => shortPlanLabel(s.name));
+  const unique = new Set(labels).size === labels.length && labels.every(Boolean);
+  const implied = row.units && row.currentValue ? row.currentValue / row.units : null;
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+      <span className="text-ink-secondary">
+        Which plan?
+        {implied !== null && <> The statement values a unit at {implied.toFixed(2)}.</>}
+      </span>
+      {row.alternatives.map((s, i) => (
+        <button
+          key={s.isin}
+          type="button"
+          onClick={() => onPick(s)}
+          title={`${s.name} · ${s.isin}`}
+          className="rounded-[6px] border border-border bg-surface px-2 py-0.5 font-medium text-ink hover:border-brand hover:text-brand"
+        >
+          {unique ? labels[i] : s.name}
+          {s.nav !== null && <span className="ml-1 font-normal text-ink-tertiary">NAV {s.nav.toFixed(2)}</span>}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /**
@@ -798,7 +845,9 @@ function SchemePicker({
         type="button"
         onClick={() => {
           setOpen(true);
-          setQuery(row.schemeName.slice(0, 60));
+          // The closest AMFI plans first; the statement's name only when
+          // there are none to offer, as a starting search.
+          setQuery(row.alternatives.length ? '' : row.schemeName.slice(0, 60));
         }}
         className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-brand hover:underline"
       >

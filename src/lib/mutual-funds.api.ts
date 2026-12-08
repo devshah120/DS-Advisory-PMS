@@ -40,7 +40,8 @@ export interface MfPreviewRow {
   statementIsin: string | null;
   amfiCode: string | null;
   resolvedName: string | null;
-  resolution: 'isin' | 'amfi-code' | 'name' | 'ambiguous' | 'unresolved';
+  /** `nav`: the name left the plan open and the statement's value per unit settled it. */
+  resolution: 'isin' | 'amfi-code' | 'name' | 'nav' | 'ambiguous' | 'unresolved';
   matchScore: number | null;
   alternatives: SchemeOption[];
   latestNav: number | null;
