@@ -178,23 +178,6 @@ export function SeatLockedScreen({ seat, onLogout }: { seat: MySeat; onLogout: (
             </Button>
           </div>
 
-          {canPay && (
-            <p className="mt-3 text-[12px] text-ink-tertiary">
-              Card, UPI, netbanking or wallet, through Razorpay. Access opens the moment the payment goes through.
-              {seat.checkout.testMode && (
-                <span className="ml-1 rounded bg-warning-soft px-1.5 py-0.5 font-medium text-warning">Test mode</span>
-              )}{' '}
-              Paying another way?{' '}
-              <button
-                type="button"
-                onClick={request}
-                disabled={sending}
-                className="font-medium text-brand underline-offset-2 hover:underline disabled:opacity-60"
-              >
-                {requestedAt ? `Asked ${formatDate(requestedAt)}. Ask again` : 'Ask your administrator'}
-              </button>
-            </p>
-          )}
 
           <p className="mt-5 border-t border-border pt-4 text-[12px] text-ink-tertiary">
             Signed in as {profile?.email ?? 'this account'}.{' '}
