@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { CheckCircle2, CreditCard, Lock, LogOut, Send, Settings } from 'lucide-react';
+import { CheckCircle2, CreditCard, Lock, Send } from 'lucide-react';
 import { Button, useToast } from '@/components/ui';
 import { seatApi } from '@/lib/subscription.api';
 import type { BillingCycle, MySeat } from '@/types/subscription';
@@ -36,7 +35,7 @@ function price(amount: number, currency: string): string {
  * paused. The API refuses the same login regardless (SeatLockInterceptor);
  * this screen is the explanation, not the lock.
  */
-export function SeatLockedScreen({ seat, onLogout }: { seat: MySeat; onLogout: () => void }) {
+export function SeatLockedScreen({ seat }: { seat: MySeat }) {
   const { refreshSeat, profile } = useSession();
   const { toast } = useToast();
   const { monthlyAmount, yearlyAmount, currency } = seat.plan;
@@ -152,32 +151,29 @@ export function SeatLockedScreen({ seat, onLogout }: { seat: MySeat; onLogout: (
             </div>
           ) : null}
 
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="mt-5">
             {canPay ? (
               <Button
                 size="lg"
                 onClick={() => pay(cycle)}
                 loading={paying}
                 leftIcon={<CreditCard className="h-4 w-4" />}
-                className="w-full justify-center sm:w-auto"
+                className="w-full justify-center"
               >
                 Pay {price(due, currency)} and continue
               </Button>
             ) : (
-              <Button onClick={request} loading={sending} leftIcon={<Send className="h-4 w-4" />}>
+              <Button
+                size="lg"
+                onClick={request}
+                loading={sending}
+                leftIcon={<Send className="h-4 w-4" />}
+                className="w-full justify-center"
+              >
                 {requestedAt ? 'Request again' : 'Request renewal'}
               </Button>
             )}
-            <Link href="/settings">
-              <Button variant="secondary" leftIcon={<Settings className="h-4 w-4" />}>
-                Account settings
-              </Button>
-            </Link>
-            <Button variant="ghost" onClick={onLogout} leftIcon={<LogOut className="h-4 w-4" />}>
-              Sign out
-            </Button>
           </div>
-
 
           <p className="mt-5 border-t border-border pt-4 text-[12px] text-ink-tertiary">
             Signed in as {profile?.email ?? 'this account'}.{' '}
