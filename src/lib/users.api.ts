@@ -11,6 +11,8 @@ export interface UserProfile {
   organization: string | null;
   role: UserRole;
   avatar: string | null;
+  /** The books this login may open: ['INDIA'], ['US'] or both. */
+  markets?: Array<'INDIA' | 'US'>;
   createdAt: string;
   updatedAt: string;
 }
@@ -40,6 +42,8 @@ export interface StaffUser {
   avatar: string | null;
   /** Created from a client record; shown read-only here. */
   isClientLogin: boolean;
+  /** The books this login may open: ['INDIA'], ['US'] or both. */
+  markets: Array<'INDIA' | 'US'>;
   createdAt: string;
   updatedAt: string;
 }
@@ -57,6 +61,8 @@ export interface CreateUserInput {
   role?: UserRole;
   organization?: string;
   active?: boolean;
+  /** Omitted means both books. */
+  markets?: Array<'INDIA' | 'US'>;
 }
 
 /** All optional — the Users screen sends only what changed. */
@@ -69,6 +75,7 @@ export type AdminUpdateUserInput = Partial<{
   role: UserRole;
   organization: string;
   active: boolean;
+  markets: Array<'INDIA' | 'US'>;
 }>;
 
 export interface UserPreferences {

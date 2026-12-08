@@ -20,6 +20,7 @@ import {
   DataTable,
   Modal,
   Input,
+  Select,
   EmptyState,
   Skeleton,
   useToast,
@@ -43,9 +44,23 @@ const EMPTY_FORM = {
   organization: '',
   role: 'portfolio_manager' as UserRole,
   active: true,
+  books: 'BOTH' as BookChoice,
 };
 
 type FormState = typeof EMPTY_FORM;
+
+/** The Books dropdown: which of the firm's books this login may work in. */
+type BookChoice = 'BOTH' | 'INDIA' | 'US';
+
+const BOOK_OPTIONS: Array<{ value: BookChoice; label: string }> = [
+  { value: 'BOTH', label: 'India and US books' },
+  { value: 'INDIA', label: 'India book only' },
+  { value: 'US', label: 'US book only' },
+];
+
+const toMarkets = (b: BookChoice): Array<'INDIA' | 'US'> => (b === 'BOTH' ? ['INDIA', 'US'] : [b]);
+const toChoice = (m: Array<'INDIA' | 'US'> | undefined): BookChoice =>
+  !m || m.length !== 1 ? 'BOTH' : m[0];
 
 export default function UsersPage() {
   const router = useRouter();
@@ -158,6 +173,7 @@ export default function UsersPage() {
       organization: user.organization ?? '',
       role: user.role,
       active: user.active,
+      books: toChoice(user.markets),
     });
     setFormErrors({});
     setCreating(false);
@@ -205,6 +221,7 @@ export default function UsersPage() {
           password: form.password,
           // `role` is not sent: the API creates a Portfolio Manager either way.
           active: form.active,
+          markets: toMarkets(form.books),
           ...(form.organization.trim() && { organization: form.organization.trim() }),
         };
         const created = await usersApi.createUser(payload);
@@ -229,6 +246,7 @@ export default function UsersPage() {
         // and sending it would let an edit demote the Super Admin or flip a
         // client-portal login into staff via a stale form value.
         if (form.active !== editing.active) patch.active = form.active;
+        if (form.books !== toChoice(editing.markets)) patch.markets = toMarkets(form.books);
         if (form.password) patch.password = form.password;
 
         if (Object.keys(patch).length === 0) {
@@ -286,6 +304,20 @@ export default function UsersPage() {
         header: 'Role',
         accessor: (u) => u.roleLabel,
         render: (u) => <Badge tone={roleTone[u.role] ?? 'neutral'}>{u.roleLabel}</Badge>,
+      },
+      {
+        key: 'books',
+        header: 'Books',
+        accessor: (u) => (toChoice(u.markets) === 'BOTH' ? 'India, US' : toChoice(u.markets) === 'INDIA' ? 'India' : 'US'),
+        render: (u) => {
+          const c = toChoice(u.markets);
+          return (
+            <div className="flex flex-wrap gap-1">
+              {(c === 'BOTH' || c === 'INDIA') && <Badge tone="neutral">India</Badge>}
+              {(c === 'BOTH' || c === 'US') && <Badge tone="neutral">US</Badge>}
+            </div>
+          );
+        },
       },
       {
         key: 'organization',
@@ -496,6 +528,24 @@ export default function UsersPage() {
                 : 'Full access to their own clients, transactions, and reporting.'
             }
           />
+
+          <Select
+            label="Books"
+            value={form.books}
+            onChange={(e) => setF('books', e.target.value as BookChoice)}
+            error={formErrors.markets || undefined}
+            helper={
+              form.books === 'BOTH'
+                ? 'They can switch between the India and US books.'
+                : `They only see the ${form.books === 'INDIA' ? 'India' : 'US'} book, and only its clients can be assigned to them.`
+            }
+          >
+            {BOOK_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
 
           <div className="md:col-span-2">
             <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-border p-3.5 transition-colors hover:bg-surface-2">

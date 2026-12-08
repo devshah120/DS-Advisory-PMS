@@ -9,7 +9,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useSession } from './SessionContext';
 import {
+  ALL_MARKETS,
   DEFAULT_MARKET,
   MARKET_META,
   MARKET_STORAGE_KEY,
@@ -31,6 +33,8 @@ interface MarketContextValue {
    * anyone whose saved selection is India.
    */
   ready: boolean;
+  /** The books this login may open (Portfolio Managers > Books). Usually both. */
+  allowedMarkets: Market[];
 }
 
 const MarketContext = createContext<MarketContextValue | null>(null);
@@ -50,8 +54,18 @@ const MarketContext = createContext<MarketContextValue | null>(null);
  * stored value on mount instead, with `ready` telling consumers when to fetch.
  */
 export function MarketProvider({ children }: { children: ReactNode }) {
-  const [market, setMarketState] = useState<Market>(DEFAULT_MARKET);
-  const [ready, setReady] = useState(false);
+  const [chosen, setMarketState] = useState<Market>(DEFAULT_MARKET);
+  const [storedRead, setReady] = useState(false);
+  const { profile, ready: sessionReady } = useSession();
+
+  // A login limited to one book is held in it, whatever the browser last saved.
+  // Waiting for the profile keeps pages from fetching the wrong book first.
+  const allowedMarkets = useMemo<Market[]>(() => {
+    const own = (profile?.markets ?? []).filter((m): m is Market => ALL_MARKETS.includes(m as Market));
+    return own.length ? ALL_MARKETS.filter((m) => own.includes(m)) : ALL_MARKETS;
+  }, [profile?.markets]);
+  const market: Market = allowedMarkets.includes(chosen) ? chosen : allowedMarkets[0];
+  const ready = storedRead && sessionReady;
 
   useEffect(() => {
     try {
@@ -65,17 +79,18 @@ export function MarketProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setMarket = useCallback((next: Market) => {
+    if (!allowedMarkets.includes(next)) return;
     setMarketState(next);
     try {
       window.localStorage.setItem(MARKET_STORAGE_KEY, next);
     } catch {
       // Selection still applies in-memory for this session.
     }
-  }, []);
+  }, [allowedMarkets]);
 
   const value = useMemo<MarketContextValue>(
-    () => ({ market, meta: MARKET_META[market], setMarket, ready }),
-    [market, setMarket, ready],
+    () => ({ market, meta: MARKET_META[market], setMarket, ready, allowedMarkets }),
+    [market, setMarket, ready, allowedMarkets],
   );
 
   return <MarketContext.Provider value={value}>{children}</MarketContext.Provider>;

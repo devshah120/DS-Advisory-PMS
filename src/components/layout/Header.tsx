@@ -26,7 +26,7 @@ import { useSession } from './SessionContext';
 import { useImpersonation } from './ImpersonationBar';
 import { cn } from '@/lib/utils';
 import { useMarket } from './MarketContext';
-import { ALL_MARKETS, MARKET_META } from '@/lib/market-scope';
+import { MARKET_META } from '@/lib/market-scope';
 
 interface HeaderProps {
   onOpenCommand: () => void;
@@ -76,7 +76,7 @@ export default function Header({ onOpenCommand, onOpenMobileNav, onLogout }: Hea
   const pathname = usePathname();
   const router = useRouter();
   const impersonating = !!useImpersonation();
-  const { market, meta, setMarket } = useMarket();
+  const { market, meta, setMarket, allowedMarkets } = useMarket();
   const [notifOpen, setNotifOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
 
@@ -168,10 +168,20 @@ export default function Header({ onOpenCommand, onOpenMobileNav, onLogout }: Hea
         </kbd>
       </button>
 
-      {/* Country / book selector — scopes every figure in the app to one market. */}
+      {/* Country / book selector — scopes every figure in the app to one market.
+          A login limited to one book sees which one, with nothing to switch. */}
+      {allowedMarkets.length === 1 ? (
+        <span
+          className="flex h-9 items-center gap-1.5 rounded-[10px] border border-border bg-white px-2 text-[13px] font-medium text-ink sm:gap-2 sm:px-3"
+          title={`Your login works in the ${meta.label} book (${meta.currency})`}
+        >
+          <FlagIcon market={market} />
+          <span className="hidden sm:inline">{meta.shortLabel}</span>
+        </span>
+      ) : (
       <Dropdown
         width={220}
-        items={ALL_MARKETS.map((code) => {
+        items={allowedMarkets.map((code) => {
           const m = MARKET_META[code];
           return {
             label: (
@@ -200,6 +210,7 @@ export default function Header({ onOpenCommand, onOpenMobileNav, onLogout }: Hea
           </button>
         }
       />
+      )}
 
       {/* Quick action */}
       <Dropdown
