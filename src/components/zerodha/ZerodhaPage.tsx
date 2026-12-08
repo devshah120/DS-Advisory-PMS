@@ -226,6 +226,9 @@ export function ZerodhaPage() {
                             : ''}
                         </Badge>
                       )}
+                      {r.check && (
+                        <div className="mt-1 text-[11px] text-ink-tertiary">As of {formatDate(r.check.asOf)} close</div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -382,7 +385,15 @@ function LoginBadge({ row }: { row: ZerodhaClientRow }) {
   const c = row.connection;
   if (!c.configured) return <Badge>Not connected</Badge>;
   if (c.lastError) return <Badge tone="danger" dot title={c.lastError}>Problem</Badge>;
-  return c.loggedIn ? <Badge tone="success" dot>Logged in</Badge> : <Badge tone="warning" dot>Login needed</Badge>;
+  const badge = c.loggedIn ? <Badge tone="success" dot>Logged in</Badge> : <Badge tone="warning" dot>Login needed</Badge>;
+  return (
+    <>
+      {badge}
+      <div className="mt-1 text-[11px] text-ink-tertiary">
+        {c.lastLoginAt ? `Last login ${formatDatetime(c.lastLoginAt)}` : 'Never logged in'}
+      </div>
+    </>
+  );
 }
 
 function Trades({
