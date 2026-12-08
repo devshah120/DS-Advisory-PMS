@@ -72,6 +72,19 @@ export interface MySeat {
   billingCycle: BillingCycle | null;
   renewalRequestedAt: string | null;
   plan: { monthlyAmount: number; yearlyAmount: number; currency: string };
+  /** Whether the seat can be paid for online right now, through Razorpay. */
+  checkout: { enabled: boolean; testMode: boolean };
+}
+
+/** What the API returns to open Razorpay Checkout on a new order. */
+export interface SeatCheckout {
+  keyId: string;
+  orderId: string;
+  /** In the smallest unit (paise), as Razorpay wants it. */
+  amount: number;
+  currency: string;
+  description: string;
+  prefill: { name: string; email: string };
 }
 
 export const STATUS_LABELS: Record<SubscriptionStatus, string> = {

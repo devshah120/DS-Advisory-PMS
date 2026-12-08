@@ -3,6 +3,7 @@ import type {
   AppSettings,
   BillingCycle,
   MySeat,
+  SeatCheckout,
   Subscriber,
   SubscriptionStatus,
   UpdateSettingsInput,
@@ -12,6 +13,16 @@ import type {
 export const seatApi = {
   async mine(): Promise<MySeat> {
     const res = await apiClient.getClient().get<MySeat>('/subscription/me');
+    return res.data;
+  },
+
+  async startCheckout(cycle: BillingCycle): Promise<SeatCheckout> {
+    const res = await apiClient.getClient().post<SeatCheckout>('/subscription/me/checkout', { cycle });
+    return res.data;
+  },
+
+  async confirmCheckout(input: { orderId: string; paymentId: string; signature: string }): Promise<MySeat> {
+    const res = await apiClient.getClient().post<MySeat>('/subscription/me/checkout/confirm', input);
     return res.data;
   },
 

@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { CheckCircle2, Lock, LogOut, Settings, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, CreditCard, Lock, LogOut, Send, Settings } from 'lucide-react';
 import { Button, useToast } from '@/components/ui';
 import { seatApi } from '@/lib/subscription.api';
 import type { BillingCycle, MySeat } from '@/types/subscription';
 import { cn, formatDate, formatDatetime } from '@/lib/utils';
 import { useSession } from './SessionContext';
+import { useSeatCheckout } from './useSeatCheckout';
 
 /** While locked, the seat is read again this often, so a renewal opens the app by itself. */
 const POLL_MS = 60_000;
@@ -43,6 +44,9 @@ export function SeatLockedScreen({ seat, onLogout }: { seat: MySeat; onLogout: (
   const [cycle, setCycle] = useState<BillingCycle>(seat.billingCycle === 'YEARLY' && offersYearly ? 'YEARLY' : 'MONTHLY');
   const [sending, setSending] = useState(false);
   const [requestedAt, setRequestedAt] = useState<string | null>(seat.renewalRequestedAt);
+  const { pay, paying } = useSeatCheckout();
+  const canPay = seat.checkout.enabled;
+  const due = cycle === 'YEARLY' ? yearlyAmount : monthlyAmount;
 
   const copy = COPY[(seat.status as keyof typeof COPY) ?? 'EXPIRED'] ?? COPY.EXPIRED;
   const saving = useMemo(() => {
@@ -136,7 +140,7 @@ export function SeatLockedScreen({ seat, onLogout }: { seat: MySeat; onLogout: (
             </div>
           </fieldset>
 
-          {requestedAt ? (
+          {requestedAt && !canPay ? (
             <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-success-soft bg-success-soft px-4 py-3 text-[13px] text-ink">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
               <div>
@@ -149,9 +153,21 @@ export function SeatLockedScreen({ seat, onLogout }: { seat: MySeat; onLogout: (
           ) : null}
 
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Button onClick={request} loading={sending} leftIcon={<ShieldCheck className="h-4 w-4" />}>
-              {requestedAt ? 'Request again' : 'Request renewal'}
-            </Button>
+            {canPay ? (
+              <Button
+                size="lg"
+                onClick={() => pay(cycle)}
+                loading={paying}
+                leftIcon={<CreditCard className="h-4 w-4" />}
+                className="w-full justify-center sm:w-auto"
+              >
+                Pay {price(due, currency)} and continue
+              </Button>
+            ) : (
+              <Button onClick={request} loading={sending} leftIcon={<Send className="h-4 w-4" />}>
+                {requestedAt ? 'Request again' : 'Request renewal'}
+              </Button>
+            )}
             <Link href="/settings">
               <Button variant="secondary" leftIcon={<Settings className="h-4 w-4" />}>
                 Account settings
@@ -162,9 +178,29 @@ export function SeatLockedScreen({ seat, onLogout }: { seat: MySeat; onLogout: (
             </Button>
           </div>
 
+          {canPay && (
+            <p className="mt-3 text-[12px] text-ink-tertiary">
+              Card, UPI, netbanking or wallet, through Razorpay. Access opens the moment the payment goes through.
+              {seat.checkout.testMode && (
+                <span className="ml-1 rounded bg-warning-soft px-1.5 py-0.5 font-medium text-warning">Test mode</span>
+              )}{' '}
+              Paying another way?{' '}
+              <button
+                type="button"
+                onClick={request}
+                disabled={sending}
+                className="font-medium text-brand underline-offset-2 hover:underline disabled:opacity-60"
+              >
+                {requestedAt ? `Asked ${formatDate(requestedAt)}. Ask again` : 'Ask your administrator'}
+              </button>
+            </p>
+          )}
+
           <p className="mt-5 border-t border-border pt-4 text-[12px] text-ink-tertiary">
-            Signed in as {profile?.email ?? 'this account'}. Payments are confirmed by Giriraj Global Consultants; access
-            returns the moment your seat is renewed.
+            Signed in as {profile?.email ?? 'this account'}.{' '}
+            {canPay
+              ? 'Paid time starts today, or when time you already have runs out.'
+              : 'Access returns the moment your seat is renewed.'}
           </p>
         </motion.section>
       </div>

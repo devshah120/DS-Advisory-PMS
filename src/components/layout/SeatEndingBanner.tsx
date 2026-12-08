@@ -6,6 +6,7 @@ import { Button, useToast } from '@/components/ui';
 import { seatApi } from '@/lib/subscription.api';
 import type { MySeat } from '@/types/subscription';
 import { formatDate } from '@/lib/utils';
+import { useSeatCheckout } from './useSeatCheckout';
 
 /** How close to the end the warning appears. */
 const WARN_DAYS = 7;
@@ -21,6 +22,7 @@ export function SeatEndingBanner({ seat }: { seat: MySeat }) {
   const [hidden, setHidden] = useState(() => typeof window !== 'undefined' && localStorage.getItem(key) === '1');
   const [sending, setSending] = useState(false);
   const [requested, setRequested] = useState(!!seat.renewalRequestedAt);
+  const { pay, paying } = useSeatCheckout();
 
   const days = seat.daysRemaining;
   if (hidden || days === null || days > WARN_DAYS || !seat.endedAt) return null;
@@ -53,10 +55,14 @@ export function SeatEndingBanner({ seat }: { seat: MySeat }) {
           {what} {when}
         </span>{' '}
         <span className="text-ink-secondary">
-          ({formatDate(seat.endedAt)}). After that the app is locked until it is renewed; nothing in it is lost.
+          ({formatDate(seat.endedAt)}). After that the app is locked until it is renewed; nothing in it is lost. Renewing early adds to the time you have.
         </span>
       </p>
-      {requested ? (
+      {seat.checkout.enabled ? (
+        <Button size="sm" onClick={() => pay(seat.billingCycle === 'YEARLY' && seat.plan.yearlyAmount > 0 ? 'YEARLY' : 'MONTHLY')} loading={paying}>
+          Renew now
+        </Button>
+      ) : requested ? (
         <span className="text-[12px] font-medium text-ink-secondary">Renewal requested</span>
       ) : (
         <Button size="sm" onClick={request} loading={sending}>
