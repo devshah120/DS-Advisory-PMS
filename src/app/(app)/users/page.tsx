@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Pencil, Trash2, ShieldCheck, Lock } from 'lucide-react';
+import { Plus, Pencil, Trash2, ShieldCheck, Lock, UserCheck } from 'lucide-react';
 import {
   usersApi,
   type StaffUser,
@@ -10,6 +10,7 @@ import {
   type AdminUpdateUserInput,
 } from '@/lib/users.api';
 import { parseApiError } from '@/lib/clients.api';
+import { apiClient } from '@/lib/api';
 import { ROLE_LABELS, isSuperAdmin, type UserRole } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import {
@@ -62,6 +63,30 @@ export default function UsersPage() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<StaffUser | null>(null);
+  const [impersonatingId, setImpersonatingId] = useState<string | null>(null);
+
+  // Signs in as the manager without their password. The admin's own session is
+  // kept aside by the API client; the full reload resets every cached view so
+  // nothing of the admin's leaks into the manager's screens.
+  const impersonate = useCallback(
+    async (user: StaffUser) => {
+      setImpersonatingId(user.id);
+      try {
+        const res = await usersApi.impersonate(user.id);
+        apiClient.startImpersonation(
+          res.accessToken,
+          { id: user.id, name: `${user.firstName} ${user.lastName}`.trim(), email: user.email },
+          res.expiresAt,
+          '/users'
+        );
+        window.location.href = '/dashboard';
+      } catch (err) {
+        toast({ tone: 'error', title: 'Could not impersonate', description: parseApiError(err).message });
+        setImpersonatingId(null);
+      }
+    },
+    [toast]
+  );
 
   const openCreate = useCallback(() => {
     setForm(EMPTY_FORM);
@@ -278,6 +303,30 @@ export default function UsersPage() {
         ),
       },
       {
+        key: 'impersonate',
+        header: 'Impersonate',
+        meta: true,
+        align: 'center',
+        accessor: () => '',
+        render: (u) =>
+          u.active && !u.isClientLogin && u.id !== meId ? (
+            <Button
+              size="sm"
+              onClick={() => impersonate(u)}
+              loading={impersonatingId === u.id}
+              disabled={!!impersonatingId && impersonatingId !== u.id}
+              leftIcon={<UserCheck className="h-3.5 w-3.5" />}
+              title={`Sign in as ${u.firstName} ${u.lastName} without their password`}
+            >
+              Impersonate
+            </Button>
+          ) : (
+            <span className="text-[12.5px] text-ink-tertiary" title={u.active ? undefined : 'Deactivated logins cannot be used'}>
+              —
+            </span>
+          ),
+      },
+      {
         key: 'actions',
         header: '',
         meta: true,
@@ -315,7 +364,8 @@ export default function UsersPage() {
           ),
       },
     ],
-    [meId]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [meId, impersonatingId, impersonate]
   );
 
   if (loading || allowed === null) {

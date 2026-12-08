@@ -12,6 +12,7 @@ import { MarketProvider } from './MarketContext';
 import { SessionProvider, useSession } from './SessionContext';
 import { SeatLockedScreen } from './SeatLockedScreen';
 import { SeatEndingBanner } from './SeatEndingBanner';
+import { ImpersonationBar, backToSuperAdmin } from './ImpersonationBar';
 
 import { AssetScopeProvider } from './AssetScopeContext';
 /**
@@ -116,6 +117,12 @@ function AppShellInner({
   };
 
   const handleLogout = async () => {
+    // While acting as a manager, "Sign out" means leave their account, not
+    // end the Super Admin's own session.
+    if (apiClient.getImpersonation()) {
+      backToSuperAdmin();
+      return;
+    }
     // Drop the server-side session first, so this device stops appearing under
     // Settings > Security > Active Sessions. Best-effort: if the call fails we
     // still sign out locally rather than trapping the user in the app.
@@ -144,6 +151,8 @@ function AppShellInner({
   }
 
   return (
+    <>
+    <ImpersonationBar />
     <div className="flex min-h-screen w-full bg-app">
       <Sidebar
         collapsed={collapsed}
@@ -204,5 +213,6 @@ function AppShellInner({
 
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </div>
+    </>
   );
 }

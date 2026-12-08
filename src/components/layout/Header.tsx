@@ -23,6 +23,7 @@ import { Dropdown } from '@/components/ui/Dropdown';
 import { FlagIcon } from '@/components/ui/FlagIcon';
 import { type UserProfile } from '@/lib/users.api';
 import { useSession } from './SessionContext';
+import { useImpersonation } from './ImpersonationBar';
 import { cn } from '@/lib/utils';
 import { useMarket } from './MarketContext';
 import { ALL_MARKETS, MARKET_META } from '@/lib/market-scope';
@@ -74,6 +75,7 @@ const notifications = [
 export default function Header({ onOpenCommand, onOpenMobileNav, onLogout }: HeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const impersonating = !!useImpersonation();
   const { market, meta, setMarket } = useMarket();
   const [notifOpen, setNotifOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -270,7 +272,9 @@ export default function Header({ onOpenCommand, onOpenMobileNav, onLogout }: Hea
             onClick: () => router.push('/settings'),
           },
           { divider: true, label: '' },
-          { label: 'Sign out', icon: <LogOut className="h-4 w-4" />, tone: 'danger', onClick: onLogout },
+          impersonating
+            ? { label: 'Back to Super Admin', icon: <LogOut className="h-4 w-4" />, onClick: onLogout }
+            : { label: 'Sign out', icon: <LogOut className="h-4 w-4" />, tone: 'danger', onClick: onLogout },
         ]}
         trigger={
           <button

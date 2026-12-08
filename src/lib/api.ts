@@ -206,6 +206,17 @@ function safeParse(s: string) {
   }
 }
 
+/** Where a Super Admin's own session waits while they act as a manager. */
+const IMPERSONATION_KEY = 'atlas:impersonation';
+
+export interface Impersonation {
+  admin: { accessToken: string; refreshToken: string };
+  target: { id: string; name: string; email: string };
+  expiresAt: string;
+  /** The page "Back to Super Admin" returns to. */
+  returnTo: string;
+}
+
 class APIClient {
   private client: AxiosInstance;
   private accessToken: string | null = null;
@@ -251,6 +262,13 @@ class APIClient {
         const isAuthAttempt = /\/auth\/(login|refresh)/.test(
           originalRequest?.url || ''
         );
+
+        // The impersonation token ended (it lasts two hours and cannot be
+        // refreshed): go back to being the Super Admin rather than to sign-in.
+        if (error.response?.status === 401 && !isAuthAttempt && this.getImpersonation()) {
+          window.location.href = this.stopImpersonation();
+          return Promise.reject(error);
+        }
 
         if (
           error.response?.status === 401 &&
@@ -307,6 +325,9 @@ class APIClient {
     if (typeof window !== 'undefined') {
       localStorage.setItem('accessToken', tokens.accessToken);
       localStorage.setItem('refreshToken', tokens.refreshToken);
+      // A real sign-in or refresh is always the person themselves. An
+      // impersonation token has no refresh token, so it never comes through here.
+      localStorage.removeItem(IMPERSONATION_KEY);
     }
   }
 
@@ -317,7 +338,53 @@ class APIClient {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('accessToken');
       localStorage.removeItem('refreshToken');
+      localStorage.removeItem(IMPERSONATION_KEY);
     }
+  }
+
+  /** Who a Super Admin is acting as, or null when they are themselves. */
+  getImpersonation(): Impersonation | null {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(IMPERSONATION_KEY);
+      return raw ? (JSON.parse(raw) as Impersonation) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Swaps to a manager's token, keeping the Super Admin's own pair aside so
+   * "Back to Super Admin" can restore it. The manager's token has no refresh
+   * token; when it ends, the 401 handler returns to the admin.
+   */
+  startImpersonation(
+    accessToken: string,
+    target: Impersonation['target'],
+    expiresAt: string,
+    returnTo: string
+  ) {
+    if (this.getImpersonation()) throw new Error('Already impersonating. Go back to Super Admin first.');
+    const record: Impersonation = {
+      admin: { accessToken: this.accessToken ?? '', refreshToken: this.refreshToken ?? '' },
+      target,
+      expiresAt,
+      returnTo,
+    };
+    localStorage.setItem(IMPERSONATION_KEY, JSON.stringify(record));
+    this.accessToken = accessToken;
+    this.refreshToken = null;
+    localStorage.setItem('accessToken', accessToken);
+    localStorage.removeItem('refreshToken');
+  }
+
+  /** Restores the Super Admin's own session. Returns where to go back to. */
+  stopImpersonation(): string {
+    const record = this.getImpersonation();
+    if (!record) return '/dashboard';
+    localStorage.removeItem(IMPERSONATION_KEY);
+    this.setTokens({ ...record.admin, expiresIn: 0 });
+    return record.returnTo || '/users';
   }
 
   getClient() {

@@ -150,6 +150,16 @@ export const usersApi = {
   // --- Staff management. Every call below 403s unless the caller is a Super
   // Admin; the UI hides the screen entirely for everyone else.
 
+  /** Super Admin only: a two-hour access token to act as this manager. */
+  async impersonate(id: string) {
+    const res = await apiClient.getClient().post<{
+      accessToken: string;
+      expiresAt: string;
+      user: { id: string; email: string; firstName: string; lastName: string };
+    }>(`/auth/impersonate/${id}`);
+    return res.data;
+  },
+
   async listUsers() {
     const res = await apiClient.getClient().get<StaffUser[]>('/users');
     return res.data;
