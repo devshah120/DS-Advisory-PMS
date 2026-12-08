@@ -471,6 +471,13 @@ export default function SubscriptionPage() {
                           ) : (
                             <span className="text-[13px] text-ink-tertiary">—</span>
                           )}
+                          {s.renewalRequestedAt && (
+                            <p className="mt-1 text-[11.5px] font-medium text-brand">
+                              Asked to renew
+                              {s.renewalRequestedCycle ? ` (${s.renewalRequestedCycle === 'YEARLY' ? 'yearly' : 'monthly'})` : ''}{' '}
+                              {formatDate(new Date(s.renewalRequestedAt))}
+                            </p>
+                          )}
                         </td>
                         <td className="px-5 py-3 text-right text-[13px] tabular-nums text-ink-secondary">
                           {s.daysRemaining ?? '—'}

@@ -51,7 +51,27 @@ export interface Subscriber {
   currentPeriodEnd: string | null;
   billingCycle: BillingCycle | null;
   daysRemaining: number | null;
+  /** Set when the manager pressed "Request renewal" on the locked screen. */
+  renewalRequestedAt: string | null;
+  renewalRequestedCycle: BillingCycle | null;
   createdAt: string;
+}
+
+/** The signed-in login's own seat, as GET /subscription/me returns it. */
+export interface MySeat {
+  status: SubscriptionStatus | null;
+  /** True when the API refuses this login until the seat is renewed. */
+  locked: boolean;
+  /** False for admins and client-portal logins, which never pay for a seat. */
+  hasSeat: boolean;
+  trialEndsAt: string | null;
+  currentPeriodEnd: string | null;
+  /** When the window that is running (or that ran out) ends or ended. */
+  endedAt: string | null;
+  daysRemaining: number | null;
+  billingCycle: BillingCycle | null;
+  renewalRequestedAt: string | null;
+  plan: { monthlyAmount: number; yearlyAmount: number; currency: string };
 }
 
 export const STATUS_LABELS: Record<SubscriptionStatus, string> = {

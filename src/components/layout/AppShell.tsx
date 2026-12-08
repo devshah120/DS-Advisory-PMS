@@ -9,7 +9,9 @@ import Header from './Header';
 import { CommandPalette } from './CommandPalette';
 import { PageHeaderProvider, usePageHeader } from './PageHeaderContext';
 import { MarketProvider } from './MarketContext';
-import { SessionProvider } from './SessionContext';
+import { SessionProvider, useSession } from './SessionContext';
+import { SeatLockedScreen } from './SeatLockedScreen';
+import { SeatEndingBanner } from './SeatEndingBanner';
 
 import { AssetScopeProvider } from './AssetScopeContext';
 /**
@@ -59,6 +61,10 @@ function AppShellInner({
   // handlers rather than the ones captured when the heading last changed.
   const { title, subtitle, ref: headingRef } = usePageHeader();
   const actions = headingRef.current.actions;
+  const { seat, ready: sessionReady } = useSession();
+  // A lapsed seat sees the renewal screen in place of every page except its
+  // own account settings. The API refuses those pages' data anyway.
+  const seatLocked = !!seat?.locked && !pathname.startsWith('/settings');
   const [ready, setReady] = useState(!requireAuth);
   const [collapsed, setCollapsed] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -155,6 +161,17 @@ function AppShellInner({
 
         <main className="min-w-0 flex-1">
           <div className="mx-auto w-full min-w-0 max-w-[1440px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+            {seat && !seat.locked && <SeatEndingBanner seat={seat} />}
+            {/* Pages wait for the seat to be known, so a locked login never
+                fires their requests only to have every one refused. */}
+            {!sessionReady ? (
+              <div className="flex min-h-[40vh] items-center justify-center">
+                <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-brand" />
+              </div>
+            ) : seatLocked && seat ? (
+              <SeatLockedScreen seat={seat} onLogout={handleLogout} />
+            ) : (
+            <>
             {(title || actions) && (
               <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7 sm:gap-4">
                 <div className="min-w-0">
@@ -179,6 +196,8 @@ function AppShellInner({
             >
               {children}
             </motion.div>
+            </>
+            )}
           </div>
         </main>
       </div>

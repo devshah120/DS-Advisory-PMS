@@ -275,6 +275,17 @@ class APIClient {
           }
         }
 
+        // The seat lapsed while the app was open. The shell swaps the page for
+        // the renewal screen; the event name matches SEAT_LAPSED_EVENT in
+        // subscription.api.ts (not imported, as that module imports this one).
+        if (
+          error.response?.status === 402 &&
+          error.response?.data?.code === 'SEAT_LAPSED' &&
+          typeof window !== 'undefined'
+        ) {
+          window.dispatchEvent(new Event('atlas:seat-lapsed'));
+        }
+
         return Promise.reject(error);
       }
     );

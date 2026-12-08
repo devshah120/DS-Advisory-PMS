@@ -1,13 +1,31 @@
 import { apiClient } from './api';
 import type {
   AppSettings,
+  BillingCycle,
+  MySeat,
   Subscriber,
   SubscriptionStatus,
   UpdateSettingsInput,
 } from '@/types/subscription';
 
+/** The signed-in login's own seat. Open to every login, including a locked one. */
+export const seatApi = {
+  async mine(): Promise<MySeat> {
+    const res = await apiClient.getClient().get<MySeat>('/subscription/me');
+    return res.data;
+  },
+
+  async requestRenewal(cycle: BillingCycle): Promise<{ requestedAt: string; emailed: boolean; repeated: boolean }> {
+    const res = await apiClient.getClient().post('/subscription/me/renewal-request', { cycle });
+    return res.data;
+  },
+};
+
+/** Fired by the API client when a request is refused because the seat lapsed. */
+export const SEAT_LAPSED_EVENT = 'atlas:seat-lapsed';
+
 /**
- * Every route here is SUPER_ADMIN-only server-side. The UI hides the screen
+ * Every route below is SUPER_ADMIN-only server-side. The UI hides the screen
  * from other roles, but that is tidiness — the API is the boundary.
  */
 export const subscriptionApi = {

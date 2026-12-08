@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from 'react';
 import { usersApi, type UserProfile } from '@/lib/users.api';
+import { SEAT_LAPSED_EVENT, seatApi } from '@/lib/subscription.api';
+import type { MySeat } from '@/types/subscription';
 import { isSuperAdmin, type UserRole } from '@/types';
 
 /**
@@ -29,7 +31,12 @@ interface SessionValue {
   /** False until the first fetch settles, so consumers can avoid flicker. */
   ready: boolean;
   isSuperAdmin: boolean;
+  /** The login's own seat. Null until fetched, or when the fetch failed. */
+  seat: MySeat | null;
+  /** True when the API refuses this login until its seat is renewed. */
+  locked: boolean;
   refresh: () => Promise<void>;
+  refreshSeat: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue>({
@@ -37,16 +44,31 @@ const SessionContext = createContext<SessionValue>({
   role: null,
   ready: false,
   isSuperAdmin: false,
+  seat: null,
+  locked: false,
   refresh: async () => {},
+  refreshSeat: async () => {},
 });
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [ready, setReady] = useState(false);
+  const [seat, setSeat] = useState<MySeat | null>(null);
+
+  // A failed read keeps the last answer: a network blip must neither lock an
+  // open app nor open a locked one. The API enforces the lock regardless.
+  const refreshSeat = useCallback(async () => {
+    try {
+      setSeat(await seatApi.mine());
+    } catch {
+      // Kept as it was.
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
-      setProfile(await usersApi.getProfile());
+      const [p] = await Promise.all([usersApi.getProfile(), refreshSeat()]);
+      setProfile(p);
     } catch {
       // Left null: the shell still renders, the avatar falls back to a
       // placeholder, and role-gated items simply stay hidden. A toast here
@@ -61,15 +83,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     refresh();
   }, [refresh]);
 
+  // A request refused mid-session means the seat lapsed while the app was open.
+  useEffect(() => {
+    const onLapsed = () => void refreshSeat();
+    window.addEventListener(SEAT_LAPSED_EVENT, onLapsed);
+    return () => window.removeEventListener(SEAT_LAPSED_EVENT, onLapsed);
+  }, [refreshSeat]);
+
   const value = useMemo<SessionValue>(
     () => ({
       profile,
       role: profile?.role ?? null,
       ready,
       isSuperAdmin: isSuperAdmin(profile?.role),
+      seat,
+      locked: !!seat?.locked,
       refresh,
+      refreshSeat,
     }),
-    [profile, ready, refresh]
+    [profile, ready, refresh, seat, refreshSeat]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

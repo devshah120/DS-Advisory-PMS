@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { PanelLeftClose, PanelLeft, ChevronRight, X } from 'lucide-react';
+import { PanelLeftClose, PanelLeft, ChevronRight, Lock, X } from 'lucide-react';
 import { navSectionsFor, NavItem, NavSection } from '@/lib/navigation';
 import { useSession } from './SessionContext';
 import { BrandMark } from './BrandMark';
@@ -219,6 +219,10 @@ function SidebarLink({
   layoutPrefix?: string;
 }) {
   const Icon = item.icon;
+  // A lapsed seat sees every page behind the renewal screen, so the menu says
+  // so up front. Settings stays open: the account is still theirs to manage.
+  const { locked } = useSession();
+  const gated = locked && !item.href.startsWith('/settings');
   return (
     <Link
       href={item.href}
@@ -244,8 +248,9 @@ function SidebarLink({
         />
       )}
       <Icon className="relative z-10 h-[18px] w-[18px] shrink-0" />
-      {!collapsed && <span className="relative z-10 flex-1 truncate">{item.label}</span>}
-      {!collapsed && active && (
+      {!collapsed && <span className={cn('relative z-10 flex-1 truncate', gated && 'opacity-60')}>{item.label}</span>}
+      {!collapsed && gated && <Lock className="relative z-10 h-3 w-3 shrink-0 text-ink-tertiary" aria-label="Locked" />}
+      {!collapsed && active && !gated && (
         <ChevronRight className="relative z-10 h-3.5 w-3.5 text-brand/60" />
       )}
     </Link>
