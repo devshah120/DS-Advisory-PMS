@@ -17,6 +17,8 @@ import {
 } from '@/lib/reportSubject';
 import { analyseRisk, downloadRiskReportPdf, type RiskAnalysis } from '@/lib/riskReportPdf';
 import { downloadClientHoldingsWorkbook, downloadFamilyHoldingsWorkbook, type HoldingsExportRow } from '@/lib/holdingsExport';
+import type { MarketCapQuote } from '@/lib/market.api';
+import { useExportHygiene } from '@/components/holdings/ExportHygieneGate';
 import { portfolioHistoryApi, type PeriodOption, type PeriodReturn } from '@/lib/portfolio-history.api';
 import { familyPerformanceApi } from '@/lib/family-performance.api';
 import { reviewPackApi, type ReviewPack } from '@/lib/review-pack.api';
@@ -117,6 +119,34 @@ function CommentarySection({ title, text }: { title: string; text?: string | nul
   );
 }
 
+/**
+ * The positions as holdings-statement rows. The workbook is built from these,
+ * and the pre-export check reads them for every report — the PDFs print the
+ * same names, sectors and prices.
+ */
+function statementRows(analysis: RiskAnalysis, data: SubjectData): HoldingsExportRow[] {
+  return analysis.positions.map((p, i) => ({
+    srNo: i + 1,
+    symbol: p.symbol,
+    ticker: p.ticker,
+    name: p.name,
+    sector: p.sector,
+    quantity: p.quantity,
+    averageCostBasis: p.quantity ? p.costBasis / p.quantity : 0,
+    costBasisTotal: p.costBasis,
+    lastPrice: p.quantity ? p.currentValue / p.quantity : 0,
+    currentValue: p.currentValue,
+    pl: p.pl,
+    plPercent: p.plPercent,
+    // Weight comes from the analysis, which rebases on the portfolio
+    // INCLUDING cash — the same denominator the workbook's own TOTAL row
+    // uses, so the sheet's weights foot to 100%.
+    allocPercent: p.weight * 100,
+    priceFetchFailed: p.priceFetchFailed,
+    ...(data.kind === 'family' ? { accounts: data.accountsBySymbol[p.symbol] ?? 1 } : {}),
+  }));
+}
+
 export function ReportGeneratorModal({
   reportId,
   onClose,
@@ -139,6 +169,8 @@ export function ReportGeneratorModal({
   const [periodLoading, setPeriodLoading] = useState(false);
 
   const [generating, setGenerating] = useState(false);
+  /** Bumped after a security is edited from the pre-export check, to reload the subject. */
+  const [reloadKey, setReloadKey] = useState(0);
 
   // AI Portfolio Commentary — client-review only. `stage` drives the progress
   // copy from spec §73; `pack` is the persisted ReviewPack once generated.
@@ -205,7 +237,12 @@ export function ReportGeneratorModal({
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subjectValue, market]);
+  }, [subjectValue, market, reloadKey]);
+
+  const hygiene = useExportHygiene({
+    currency: data?.currency ?? (market === 'INDIA' ? 'INR' : 'USD'),
+    onSecurityUpdated: () => setReloadKey((k) => k + 1),
+  });
 
   /**
    * The period options, for the review pack only.
@@ -365,6 +402,11 @@ export function ReportGeneratorModal({
   };
 
   const handleApproveAndDownload = async () => {
+    if (!pack || !data || !analysis) return;
+    await hygiene.guard(statementRows(analysis, data), approveAndDownload);
+  };
+
+  const approveAndDownload = async () => {
     if (!pack || !data) return;
     setAiBusy(true);
     try {
@@ -395,37 +437,26 @@ export function ReportGeneratorModal({
 
   const handleGenerate = async () => {
     if (!data || !reportId || !analysis) return;
+    const rows = statementRows(analysis, data);
+    setGenerating(true);
+    try {
+      await hygiene.guard(rows, (marketCaps) => generate(rows, marketCaps));
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const generate = async (rows: HoldingsExportRow[], marketCaps?: Record<string, MarketCapQuote>) => {
+    if (!data || !reportId) return;
     setGenerating(true);
     const asOf = new Date();
 
     try {
       if (reportId === 'holdings-statement') {
-        const rows: HoldingsExportRow[] = analysis.positions.map((p, i) => ({
-          srNo: i + 1,
-          symbol: p.symbol,
-          ticker: p.ticker,
-          name: p.name,
-          sector: p.sector,
-          quantity: p.quantity,
-          averageCostBasis: p.quantity ? p.costBasis / p.quantity : 0,
-          costBasisTotal: p.costBasis,
-          lastPrice: p.quantity ? p.currentValue / p.quantity : 0,
-          currentValue: p.currentValue,
-          pl: p.pl,
-          plPercent: p.plPercent,
-          // Weight comes from the analysis, which rebases on the portfolio
-          // INCLUDING cash — the same denominator the workbook's own TOTAL row
-          // uses, so the sheet's weights foot to 100%.
-          allocPercent: p.weight * 100,
-          ...(data.kind === 'family'
-            ? { accounts: data.accountsBySymbol[p.symbol] ?? 1 }
-            : {}),
-        }));
-
         if (data.kind === 'family') {
-          await downloadFamilyHoldingsWorkbook(data.name, rows, data.cashBalance);
+          await downloadFamilyHoldingsWorkbook(data.name, rows, data.cashBalance, { marketCaps });
         } else {
-          await downloadClientHoldingsWorkbook(data.name, rows, data.cashBalance);
+          await downloadClientHoldingsWorkbook(data.name, rows, data.cashBalance, { marketCaps });
         }
       } else {
         await downloadRiskReportPdf({
@@ -458,6 +489,7 @@ export function ReportGeneratorModal({
   const empty = !loading && data !== null && data.positions.length === 0;
 
   return (
+    <>
     <Modal isOpen={isOpen} onClose={onClose} size="2xl" title={spec.title} description={spec.subtitle}>
       <div className="space-y-5">
         {/* Controls */}
@@ -845,5 +877,7 @@ export function ReportGeneratorModal({
         </div>
       </div>
     </Modal>
+    {hygiene.element}
+    </>
   );
 }

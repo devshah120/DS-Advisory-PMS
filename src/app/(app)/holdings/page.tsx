@@ -20,7 +20,10 @@ import {
   RefreshCw,
   XCircle,
   Landmark,
+  FilePenLine,
 } from 'lucide-react';
+import { EditSecurityModal, type EditableSecurity } from '@/components/holdings/EditSecurityModal';
+import { useExportHygiene } from '@/components/holdings/ExportHygieneGate';
 import { apiClient } from '@/lib/api';
 import { clientsApi } from '@/lib/clients.api';
 import { holdingsApi } from '@/lib/holdings.api';
@@ -63,6 +66,7 @@ import {
   FamilyPosition,
   HoldingsAsOf,
   Transaction,
+  type PricingMode,
 } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket } from '@/components/layout/MarketContext';
@@ -97,6 +101,8 @@ interface SymbolRow {
   accounts: number;
   /** Share of the scoped book's market value, 0–100 — the flat list sorts on it. */
   allocPercent: number;
+  priceFetchFailed: boolean;
+  pricingMode?: PricingMode;
 }
 
 interface ClientRow {
@@ -166,6 +172,9 @@ interface ClientPositionRow {
   pl: number;
   plPercent: number;
   allocPercent: number;
+  /** No live quote on this read — carried into the pre-export check. */
+  priceFetchFailed?: boolean;
+  pricingMode?: PricingMode;
 }
 
 /**
@@ -256,6 +265,43 @@ const UNCLASSIFIED_SECTOR_KEYS = new Set([
   'n/a',
   '-',
 ]);
+
+/** No usable name: blank, a placeholder, or the symbol echoed back ('949764B94'). */
+function isMissingName(name: string | null | undefined, symbol: string): boolean {
+  const n = (name ?? '').trim();
+  return !n || /^(unclassified|unknown|n\/a|-)$/i.test(n) || n.toUpperCase() === symbol.trim().toUpperCase();
+}
+
+/**
+ * A position that needs a person to look at it: no sector, no name, or no
+ * live price on this read. Marked with the Needs Review badge, and the same
+ * gaps are what the pre-export check lists.
+ */
+function needsReview(h: { ticker: string; company: string; sector: string; priceFetchFailed?: boolean }): boolean {
+  return (
+    UNCLASSIFIED_SECTOR_KEYS.has((h.sector || 'unclassified').toLowerCase()) ||
+    !!h.priceFetchFailed ||
+    isMissingName(h.company, h.ticker)
+  );
+}
+
+function NeedsReviewBadge() {
+  return (
+    <span
+      className="inline-flex shrink-0 items-center rounded-full border border-amber-200 bg-amber-50 px-1.5 py-px text-[10px] font-medium text-amber-800"
+      title="Missing name or sector, or no live price — edit the security to fix"
+    >
+      Needs Review
+    </span>
+  );
+}
+
+/** 'Manual' / 'Par' under a price the security master fixes, so it never reads as a quote. */
+function priceNote(mode: PricingMode | undefined): string | null {
+  if (mode === 'MANUAL_PRICE') return 'Manual';
+  if (mode === 'PAR_FIXED') return 'Par';
+  return null;
+}
 
 /**
  * The long-term threshold for listed equity, in days.
@@ -377,6 +423,8 @@ function clientPositionRowsFor(
         pl,
         plPercent: costBasisTotal ? (pl / costBasisTotal) * 100 : 0,
         allocPercent: total ? (currentValue / total) * 100 : 0,
+        priceFetchFailed: h.priceFetchFailed,
+        pricingMode: h.pricingMode,
       };
     });
 }
@@ -496,6 +544,49 @@ export default function HoldingsPage() {
   const [pendingDelete, setPendingDelete] = useState<ClientPositionRow | null>(null);
   const [pendingEdit, setPendingEdit] = useState<ClientPositionRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // --- edit a security (name, sector, cap/type, pricing) ---
+  /** The SYMBOL open in the Edit Security dialog — not a position: a save reaches every holder. */
+  const [editingSecurity, setEditingSecurity] = useState<EditableSecurity | null>(null);
+
+  /**
+   * After a security edit: reload the book, and the open household if any, so
+   * every table and the next export carry the new name, sector and price.
+   */
+  async function reloadAfterSecurityEdit() {
+    await loadHoldings();
+    if (activeFamily) {
+      try {
+        setFamilyAggregate(await familiesApi.aggregate(activeFamily.familyId));
+      } catch {
+        // The drawer keeps its last figures; the book above is already current.
+      }
+    }
+  }
+
+  /** Every export below runs through this check first (desk only — a client login cannot edit securities). */
+  const hygiene = useExportHygiene({
+    currency,
+    enabled: !isClientLogin,
+    onSecurityUpdated: reloadAfterSecurityEdit,
+  });
+
+  /** The Edit Security button, for any row that knows its symbol and name. */
+  const securityEditButton = (s: EditableSecurity) => (
+    <button
+      type="button"
+      aria-label={`Edit security ${holdingName(s.symbol, s.name)}`}
+      title="Edit security — name, sector, cap/type, pricing"
+      onClick={(e) => {
+        // Rows open a drawer on click; the dialog must not open over one.
+        e.stopPropagation();
+        setEditingSecurity(s);
+      }}
+      className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-ink-tertiary transition-colors hover:bg-brand-soft hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+    >
+      <FilePenLine className="h-4 w-4" />
+    </button>
+  );
 
   // --- historical holdings ---
   const [historicalDate, setHistoricalDate] = useState<string>('');
@@ -638,14 +729,21 @@ export default function HoldingsPage() {
     variant: 'client' | 'family'
   ) {
     const rows = asOfExportRows(statement, variant === 'family');
-    const options = { asOf: statement.asOfDate, notes: priceExceptionNotes(statement) };
+    // Prices on a dated statement are that day's closes, and the ones the server
+    // could not verify are already disclosed in the sheet (priceExceptions), so
+    // the pre-export check here is about names, sectors and Cap/Type only.
+    await hygiene.guard(rows, async (marketCaps) => {
+      const options = { asOf: statement.asOfDate, notes: priceExceptionNotes(statement), marketCaps };
+      if (variant === 'family') {
+        await downloadFamilyHoldingsWorkbook(name, rows, statement.totals.cash, options);
+      } else {
+        await downloadClientHoldingsWorkbook(name, rows, statement.totals.cash, options);
+      }
+      announceAsOfExport(statement, rows.length);
+    });
+  }
 
-    if (variant === 'family') {
-      await downloadFamilyHoldingsWorkbook(name, rows, statement.totals.cash, options);
-    } else {
-      await downloadClientHoldingsWorkbook(name, rows, statement.totals.cash, options);
-    }
-
+  function announceAsOfExport(statement: HoldingsAsOf, rowCount: number) {
     const flagged = statement.priceExceptions;
     if (flagged.length > 0) {
       toast({
@@ -659,7 +757,7 @@ export default function HoldingsPage() {
       toast({
         tone: 'success',
         title: 'Historical holdings exported',
-        description: `${rows.length} position${rows.length === 1 ? '' : 's'} at the ${formatStatementDate(
+        description: `${rowCount} position${rowCount === 1 ? '' : 's'} at the ${formatStatementDate(
           statement.asOfDate
         )} close`,
       });
@@ -744,22 +842,23 @@ export default function HoldingsPage() {
       allocPercent:
         scope === 'ALL' ? p.portfolioWeight : sleeveValue > 0 ? (p.marketValue / sleeveValue) * 100 : 0,
       accounts: p.accounts,
+      priceFetchFailed: p.priceFetchFailed,
     }));
 
-    try {
-      await downloadFamilyHoldingsWorkbook(
-        scopedName(activeFamily.familyName),
-        exportRows,
-        scope === 'ALL' ? familyAggregate.totals.cashBalance : 0,
-      );
-      toast({
-        tone: 'success',
-        title: 'Family portfolio exported',
-        description: `${exportRows.length} merged position${exportRows.length === 1 ? '' : 's'} downloaded`,
-      });
-    } catch {
-      toast({ tone: 'error', title: 'Could not export the family portfolio' });
-    }
+    const familyName = scopedName(activeFamily.familyName);
+    const cash = scope === 'ALL' ? familyAggregate.totals.cashBalance : 0;
+    await hygiene.guard(exportRows, async (marketCaps) => {
+      try {
+        await downloadFamilyHoldingsWorkbook(familyName, exportRows, cash, { marketCaps });
+        toast({
+          tone: 'success',
+          title: 'Family portfolio exported',
+          description: `${exportRows.length} merged position${exportRows.length === 1 ? '' : 's'} downloaded`,
+        });
+      } catch {
+        toast({ tone: 'error', title: 'Could not export the family portfolio' });
+      }
+    });
   }
 
   /** A statement's subject, naming the sleeve when the export covers one. */
@@ -775,9 +874,13 @@ export default function HoldingsPage() {
       scope === 'ALL'
         ? rows
         : rows.map((r) => ({ ...r, allocPercent: sleeveValue > 0 ? (r.currentValue / sleeveValue) * 100 : 0 }));
-    downloadClientHoldingsWorkbook(scopedName(activeClient.clientName), out, scope === 'ALL' ? activeClient.cashBalance : 0)
-      .then(() => toast({ tone: 'success', title: 'Exported', description: `${rows.length} rows downloaded` }))
-      .catch(() => toast({ tone: 'error', title: 'Export failed' }));
+    const clientName = scopedName(activeClient.clientName);
+    const cash = scope === 'ALL' ? activeClient.cashBalance : 0;
+    void hygiene.guard(out, (marketCaps) =>
+      downloadClientHoldingsWorkbook(clientName, out, cash, { marketCaps })
+        .then(() => toast({ tone: 'success', title: 'Exported', description: `${rows.length} rows downloaded` }))
+        .catch(() => toast({ tone: 'error', title: 'Export failed' })),
+    );
   }
 
   const symbolRows: SymbolRow[] = useMemo(() => {
@@ -796,7 +899,10 @@ export default function HoldingsPage() {
           changePercent: ((h.currentPrice - h.averageCost) / h.averageCost) * 100,
           accounts: 0,
           allocPercent: 0,
+          priceFetchFailed: false,
+          pricingMode: h.pricingMode,
         };
+      cur.priceFetchFailed ||= !!h.priceFetchFailed;
       cur.totalQuantity += h.quantity;
       cur.totalMarketValue += h.marketValue;
       cur.totalPnL += h.unrealizedPnL;
@@ -1310,6 +1416,7 @@ export default function HoldingsPage() {
             symbol={r.symbol}
             name={r.company}
             prefix={scope === 'ALL' ? <SleevePill symbol={r.symbol} /> : undefined}
+            suffix={needsReview({ ticker: r.symbol, ...r }) ? <NeedsReviewBadge /> : undefined}
             nameClassName="group-hover:text-brand"
           />
           <ChevronRight className="h-4 w-4 shrink-0 text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100" />
@@ -1321,7 +1428,18 @@ export default function HoldingsPage() {
     { key: 'symbol', header: 'Symbol', accessor: (r) => r.symbol, defaultHidden: true },
     { key: 'sector', header: 'Sector', accessor: (r) => r.sector, render: (r) => <Badge tone="neutral">{r.sector}</Badge> },
     { key: 'totalQuantity', header: 'Quantity', accessor: (r) => r.totalQuantity, align: 'right', render: (r) => r.totalQuantity.toLocaleString() },
-    { key: 'currentPrice', header: 'Price', accessor: (r) => r.currentPrice, align: 'right', render: (r) => formatCurrency(r.currentPrice, currency) },
+    {
+      key: 'currentPrice',
+      header: 'Price',
+      accessor: (r) => r.currentPrice,
+      align: 'right',
+      render: (r) => (
+        <>
+          {formatCurrency(r.currentPrice, currency)}
+          {priceNote(r.pricingMode) && <div className="text-2xs text-ink-tertiary">{priceNote(r.pricingMode)}</div>}
+        </>
+      ),
+    },
     { key: 'totalMarketValue', header: 'Market Value', accessor: (r) => r.totalMarketValue, align: 'right', render: (r) => <span className="font-semibold">{formatCurrency(r.totalMarketValue, currency)}</span> },
     { key: 'accounts', header: 'Accounts', accessor: (r) => r.accounts, align: 'center', defaultHidden: true },
     {
@@ -1349,6 +1467,27 @@ export default function HoldingsPage() {
         </span>
       ),
     },
+    // Desk only: a client login cannot edit the security master.
+    ...(isClientLogin
+      ? []
+      : [
+          {
+            key: 'actions',
+            header: '',
+            meta: true,
+            accessor: () => '',
+            sortable: false,
+            align: 'center',
+            width: '56px',
+            render: (r: SymbolRow) =>
+              securityEditButton({
+                symbol: r.symbol,
+                name: r.company,
+                lastPrice: r.currentPrice,
+                priceFetchFailed: r.priceFetchFailed,
+              }),
+          } as Column<SymbolRow>,
+        ]),
   ];
 
   const clientColumns: Column<ClientRow>[] = [
@@ -1681,6 +1820,10 @@ export default function HoldingsPage() {
    */
   const positionActions = (r: ClientPositionRow) => (
     <div className="flex items-center justify-center gap-1">
+      {/* The security (name, sector, price) — every holder; the pencil beside
+          it is this account's position (quantity, cost) on the ledger. */}
+      {!isClientLogin &&
+        securityEditButton({ symbol: r.symbol, name: r.name, lastPrice: r.lastPrice, priceFetchFailed: r.priceFetchFailed })}
       <button
         type="button"
         aria-label={`Edit ${holdingName(r.symbol, r.name)}`}
@@ -1718,7 +1861,14 @@ export default function HoldingsPage() {
       key: 'holding',
       header: 'Holding',
       accessor: (r) => holdingName(r.symbol, r.name),
-      render: (r) => <HoldingLabel symbol={r.symbol} name={r.name} maxWidth={260} />,
+      render: (r) => (
+        <HoldingLabel
+          symbol={r.symbol}
+          name={r.name}
+          suffix={needsReview({ ticker: r.symbol, company: r.name, sector: r.sector, priceFetchFailed: r.priceFetchFailed }) ? <NeedsReviewBadge /> : undefined}
+          maxWidth={260}
+        />
+      ),
     },
     // Hidden by default: the ticker already sits under the name. Kept as a column
     // so it can still be shown, searched and exported on its own.
@@ -1726,7 +1876,18 @@ export default function HoldingsPage() {
     { key: 'quantity', header: 'Quantity', accessor: (r) => r.quantity, align: 'right', render: (r) => r.quantity.toLocaleString() },
     { key: 'averageCostBasis', header: 'Average Cost Basis', accessor: (r) => r.averageCostBasis, align: 'right', render: (r) => formatCurrency(r.averageCostBasis, currency) },
     { key: 'costBasisTotal', header: 'Cost Basis Total', accessor: (r) => r.costBasisTotal, align: 'right', render: (r) => formatCurrency(r.costBasisTotal, currency) },
-    { key: 'lastPrice', header: 'Last Price', accessor: (r) => r.lastPrice, align: 'right', render: (r) => formatCurrency(r.lastPrice, currency) },
+    {
+      key: 'lastPrice',
+      header: 'Last Price',
+      accessor: (r) => r.lastPrice,
+      align: 'right',
+      render: (r) => (
+        <>
+          {formatCurrency(r.lastPrice, currency)}
+          {priceNote(r.pricingMode) && <div className="text-2xs text-ink-tertiary">{priceNote(r.pricingMode)}</div>}
+        </>
+      ),
+    },
     {
       key: 'currentValue',
       header: 'Current Value',
@@ -1776,7 +1937,7 @@ export default function HoldingsPage() {
       accessor: () => '',
       sortable: false,
       align: 'center',
-      width: '88px',
+      width: isClientLogin ? '88px' : '120px',
       render: (r) => positionActions(r),
     },
   ];
@@ -1861,7 +2022,18 @@ export default function HoldingsPage() {
     { key: 'quantity', header: 'Quantity', accessor: (r) => r.quantity, align: 'right', render: (r) => r.quantity.toLocaleString() },
     { key: 'averageCostBasis', header: 'Average Cost Basis', accessor: (r) => r.averageCostBasis, align: 'right', render: (r) => formatCurrency(r.averageCostBasis, currency) },
     { key: 'costBasisTotal', header: 'Cost Basis Total', accessor: (r) => r.costBasisTotal, align: 'right', render: (r) => formatCurrency(r.costBasisTotal, currency) },
-    { key: 'lastPrice', header: 'Last Price', accessor: (r) => r.lastPrice, align: 'right', render: (r) => formatCurrency(r.lastPrice, currency) },
+    {
+      key: 'lastPrice',
+      header: 'Last Price',
+      accessor: (r) => r.lastPrice,
+      align: 'right',
+      render: (r) => (
+        <>
+          {formatCurrency(r.lastPrice, currency)}
+          {priceNote(r.pricingMode) && <div className="text-2xs text-ink-tertiary">{priceNote(r.pricingMode)}</div>}
+        </>
+      ),
+    },
     {
       key: 'currentValue',
       header: 'Current Value',
@@ -1946,7 +2118,18 @@ export default function HoldingsPage() {
     { key: 'quantity', header: 'Quantity', accessor: (r) => r.quantity, align: 'right', render: (r) => r.quantity.toLocaleString() },
     { key: 'averageCostBasis', header: 'Average Cost Basis', accessor: (r) => r.averageCostBasis, align: 'right', render: (r) => formatCurrency(r.averageCostBasis, currency) },
     { key: 'costBasisTotal', header: 'Cost Basis Total', accessor: (r) => r.costBasisTotal, align: 'right', render: (r) => formatCurrency(r.costBasisTotal, currency) },
-    { key: 'lastPrice', header: 'Last Price', accessor: (r) => r.lastPrice, align: 'right', render: (r) => formatCurrency(r.lastPrice, currency) },
+    {
+      key: 'lastPrice',
+      header: 'Last Price',
+      accessor: (r) => r.lastPrice,
+      align: 'right',
+      render: (r) => (
+        <>
+          {formatCurrency(r.lastPrice, currency)}
+          {priceNote(r.pricingMode) && <div className="text-2xs text-ink-tertiary">{priceNote(r.pricingMode)}</div>}
+        </>
+      ),
+    },
     {
       key: 'currentValue',
       header: 'Current Value',
@@ -2143,7 +2326,14 @@ export default function HoldingsPage() {
       key: 'holding',
       header: 'Holding',
       accessor: (r) => holdingName(r.ticker, r.company),
-      render: (r) => <HoldingLabel symbol={r.ticker} name={r.company} maxWidth={240} />,
+      render: (r) => (
+        <HoldingLabel
+          symbol={r.ticker}
+          name={r.company}
+          suffix={needsReview(r) ? <NeedsReviewBadge /> : undefined}
+          maxWidth={240}
+        />
+      ),
     },
     // Hidden by default: the ticker already sits under the name. Kept as a column
     // so it can still be shown, searched and exported on its own.
@@ -2152,7 +2342,18 @@ export default function HoldingsPage() {
     { key: 'sector', header: 'Sector', accessor: (r) => r.sector, render: (r) => <Badge tone="neutral">{r.sector}</Badge>, defaultHidden: true },
     { key: 'quantity', header: 'Qty', accessor: (r) => r.quantity, align: 'right', render: (r) => r.quantity.toLocaleString() },
     { key: 'averageCost', header: 'Avg Cost', accessor: (r) => r.averageCost, align: 'right', render: (r) => formatCurrency(r.averageCost, currency) },
-    { key: 'currentPrice', header: 'Price', accessor: (r) => r.currentPrice, align: 'right', render: (r) => formatCurrency(r.currentPrice, currency) },
+    {
+      key: 'currentPrice',
+      header: 'Price',
+      accessor: (r) => r.currentPrice,
+      align: 'right',
+      render: (r) => (
+        <>
+          {formatCurrency(r.currentPrice, currency)}
+          {priceNote(r.pricingMode) && <div className="text-2xs text-ink-tertiary">{priceNote(r.pricingMode)}</div>}
+        </>
+      ),
+    },
     { key: 'marketValue', header: 'Market Value', accessor: (r) => r.marketValue, align: 'right', render: (r) => <span className="font-semibold">{formatCurrency(r.marketValue, currency)}</span> },
     {
       key: 'unrealizedPnL',
@@ -2164,6 +2365,17 @@ export default function HoldingsPage() {
           {formatSignedCurrency(r.unrealizedPnL, currency)}
         </span>
       ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      meta: true,
+      accessor: () => '',
+      sortable: false,
+      align: 'center',
+      width: '56px',
+      render: (r) =>
+        securityEditButton({ symbol: r.ticker, name: r.company, lastPrice: r.currentPrice, priceFetchFailed: r.priceFetchFailed }),
     },
   ];
 
@@ -2271,6 +2483,8 @@ export default function HoldingsPage() {
                   costBasis: cost,
                   price: r.currentPrice,
                   value: r.totalMarketValue,
+                  badge: needsReview({ ticker: r.symbol, ...r }) ? <NeedsReviewBadge /> : undefined,
+                  priceNote: priceNote(r.pricingMode),
                 };
               },
             )}
@@ -2280,6 +2494,16 @@ export default function HoldingsPage() {
               const row = symbolRows.find((r) => r.symbol === key);
               if (row) openSymbolSheet(row);
             }}
+            renderActions={
+              isClientLogin
+                ? undefined
+                : (key) => {
+                    const r = symbolRows.find((x) => x.symbol === key);
+                    return r
+                      ? securityEditButton({ symbol: r.symbol, name: r.company, lastPrice: r.currentPrice, priceFetchFailed: r.priceFetchFailed })
+                      : null;
+                  }
+            }
             emptyText="Add your first position to populate holdings."
           />
         )}
@@ -2630,6 +2854,7 @@ export default function HoldingsPage() {
                         costBasis: p.costBasis,
                         price: p.currentPrice,
                         value: p.marketValue,
+                        badge: needsReview({ ...p }) ? <NeedsReviewBadge /> : undefined,
                       }),
                     )}
                     currency={currency}
@@ -2768,6 +2993,8 @@ export default function HoldingsPage() {
                     costBasis: r.costBasisTotal,
                     price: r.lastPrice,
                     value: r.currentValue,
+                    badge: needsReview({ ticker: r.symbol, company: r.name, sector: r.sector, priceFetchFailed: r.priceFetchFailed }) ? <NeedsReviewBadge /> : undefined,
+                    priceNote: priceNote(r.pricingMode),
                   }),
                 )}
                 currency={currency}
@@ -2934,6 +3161,18 @@ export default function HoldingsPage() {
         onClose={() => setPendingEdit(null)}
         onSaved={loadHoldings}
       />
+
+      {/* Correct the SECURITY — name, sector, cap/type, pricing — for every
+          account holding it. The master record, not this book's position. */}
+      <EditSecurityModal
+        security={editingSecurity}
+        currency={currency}
+        onClose={() => setEditingSecurity(null)}
+        onSaved={() => void reloadAfterSecurityEdit()}
+      />
+
+      {/* The pre-export check every holdings export above runs through. */}
+      {hygiene.element}
 
       {/* Delete confirmation */}
       <Modal

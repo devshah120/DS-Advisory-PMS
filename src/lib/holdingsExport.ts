@@ -47,6 +47,11 @@ export interface HoldingsExportRow {
    * client's sheet, where every row would trivially read 1.
    */
   accounts?: number;
+  /**
+   * No live quote when the rows were read: the price is the last stored one.
+   * Read only by the pre-export check (exportReviewIssues), never printed.
+   */
+  priceFetchFailed?: boolean;
 }
 
 const FONT_NAME = 'Perpetua';
@@ -198,9 +203,23 @@ const CAP_BANDS = [
   { label: 'Mid Cap', color: '9DC3E6' },
   { label: 'Small Cap', color: 'DEEBF7' },
 ] as const;
+/** The Sector column's fallback for a commodity fund nothing has classified yet. */
 const COMMODITIES = 'Commodities';
 const ETF = 'ETF';
-const COMMODITY_SLICE = { label: COMMODITIES, color: 'DDB892' };
+/** Gold, silver and other commodity funds on the Cap/Type side. */
+const COMMODITY_ETF = 'Commodity ETF';
+const BOND_ETF = 'Bond ETF';
+const COMMODITY_SLICE = { label: COMMODITY_ETF, color: 'DDB892' };
+const BOND_SLICE = { label: BOND_ETF, color: 'B4C7E7' };
+/**
+ * Lines the security master can pin that no market cap produces (see
+ * MarketCapQuote.instrumentType). Printed only when present, after the bands.
+ */
+const MASTER_SLICES = [
+  { label: 'Individual Bond / CD', color: 'C9D6EA' },
+  { label: 'Index Trust', color: 'E2D1A6' },
+  { label: 'Delisted', color: 'BFBFBF' },
+];
 const MUTUAL_FUNDS = 'Mutual Funds';
 const MF_SLICE = { label: MUTUAL_FUNDS, color: '8FBC9A' };
 const FUND_SLICE = { label: ETF, color: 'CCB974' };
@@ -211,7 +230,7 @@ const UNCLASSIFIED_SLICE = { label: 'Unclassified', color: '8C8C8C' };
  * name is the tell. iShares/SPDR catch trusts whose names say neither ("iShares
  * Gold Trust"), so the Commodities line holds even when quotes are unavailable.
  */
-const FUND_NAME = /\b(ETF|ETC|BEES|FUND|iShares|SPDR)\b/i;
+const FUND_NAME = /\b(ETF|ETN|ETC|BEES|FUND|iShares|SPDR)\b/i;
 const FUND_QUOTE_TYPES = new Set(['ETF', 'MUTUALFUND']);
 
 /** What a commodity fund holds: the metal, energy or basket itself. */
@@ -233,12 +252,18 @@ function isCommodityFund(row: HoldingsExportRow, quote: MarketCapQuote | undefin
   return isFund(row, quote) && COMMODITY_NAME.test(row.name) && !PRODUCER_NAME.test(row.name);
 }
 
-type CapBucket =
-  | (typeof CAP_BANDS)[number]['label']
-  | typeof COMMODITIES
-  | typeof ETF
-  | typeof MUTUAL_FUNDS
-  | 'Unclassified';
+/**
+ * A Cap/Type line: a band, a fund line, or whatever the security master pins
+ * (which can be any of the master's types). A string rather than a union so a
+ * type added on the server prints rather than failing the export.
+ */
+type CapBucket = string;
+
+/** A bond, treasury or money-market fund (TLT, VGSH, SGOV…). */
+const BOND_NAME = /\b(bonds?|treasury|treasuries|t-?bills?|gilt|aggregate|fixed income|money market)\b/i;
+function isBondFund(row: HoldingsExportRow): boolean {
+  return /fixed income/i.test(row.sector ?? '') || BOND_NAME.test(row.name ?? '');
+}
 
 /** Which band set a quote is measured against: dollars for US listings, crore otherwise. */
 function bandBasis(quote: MarketCapQuote | undefined): 'USD' | 'INR' {
@@ -256,11 +281,16 @@ function bandBasis(quote: MarketCapQuote | undefined): 'USD' | 'INR' {
  * "$50bn and above", so $10bn exactly is mid and $50bn exactly is large.
  */
 function capBucketOf(row: HoldingsExportRow, quote: MarketCapQuote | undefined): CapBucket {
+  // A Cap/Type a person (or the classifier, for a bond or gold fund) set on
+  // the security master wins: it is the only answer for a CUSIP or a
+  // delisted line, which carry no market cap at all.
+  const pinned = quote?.instrumentType?.trim();
+  if (pinned) return pinned;
   // Before the commodity test: a gold fund of funds is still a mutual fund here,
   // the same side of the book the Asset View puts it on.
   if (isMutualFundSymbol(capKey(row))) return MUTUAL_FUNDS;
-  if (isCommodityFund(row, quote)) return COMMODITIES;
-  if (isFund(row, quote)) return ETF;
+  if (isCommodityFund(row, quote)) return COMMODITY_ETF;
+  if (isFund(row, quote)) return isBondFund(row) ? BOND_ETF : ETF;
 
   if (bandBasis(quote) === 'USD') {
     // An API build without `marketCap` leaves this unclassified rather than
@@ -282,6 +312,69 @@ function capBucketOf(row: HoldingsExportRow, quote: MarketCapQuote | undefined):
 /** The key a row's market cap is filed under — the full Yahoo symbol, upper-cased. */
 function capKey(row: HoldingsExportRow): string {
   return (row.ticker || row.symbol).trim().toUpperCase();
+}
+
+/** What the pre-export check found wrong with one position. */
+export type ExportIssue = 'NAME' | 'SECTOR' | 'CAP_TYPE' | 'PRICE';
+
+export interface ExportReviewItem {
+  /** The full symbol: what the Edit Security dialog is opened on. */
+  ticker: string;
+  name: string;
+  issues: ExportIssue[];
+}
+
+/** The Cap/Type values the sheet prints that are not an answer. */
+const UNMAPPED_CAP = new Set(['unclassified']);
+
+/**
+ * The positions whose printed line would carry a gap: no name (blank, or the
+ * symbol echoed back), an Unclassified sector, an Unclassified Cap/Type, or a
+ * price no provider could quote. Judged with the sheet's own sectorOf and
+ * capBucketOf, so the check and the file can never disagree about a row.
+ * Miscellaneous is a decision, not a gap, and is not flagged. `caps` absent
+ * (the quote source was down) skips the Cap/Type test rather than flagging
+ * every row.
+ */
+export function exportReviewIssues(
+  rows: HoldingsExportRow[],
+  caps?: Record<string, MarketCapQuote>
+): ExportReviewItem[] {
+  const out = new Map<string, ExportReviewItem>();
+  for (const row of rows) {
+    const ticker = capKey(row);
+    const quote = caps?.[ticker];
+    const issues: ExportIssue[] = [];
+    const name = (row.name ?? '').trim();
+    if (!name || /^(unclassified|unknown|n\/a|-)$/i.test(name) || name.toUpperCase() === ticker || name.toUpperCase() === row.symbol.trim().toUpperCase()) {
+      issues.push('NAME');
+    }
+    const sector = sectorOf(row, quote).toLowerCase();
+    if (UNMAPPED_SECTORS.has(sector) && sector !== 'miscellaneous') issues.push('SECTOR');
+    if (caps && UNMAPPED_CAP.has(capBucketOf(row, quote).toLowerCase())) issues.push('CAP_TYPE');
+    if (row.priceFetchFailed) issues.push('PRICE');
+    if (issues.length === 0) continue;
+    // A family sheet can carry one symbol once; a client sheet always does.
+    const seen = out.get(ticker);
+    if (seen) seen.issues = [...new Set([...seen.issues, ...issues])];
+    else out.set(ticker, { ticker, name: name || row.symbol, issues });
+  }
+  return [...out.values()];
+}
+
+/**
+ * Market caps for `rows`, or undefined when the quote source is down — the
+ * same fetch the download makes, exposed so the pre-export check can pass its
+ * answer on rather than asking twice.
+ */
+export async function fetchMarketCaps(rows: Array<Pick<HoldingsExportRow, 'symbol' | 'ticker'>>): Promise<Record<string, MarketCapQuote> | undefined> {
+  if (rows.length === 0) return {};
+  try {
+    return await marketApi.marketCaps([...new Set(rows.map((r) => capKey(r as HoldingsExportRow)))]);
+  } catch (err) {
+    console.warn('Market caps unavailable', err);
+    return undefined;
+  }
 }
 
 /**
@@ -313,10 +406,19 @@ function buildMarketCapSlices(
   });
 
   const slices = CAP_BANDS.map((b) => slice(b.label, totals.get(b.label) ?? 0, b.color));
-  for (const extra of [MF_SLICE, FUND_SLICE, COMMODITY_SLICE, UNCLASSIFIED_SLICE]) {
-    const value = totals.get(extra.label as CapBucket) ?? 0;
+  const extras = [MF_SLICE, FUND_SLICE, BOND_SLICE, COMMODITY_SLICE, ...MASTER_SLICES];
+  for (const extra of extras) {
+    const value = totals.get(extra.label) ?? 0;
     if (value > 0) slices.push(slice(extra.label, value, extra.color));
   }
+  // A type the server knows and this build does not still gets its line, so
+  // the table foots to the holdings above.
+  const named = new Set<string>([...CAP_BANDS.map((b) => b.label), ...extras.map((e) => e.label), UNCLASSIFIED_SLICE.label]);
+  for (const [label, value] of totals) {
+    if (!named.has(label) && value > 0) slices.push(slice(label, value, UNCLASSIFIED_SLICE.color));
+  }
+  const unclassified = totals.get(UNCLASSIFIED_SLICE.label) ?? 0;
+  if (unclassified > 0) slices.push(slice(UNCLASSIFIED_SLICE.label, unclassified, UNCLASSIFIED_SLICE.color));
   if (cashBalance > 0) slices.push(slice(CASH, cashBalance, CASH_SLICE_COLOR));
   return slices;
 }
@@ -332,8 +434,11 @@ function marketCapFootnotes(
 
   // State the band set(s) actually applied: by the equities that were banded,
   // else (an all-ETF book) by whatever the book is listed in.
-  const equities = rows.filter((r) => !isFund(r, caps[capKey(r)]));
-  const basis = new Set((equities.length ? equities : rows).map((r) => bandBasis(caps[capKey(r)])));
+  // Only rows Yahoo reported a cap currency for: a CUSIP or delisted line has
+  // none, and counting it as INR-listed would print the crore bands on a US book.
+  const priced = rows.filter((r) => !!caps[capKey(r)]?.currency);
+  const equities = priced.filter((r) => !isFund(r, caps[capKey(r)]));
+  const basis = new Set((equities.length ? equities : priced.length ? priced : rows).map((r) => bandBasis(caps[capKey(r)])));
   const notes: string[] = [];
   if (basis.has('USD') && basis.has('INR')) {
     notes.push(`US-listed: ${US_BANDS}`, `India-listed: ${IN_BANDS}`);
@@ -342,8 +447,8 @@ function marketCapFootnotes(
   }
 
   const buckets = new Set(rows.map((r) => capBucketOf(r, caps[capKey(r)])));
-  if (buckets.has(ETF) || buckets.has(COMMODITIES)) {
-    notes.push('ETF: country, thematic and index funds. Commodities: gold, silver and other commodity funds.');
+  if (buckets.has(ETF) || buckets.has(COMMODITY_ETF) || buckets.has(BOND_ETF)) {
+    notes.push('ETF: country, thematic and index funds. Bond ETF: bond and treasury funds. Commodity ETF: gold, silver and other commodity funds.');
   }
 
   // Yahoo has only today's market cap. Price moves since a past statement date

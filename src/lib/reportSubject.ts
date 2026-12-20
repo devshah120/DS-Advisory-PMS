@@ -149,6 +149,7 @@ async function loadClientSubject(clientId: string, market: Market): Promise<Subj
         // Recomputed rather than trusting the row's own percent: a position
         // with no recorded cost basis would otherwise report a return on zero.
         plPercent: costBasis ? (pl / costBasis) * 100 : 0,
+        priceFetchFailed: h.priceFetchFailed,
       };
     })
     .sort((a, b) => b.currentValue - a.currentValue);
@@ -192,6 +193,7 @@ async function loadFamilySubject(familyId: string): Promise<SubjectData> {
       costBasis: p.costBasis,
       pl: p.unrealizedPnL,
       plPercent: p.costBasis ? (p.unrealizedPnL / p.costBasis) * 100 : 0,
+      priceFetchFailed: p.priceFetchFailed,
     }))
     .sort((a, b) => b.currentValue - a.currentValue);
 

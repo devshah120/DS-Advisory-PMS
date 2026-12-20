@@ -60,6 +60,8 @@ export interface RiskPosition {
   costBasis: number;
   pl: number;
   plPercent: number;
+  /** No live quote when the book was read; checked before the report is written, never printed. */
+  priceFetchFailed?: boolean;
 }
 
 export interface RiskReportInput {

@@ -20,6 +20,10 @@ export interface GroupedHoldingRow {
   costBasis: number;
   price: number;
   value: number;
+  /** After the name on the first line: the Needs Review badge. */
+  badge?: ReactNode;
+  /** Under the price: 'Manual' / 'Par' when the security master fixes it. */
+  priceNote?: ReactNode;
 }
 
 export type HoldingsLayout = 'grouped' | 'flat';
@@ -203,13 +207,16 @@ export function GroupedHoldingsTable({
       <td className="px-3 py-2">
         <div className="flex items-start gap-2">
           {withPill && <SleevePill symbol={r.symbol} className="mt-0.5" />}
-          <HoldingLabel symbol={r.symbol} name={r.name} detail={r.detail} maxWidth={320} />
+          <HoldingLabel symbol={r.symbol} name={r.name} detail={r.detail} suffix={r.badge} maxWidth={320} />
         </div>
       </td>
       <td className="px-3 py-2 text-right tabular-nums">{fmtQty(r.quantity)}</td>
       <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.avgCost, currency)}</td>
       <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.costBasis, currency)}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.price, currency)}</td>
+      <td className="px-3 py-2 text-right tabular-nums">
+        {formatCurrency(r.price, currency)}
+        {r.priceNote && <div className="text-2xs text-ink-tertiary">{r.priceNote}</div>}
+      </td>
       <td className="px-3 py-2 text-right font-semibold tabular-nums">{formatCurrency(r.value, currency)}</td>
       {pnlCell(r.costBasis, r.value)}
       <td className="px-3 py-2 text-right tabular-nums">{fmtPct(alloc(r.value))}</td>

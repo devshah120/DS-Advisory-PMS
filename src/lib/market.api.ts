@@ -32,6 +32,11 @@ export interface MarketCapQuote {
   currency: string | null;
   /** Yahoo's quoteType for the held symbol ('EQUITY', 'ETF', …). */
   quoteType: string | null;
+  /**
+   * The security master's Cap/Type ('Bond ETF', 'Individual Bond / CD',
+   * 'Delisted', or a pinned band). Wins over the band the cap implies.
+   */
+  instrumentType?: string | null;
 }
 
 /** One daily close. A mutual fund's is its NAV. */

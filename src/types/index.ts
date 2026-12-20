@@ -165,6 +165,8 @@ export interface FamilyPosition {
   realizedPnL: number;
   /** How many of the family's accounts hold it. */
   accounts: number;
+  /** No live quote on this read; valued at the last stored price. */
+  priceFetchFailed?: boolean;
   holders: Array<{
     clientId: string;
     clientName: string;
@@ -289,7 +291,21 @@ export interface Holding {
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
+  /**
+   * Set by the holdings read (API HoldingsService.withLivePrices). Optional
+   * because older builds and other endpoints omit them.
+   */
+  /** No provider priced it on this read; the row shows its last stored price. */
+  priceFetchFailed?: boolean;
+  /** LIVE_MARKET, or a price fixed in the Edit Security dialog. */
+  pricingMode?: PricingMode;
+  /** The Cap/Type line the security master pins ('Bond ETF', 'Delisted'…). */
+  instrumentType?: string | null;
+  assetCategory?: string | null;
+  isManualOverride?: boolean;
 }
+
+export type PricingMode = 'LIVE_MARKET' | 'MANUAL_PRICE' | 'PAR_FIXED';
 
 // Transaction Types
 export type TransactionType = 'buy' | 'sell' | 'dividend' | 'split' | 'bonus' | 'transfer' | 'cash_deposit' | 'cash_withdrawal' | 'fees';
