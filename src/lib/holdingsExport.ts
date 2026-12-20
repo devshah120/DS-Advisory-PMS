@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { applyWorkbookFont } from './excelFont';
+import { applyWorkbookFont, EXCEL_HEADER_SIZE } from './excelFont';
 import { marketApi, type MarketCapQuote } from './market.api';
 import { holdingCode, isMutualFundSymbol } from './asset-class';
 
@@ -91,25 +91,65 @@ const LOSS_FILL: ExcelJS.Fill = {
 };
 
 /**
- * Swatch colours for the sector table's label cells. Ordered so adjacent rows
- * stay distinguishable, and picked to remain separable in greyscale for the
- * advisors who print these sheets. Cash always takes CASH_SLICE_COLOR instead,
- * wherever it lands in the ordering.
+ * The allocation tables' palette: monochrome navy, per the firm's house style.
+ * 6-digit hex without the alpha prefix.
  */
-const SECTOR_COLORS = [
-  '4C72B0', 'DD8452', '55A868', 'C44E52', '8172B3',
-  '937860', 'DA8BC3', '8C8C8C', 'CCB974', '64B5CD',
-];
-const CASH_SLICE_COLOR = 'B0B0B0';
+const NAVY = '1B365D';
+const LIGHT_NAVY = 'EDF2F8';
+const INK = '0F172A';
+const SLATE = '475569';
+const HAIRLINE = 'CBD5E1';
+const WHITE = 'FFFFFF';
+const ZEBRA = 'F8FAFC';
 
-/** One sector's share of the portfolio, as rendered in the allocation block. */
+/** A label cell's fill and the text colour that reads on it. */
+interface Swatch {
+  fill: string;
+  text: string;
+}
+
+/**
+ * The sector table's label cells, graded navy to ice by rank: the largest
+ * sector darkest. Ninth and below, and the unclassified line, take
+ * SECTOR_TAIL_SWATCH.
+ */
+const SECTOR_GRADE: Swatch[] = [
+  { fill: '1B365D', text: WHITE },
+  { fill: '2B4C7E', text: WHITE },
+  { fill: '416598', text: WHITE },
+  { fill: '5D81B3', text: WHITE },
+  { fill: '83A2CB', text: INK },
+  { fill: 'AAC1DF', text: INK },
+  { fill: 'CDDCEF', text: INK },
+  { fill: 'E4EDF7', text: INK },
+];
+const SECTOR_TAIL_SWATCH: Swatch = { fill: 'F1F5F9', text: INK };
+/**
+ * Cash in either table: a neutral slate, outside the rank grade, because an
+ * uninvested balance is not a sector or a size band to rank against them.
+ */
+const CASH_SWATCH: Swatch = { fill: 'E2E8F0', text: INK };
+
+/** One line's share of the portfolio, as rendered in an allocation table. */
 interface SectorSlice {
   label: string;
   value: number;
   /** Fraction of the portfolio, 0–1. */
   weight: number;
-  /** Slice fill, 6-digit hex without the alpha prefix. */
-  color: string;
+  /** The label cell's fill and text colour. */
+  swatch: Swatch;
+}
+
+/** Labels that say "no classification": they sit at the foot of either table. */
+const UNCLASSIFIED_LABELS = new Set(['unclassified', 'uncategorized', 'unknown', 'n/a', '-']);
+const isUnclassifiedLabel = (label: string) => UNCLASSIFIED_LABELS.has(label.trim().toLowerCase());
+
+/**
+ * Largest weight first, unclassified lines last. Array.sort is stable, so
+ * equal weights (the size bands that print at 0%) keep their built order.
+ */
+function byWeightUnclassifiedLast<T extends { label: string; weight: number }>(a: T, b: T): number {
+  return Number(isUnclassifiedLabel(a.label)) - Number(isUnclassifiedLabel(b.label)) || b.weight - a.weight;
 }
 
 /**
@@ -157,25 +197,22 @@ function buildSectorSlices(
 
   if (portfolioValue <= 0) return [];
 
-  const slices = [...totals.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([label, value], i) => ({
-      label,
-      value,
-      weight: value / portfolioValue,
-      color: SECTOR_COLORS[i % SECTOR_COLORS.length],
-    }));
+  const lines = [...totals.entries()].map(([label, value]) => ({ label, value, weight: value / portfolioValue }));
+  if (cashBalance > 0) lines.push({ label: CASH, value: cashBalance, weight: cashBalance / portfolioValue });
+  lines.sort(byWeightUnclassifiedLast);
 
-  if (cashBalance > 0) {
-    slices.push({
-      label: CASH,
-      value: cashBalance,
-      weight: cashBalance / portfolioValue,
-      color: CASH_SLICE_COLOR,
-    });
-  }
-
-  return slices;
+  // Only real sectors take a rank on the navy grade; cash and the unclassified
+  // line keep their own swatches wherever the sort puts them.
+  let rank = 0;
+  return lines.map((line) => ({
+    ...line,
+    swatch:
+      line.label === CASH
+        ? CASH_SWATCH
+        : isUnclassifiedLabel(line.label)
+          ? SECTOR_TAIL_SWATCH
+          : SECTOR_GRADE[rank++] ?? SECTOR_TAIL_SWATCH,
+  }));
 }
 
 /** One crore, in rupees. */
@@ -194,36 +231,39 @@ const US_MID_CAP_MIN_BN = 10;
 const US_LARGE_CAP_MIN_BN = 50;
 
 /**
- * Band colours: one blue, deepest for large, because the bands are ordered —
- * unlike sectors, which take unrelated hues. Kept light enough that the black
- * label text stays readable on the darkest of them, on screen and in print.
+ * The size-band table's fixed institutional palette: the bands graded navy,
+ * deepest for large; fund lines in slate; fixed income in soft slate; the
+ * unclassified line light silver with muted text.
  */
+const UNCLASSIFIED_CAP_SWATCH: Swatch = { fill: 'F1F5F9', text: SLATE };
 const CAP_BANDS = [
-  { label: 'Large Cap', color: '5B9BD5' },
-  { label: 'Mid Cap', color: '9DC3E6' },
-  { label: 'Small Cap', color: 'DEEBF7' },
+  { label: 'Large Cap', swatch: { fill: NAVY, text: WHITE } },
+  { label: 'Mid Cap', swatch: { fill: '416598', text: WHITE } },
+  { label: 'Small Cap', swatch: { fill: '83A2CB', text: INK } },
 ] as const;
+const FIXED_INCOME_SWATCH: Swatch = { fill: 'CBD5E1', text: INK };
+const ETF_SWATCH: Swatch = { fill: '64748B', text: WHITE };
 /** The Sector column's fallback for a commodity fund nothing has classified yet. */
 const COMMODITIES = 'Commodities';
 const ETF = 'ETF';
 /** Gold, silver and other commodity funds on the Cap/Type side. */
 const COMMODITY_ETF = 'Commodity ETF';
 const BOND_ETF = 'Bond ETF';
-const COMMODITY_SLICE = { label: COMMODITY_ETF, color: 'DDB892' };
-const BOND_SLICE = { label: BOND_ETF, color: 'B4C7E7' };
+const COMMODITY_SLICE = { label: COMMODITY_ETF, swatch: { fill: '94A3B8', text: INK } };
+const BOND_SLICE = { label: BOND_ETF, swatch: FIXED_INCOME_SWATCH };
 /**
  * Lines the security master can pin that no market cap produces (see
  * MarketCapQuote.instrumentType). Printed only when present, after the bands.
  */
 const MASTER_SLICES = [
-  { label: 'Individual Bond / CD', color: 'C9D6EA' },
-  { label: 'Index Trust', color: 'E2D1A6' },
-  { label: 'Delisted', color: 'BFBFBF' },
+  { label: 'Individual Bond / CD', swatch: FIXED_INCOME_SWATCH },
+  { label: 'Index Trust', swatch: ETF_SWATCH },
+  { label: 'Delisted', swatch: UNCLASSIFIED_CAP_SWATCH },
 ];
 const MUTUAL_FUNDS = 'Mutual Funds';
-const MF_SLICE = { label: MUTUAL_FUNDS, color: '8FBC9A' };
-const FUND_SLICE = { label: ETF, color: 'CCB974' };
-const UNCLASSIFIED_SLICE = { label: 'Unclassified', color: '8C8C8C' };
+const MF_SLICE = { label: MUTUAL_FUNDS, swatch: { fill: SLATE, text: WHITE } };
+const FUND_SLICE = { label: ETF, swatch: ETF_SWATCH };
+const UNCLASSIFIED_SLICE = { label: 'Unclassified', swatch: UNCLASSIFIED_CAP_SWATCH };
 
 /**
  * ETF units carry no market cap, and Yahoo types Indian ETFs as EQUITY — the
@@ -398,29 +438,29 @@ function buildMarketCapSlices(
     totals.set(bucket, (totals.get(bucket) ?? 0) + row.currentValue);
   }
 
-  const slice = (label: string, value: number, color: string): SectorSlice => ({
+  const slice = (label: string, value: number, swatch: Swatch): SectorSlice => ({
     label,
     value,
     weight: value / portfolioValue,
-    color,
+    swatch,
   });
 
-  const slices = CAP_BANDS.map((b) => slice(b.label, totals.get(b.label) ?? 0, b.color));
+  const slices = CAP_BANDS.map((b) => slice(b.label, totals.get(b.label) ?? 0, b.swatch));
   const extras = [MF_SLICE, FUND_SLICE, BOND_SLICE, COMMODITY_SLICE, ...MASTER_SLICES];
   for (const extra of extras) {
     const value = totals.get(extra.label) ?? 0;
-    if (value > 0) slices.push(slice(extra.label, value, extra.color));
+    if (value > 0) slices.push(slice(extra.label, value, extra.swatch));
   }
   // A type the server knows and this build does not still gets its line, so
   // the table foots to the holdings above.
   const named = new Set<string>([...CAP_BANDS.map((b) => b.label), ...extras.map((e) => e.label), UNCLASSIFIED_SLICE.label]);
   for (const [label, value] of totals) {
-    if (!named.has(label) && value > 0) slices.push(slice(label, value, UNCLASSIFIED_SLICE.color));
+    if (!named.has(label) && value > 0) slices.push(slice(label, value, UNCLASSIFIED_SLICE.swatch));
   }
   const unclassified = totals.get(UNCLASSIFIED_SLICE.label) ?? 0;
-  if (unclassified > 0) slices.push(slice(UNCLASSIFIED_SLICE.label, unclassified, UNCLASSIFIED_SLICE.color));
-  if (cashBalance > 0) slices.push(slice(CASH, cashBalance, CASH_SLICE_COLOR));
-  return slices;
+  if (unclassified > 0) slices.push(slice(UNCLASSIFIED_SLICE.label, unclassified, UNCLASSIFIED_SLICE.swatch));
+  if (cashBalance > 0) slices.push(slice(CASH, cashBalance, CASH_SWATCH));
+  return slices.sort(byWeightUnclassifiedLast);
 }
 
 /** The lines printed under the size-band table: the band definitions, then any caveat. */
@@ -1076,8 +1116,9 @@ interface AllocationTable {
 }
 
 /**
- * Writes one allocation table — heading, column headers, a row per slice with
- * a colour swatch on its label, and a ruled TOTAL — with its top-left corner at
+ * Writes one allocation table — navy heading, navy header band, a row per
+ * slice with its navy-grade swatch on the label, and a ruled light-navy TOTAL —
+ * largest line first, unclassified last, with its top-left corner at
  * (`topRow`, `firstCol`). Written cell by cell rather than appended, so two
  * tables can share the same rows.
  *
@@ -1108,27 +1149,47 @@ function writeAllocationTable(
     });
   }
 
-  /** Writes [label, value, weight] across the table's three columns on `rowNumber`. */
+  const solid = (hex: string): ExcelJS.Fill => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${hex}` } });
+  const hairline: Partial<ExcelJS.Border> = { style: 'thin', color: { argb: `FF${HAIRLINE}` } };
+  const navyRule = (style: ExcelJS.BorderStyle): Partial<ExcelJS.Border> => ({ style, color: { argb: `FF${NAVY}` } });
+
+  type RowStyle = 'header' | 'body' | 'total';
+  /**
+   * Writes [label, value, weight] across the table's three columns on
+   * `rowNumber`. Rules are horizontal only: the navy header carries none, body
+   * lines a hairline beneath, and the TOTAL a medium navy rule above and a
+   * double navy rule beneath, which closes the table.
+   */
   const writeRow = (
     rowNumber: number,
     values: [string, ExcelJS.CellValue, ExcelJS.CellValue],
-    style: { bold?: boolean; header?: boolean; totalRule?: boolean }
+    style: RowStyle,
+    figureFill: string = WHITE
   ) => {
     const row = sheet.getRow(rowNumber);
     values.forEach((value, i) => {
       const col = firstCol + i;
       const cell = row.getCell(col);
       cell.value = value;
-      cell.font = { name: FONT_NAME, size: BODY_SIZE, bold: !!style.bold };
-      cell.border = style.totalRule
-        ? { ...THIN_BORDER, top: { style: 'medium', color: { argb: 'FF000000' } } }
-        : THIN_BORDER;
+      if (style === 'header') {
+        cell.font = { name: FONT_NAME, size: EXCEL_HEADER_SIZE, bold: true, color: { argb: `FF${WHITE}` } };
+        cell.fill = solid(NAVY);
+        cell.border = {};
+      } else if (style === 'total') {
+        cell.font = { name: FONT_NAME, size: BODY_SIZE, bold: true, color: { argb: `FF${INK}` } };
+        cell.fill = solid(LIGHT_NAVY);
+        cell.border = { top: navyRule('medium'), bottom: navyRule('double') };
+      } else {
+        cell.font = { name: FONT_NAME, size: BODY_SIZE, color: { argb: `FF${INK}` } };
+        cell.fill = solid(figureFill);
+        cell.border = { bottom: hairline };
+      }
       cell.alignment = {
-        horizontal: col === labelCol ? 'left' : style.header ? 'center' : 'right',
+        horizontal: col === labelCol ? 'left' : style === 'header' ? 'center' : 'right',
         vertical: 'middle',
       };
-      if (!style.header && col === valueCol) cell.numFmt = WHOLE_NUMBER;
-      if (!style.header && col === weightCol) cell.numFmt = WHOLE_PERCENT;
+      if (style !== 'header' && col === valueCol) cell.numFmt = WHOLE_NUMBER;
+      if (style !== 'header' && col === weightCol) cell.numFmt = WHOLE_PERCENT;
     });
     return row;
   };
@@ -1136,10 +1197,11 @@ function writeAllocationTable(
   const headingRow = sheet.getRow(topRow);
   const headingCell = headingRow.getCell(labelCol);
   headingCell.value = table.title;
-  headingCell.font = { name: FONT_NAME, size: HEADING_SIZE, bold: true };
+  headingCell.font = { name: FONT_NAME, size: EXCEL_HEADER_SIZE, bold: true, color: { argb: `FF${NAVY}` } };
   headingRow.height = 20;
 
-  writeRow(topRow + 1, [table.labelHeader, 'Value', '% of Portfolio'], { bold: true, header: true });
+  const headerRow = writeRow(topRow + 1, [table.labelHeader, 'Value', '% of Portfolio'], 'header');
+  headerRow.height = 22;
 
   const firstSliceRow = topRow + 2;
   slices.forEach((slice, i) => {
@@ -1151,14 +1213,13 @@ function writeAllocationTable(
         formula(`SUMIF(${classRange},${labelLetter}${r},${valueRange})`, slice.value),
         formula(`${valueLetter}${r}/${source.denominatorRef}`, slice.weight),
       ],
-      {}
+      'body',
+      i % 2 === 0 ? WHITE : ZEBRA
     );
-    // A colour swatch on the label cell so each slice reads at a glance.
-    row.getCell(labelCol).fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: `FF${slice.color}` },
-    };
+    // The label cell carries the line's navy grade; the figures stay on white.
+    const label = row.getCell(labelCol);
+    label.fill = solid(slice.swatch.fill);
+    label.font = { name: FONT_NAME, size: BODY_SIZE, color: { argb: `FF${slice.swatch.text}` } };
   });
 
   const lastSliceRow = firstSliceRow + slices.length - 1;
@@ -1176,13 +1237,13 @@ function writeAllocationTable(
         slices.reduce((s, x) => s + x.weight, 0)
       ),
     ],
-    { bold: true, totalRule: true }
+    'total'
   );
 
   (table.footnotes ?? []).forEach((note, i) => {
     const cell = sheet.getRow(totalRowNumber + 1 + i).getCell(labelCol);
     cell.value = note;
-    cell.font = { name: FONT_NAME, size: BODY_SIZE - 1, italic: true };
+    cell.font = { name: FONT_NAME, size: BODY_SIZE - 1, italic: true, color: { argb: `FF${SLATE}` } };
     cell.alignment = { horizontal: 'left', vertical: 'middle' };
   });
 }
