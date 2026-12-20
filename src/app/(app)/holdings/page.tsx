@@ -2599,7 +2599,7 @@ export default function HoldingsPage() {
 
         {/* Tier 1: every asset class against the whole portfolio (100%). */}
         {!loading && totalOf(pageClassValues) > 0 && (
-          <AssetClassSummary values={pageClassValues} currency={currency} className="lg:max-w-2xl" />
+          <AssetClassSummary values={pageClassValues} currency={currency} />
         )}
 
         {/* Summary */}
