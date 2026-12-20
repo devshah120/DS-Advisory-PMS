@@ -58,13 +58,11 @@ export const NAV: NavGroup[] = [
       { label: 'Market intelligence', href: '/platform/market-intelligence', description: 'Security master, fundamentals, news and scanner' },
     ],
   },
-  { label: 'Integrations', href: '/integrations' },
   {
     label: 'Resources',
     items: [
       { label: 'Frequently asked questions', href: '/#faq', description: 'Markets, returns, imports and reporting' },
       { label: 'Performance methodology', href: '/platform/performance-analytics#methodology', description: 'How D-Profit calculates returns' },
-      { label: 'Data sources', href: '/integrations#data', description: 'Where prices, NAVs and identifiers come from' },
       { label: 'Security overview', href: '/platform#security', description: 'Authentication, roles and isolation' },
     ],
   },
@@ -96,7 +94,6 @@ export const FOOTER: { title: string; links: NavLink[] }[] = [
     links: [
       { label: 'Wealth managers', href: '/solutions/wealth-managers' },
       { label: 'Family offices', href: '/solutions/family-offices' },
-      { label: 'Integrations', href: '/integrations' },
       { label: 'FAQ', href: '/#faq' },
     ],
   },
@@ -120,7 +117,6 @@ export const ROUTES: { path: string; priority: number }[] = [
   { path: '/platform/corporate-actions', priority: 0.8 },
   { path: '/platform/reporting', priority: 0.8 },
   { path: '/platform/market-intelligence', priority: 0.8 },
-  { path: '/integrations', priority: 0.7 },
   { path: '/solutions/wealth-managers', priority: 0.8 },
   { path: '/solutions/family-offices', priority: 0.8 },
   { path: '/about', priority: 0.6 },

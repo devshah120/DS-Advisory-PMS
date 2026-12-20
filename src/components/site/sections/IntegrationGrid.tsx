@@ -1,6 +1,6 @@
 import { cn } from '@/lib/site/cn';
 
-export type Integration = { name: string; mono: string; role: string; detail: string };
+export type Integration = { name: string; mono: string; role: string };
 export type IntegrationGroup = { key: string; title: string; summary: string; items: Integration[] };
 
 /**
@@ -14,13 +14,13 @@ export const INTEGRATIONS: IntegrationGroup[] = [
     title: 'Market & reference data',
     summary: 'Prices, NAVs, identifiers, filings and fundamentals.',
     items: [
-      { name: 'NSE', mono: 'NSE', role: 'Exchange data', detail: 'End-of-day bhavcopy prices, security masters mapping ISINs, and price history for the market scanner.' },
-      { name: 'BSE', mono: 'BSE', role: 'Exchange data', detail: 'Corporate announcements, filings and scrip codes for Indian listings.' },
-      { name: 'AMFI', mono: 'AMFI', role: 'Mutual fund NAVs', detail: 'Daily net asset values used to value Indian mutual fund holdings.' },
-      { name: 'Yahoo Finance', mono: 'YF', role: 'Market prices', detail: 'Prices and history for Indian and US listings, and a second source for dividends.' },
-      { name: 'OpenFIGI', mono: 'FIGI', role: 'Identifier resolution', detail: 'Maps securities to Financial Instrument Global Identifiers for the security master.' },
-      { name: 'Financial Modeling Prep', mono: 'FMP', role: 'Fundamentals & events', detail: 'Company fundamentals, and calendars of splits, dividends and symbol changes used in corporate-action detection.' },
-      { name: 'Finnhub', mono: 'FH', role: 'Fundamentals', detail: 'Company fundamentals, as an additional source alongside FMP.' },
+      { name: 'NSE', mono: 'NSE', role: 'Exchange data' },
+      { name: 'BSE', mono: 'BSE', role: 'Exchange data' },
+      { name: 'AMFI', mono: 'AMFI', role: 'Mutual fund NAVs' },
+      { name: 'Yahoo Finance', mono: 'YF', role: 'Market prices' },
+      { name: 'OpenFIGI', mono: 'FIGI', role: 'Identifier resolution' },
+      { name: 'Financial Modeling Prep', mono: 'FMP', role: 'Fundamentals & events' },
+      { name: 'Finnhub', mono: 'FH', role: 'Fundamentals' },
     ],
   },
   {
@@ -28,27 +28,26 @@ export const INTEGRATIONS: IntegrationGroup[] = [
     title: 'Broker connection',
     summary: 'Trades from the broker into the client ledger.',
     items: [
-      { name: 'Zerodha Kite', mono: 'KITE', role: 'Broker', detail: 'Connect a client’s Zerodha account through Kite Connect to bring trades into the ledger. Kite requires the account holder to sign in each trading day.' },
+      { name: 'Zerodha Kite', mono: 'KITE', role: 'Broker' },
     ],
   },
   {
     key: 'payments',
     title: 'Payments',
     summary: 'Billing for D-Profit itself.',
-    items: [{ name: 'Razorpay', mono: 'RZP', role: 'Subscription billing', detail: 'Processes payments for D-Profit platform seats. It is not used for client investment money.' }],
+    items: [{ name: 'Razorpay', mono: 'RZP', role: 'Subscription billing' }],
   },
 ];
 
-export function IntegrationGrid({ detailed = false }: { detailed?: boolean }) {
+export function IntegrationGrid() {
   return (
     <div className="grid gap-4 lg:grid-cols-12">
       {INTEGRATIONS.map((g) => (
         <section
           key={g.key}
-          id={detailed ? g.key : undefined}
           aria-labelledby={`int-${g.key}`}
           className={cn(
-            'scroll-mt-28 rounded-[16px] border p-6 sm:p-7',
+            'rounded-[16px] border p-6 sm:p-7',
             g.key === 'data' ? 'border-line bg-paper lg:col-span-12' : 'border-line bg-white lg:col-span-6',
           )}
         >
@@ -70,7 +69,6 @@ export function IntegrationGrid({ detailed = false }: { detailed?: boolean }) {
                 <div className="min-w-0">
                   <p className="font-semibold text-navy-900">{i.name}</p>
                   <p className="text-xs font-medium text-emerald-deep">{i.role}</p>
-                  {detailed && <p className="mt-2 text-sm leading-relaxed text-muted">{i.detail}</p>}
                 </div>
               </li>
             ))}

@@ -103,7 +103,6 @@ The public site lives in `src/app/(site)` and `src/components/site`. It ships in
 |---|---|
 | `/` | Home |
 | `/platform` and `/platform/*` | Platform overview, Portfolio management, Performance analytics, Corporate actions, Reporting, Market intelligence |
-| `/integrations` | Data, broker and payment integrations |
 | `/solutions/wealth-managers`, `/solutions/family-offices` | Audience pages |
 | `/about`, `/contact` | Company and the demo request form |
 | `/privacy`, `/terms` | Legal pages (draft: see below) |

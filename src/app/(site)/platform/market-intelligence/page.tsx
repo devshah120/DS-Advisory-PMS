@@ -34,9 +34,6 @@ export default function MarketIntelligencePage() {
             <ButtonLink href="/contact" size="lg" arrow>
               Request a Private Demo
             </ButtonLink>
-            <ButtonLink href="/integrations#data" variant="secondary" size="lg">
-              Data sources
-            </ButtonLink>
           </>
         }
         visual={
