@@ -125,7 +125,9 @@ export const marketScannerApi = {
 
   /** Starts a refresh of that market in the background, or joins the one running. Poll `refreshStatus`. */
   async refresh(market: Market): Promise<ScanRefreshStatus> {
-    return (await apiClient.getClient().post<ScanRefreshStatus>('/market-scanner/refresh', null, { params: param(market) })).data;
+    // No body: `null` would go out as the JSON text "null", which the API's
+    // strict JSON parser refuses with a 400 before the route is reached.
+    return (await apiClient.getClient().post<ScanRefreshStatus>('/market-scanner/refresh', undefined, { params: param(market) })).data;
   },
 
   async refreshStatus(market: Market): Promise<ScanRefreshStatus> {
