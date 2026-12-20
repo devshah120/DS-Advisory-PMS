@@ -197,3 +197,119 @@ input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 30px #ffffff inset !important;
   -webkit-text-fill-color: var(--text-primary) !important;
 }
+
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * Marketing site — src/app/(site)
+ *
+ * Every rule is scoped to the `.site` wrapper the (site) layout renders, and
+ * `:where()` keeps that scope at zero specificity, so utilities still win and
+ * nothing here can reach the application's screens.
+ * ────────────────────────────────────────────────────────────────────────── */
+@layer base {
+  html:has(.site) {
+    scroll-behavior: smooth;
+    scroll-padding-top: calc(4.25rem + 1.5rem);
+  }
+  :where(.site) {
+    --nav-h: 4.25rem;
+    /* The site's type and radius scale, in place of the application's. */
+    --font-sans: var(--font-inter), 'Inter', system-ui, sans-serif;
+    --radius-sm: 0.125rem;
+    --radius: 0.25rem;
+    --radius-lg: 0.5rem;
+    --radius-xl: 0.75rem;
+    @apply bg-paper font-sans text-copy antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    /* The application body sets tabular figures, which in Inter also widens
+       the hyphen ("D - Profit"). Prose uses proportional figures; data opts
+       back in with .num. */
+    font-variant-numeric: normal;
+    text-rendering: optimizeLegibility;
+  }
+  :where(.site) :where(h1, h2, h3, h4) {
+    @apply font-display text-navy-900;
+  }
+  :where(.site) ::selection {
+    background: #cfe7de;
+    color: #101b2d;
+  }
+  :where(.site) :focus-visible {
+    outline: 2px solid #16866a;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  :where(.site) :where(button, [role='button'], a, summary) {
+    touch-action: manipulation;
+  }
+}
+
+@layer components {
+  /* Grid items default to min-width:auto, so a wide table inside an
+     overflow-x-auto wrapper would stretch its column past the viewport. */
+  :where(.site) :where(.grid) > * {
+    min-width: 0;
+  }
+  :where(.site) .shell {
+    @apply mx-auto w-full max-w-site px-5 sm:px-8;
+  }
+  :where(.site) .eyebrow {
+    @apply inline-flex items-center gap-3 text-2xs font-semibold uppercase tracking-[0.18em] text-emerald-deep;
+  }
+  :where(.site) .eyebrow::before {
+    content: '';
+    @apply block h-px w-6 bg-current;
+  }
+  :where(.site) .eyebrow-dark {
+    @apply text-emerald-bright;
+  }
+  :where(.site) .lede {
+    @apply text-[1.0625rem] leading-[1.7] text-muted sm:text-lg;
+  }
+  :where(.site) .num {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
+  }
+  :where(.site) .site-card {
+    @apply rounded-card border border-line bg-white;
+  }
+  :where(.site) .rule-grid {
+    background-image: linear-gradient(to right, rgba(16, 27, 45, 0.05) 1px, transparent 1px);
+    background-size: calc(100% / 12) 100%;
+  }
+  :where(.site) .dot-grid-dark {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  :where(.site) .prose-legal h2 {
+    @apply mt-12 scroll-mt-28 text-xl font-bold tracking-tight;
+  }
+  :where(.site) .prose-legal h3 {
+    @apply mt-6 text-base font-semibold;
+  }
+  :where(.site) .prose-legal :where(p, li) {
+    @apply text-[0.975rem] leading-[1.75] text-copy/85;
+  }
+  :where(.site) .prose-legal p {
+    @apply mt-4;
+  }
+  :where(.site) .prose-legal ul {
+    @apply mt-4 list-disc space-y-2 pl-5 marker:text-muted-soft;
+  }
+  :where(.site) .prose-legal a {
+    @apply font-medium text-emerald-deep underline decoration-emerald/30 underline-offset-4 hover:decoration-emerald;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.site) {
+    scroll-behavior: auto;
+  }
+  :where(.site) *,
+  :where(.site) *::before,
+  :where(.site) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

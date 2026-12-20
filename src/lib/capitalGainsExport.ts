@@ -319,7 +319,7 @@ function schedule112ASheet(wb: ExcelJS.Workbook, report: CapitalGainsReport): vo
       i,
     );
     if (r.fmvRequired) {
-      sheet.getCell(i + 2, 8).note = `Acquired ${fmtDay(r.acquiredOn)}: enter the 31-Jan-2018 FMV in Atlas and re-export.`;
+      sheet.getCell(i + 2, 8).note = `Acquired ${fmtDay(r.acquiredOn)}: enter the 31-Jan-2018 FMV in D-Profit and re-export.`;
     }
   });
 }
