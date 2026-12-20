@@ -36,12 +36,25 @@ import { MutualFundImportModal } from '@/components/holdings/MutualFundImportMod
 import { AssetSummaryStrip } from '@/components/holdings/AssetSummaryStrip';
 import { StockTearSheetDrawer, type TearSheetSubject } from '@/components/tradingview/StockTearSheetDrawer';
 import {
+  AllocationBasisToggle,
   GroupedHoldingsTable,
   HoldingsLayout,
   HoldingsLayoutToggle,
   SleevePill,
+  useAllocationBasis,
   type GroupedHoldingRow,
 } from '@/components/holdings/GroupedHoldingsTable';
+import { AssetClassSummary } from '@/components/holdings/AssetClassSummary';
+import {
+  assetClassOf,
+  classValues,
+  formatWeight,
+  shareOf,
+  totalOf,
+  weightsByBasis,
+  type AssetClass,
+  type ClassValues,
+} from '@/lib/allocation';
 import { AssetScopeSelect, useAssetScope } from '@/components/layout/AssetScopeContext';
 import { ASSET_SCOPE_LABEL, holdingCode, holdingName, inAssetScope, sleeveTotals } from '@/lib/asset-class';
 import {
@@ -99,8 +112,12 @@ interface SymbolRow {
   totalPnL: number;
   changePercent: number;
   accounts: number;
-  /** Share of the scoped book's market value, 0–100 — the flat list sorts on it. */
+  /**
+   * Allocation, 0–100, per the toolbar's basis: a share of the symbol's own
+   * asset class (Within Sleeve) or of the whole portfolio, cash included.
+   */
   allocPercent: number;
+  assetClass: AssetClass;
   priceFetchFailed: boolean;
   pricingMode?: PricingMode;
 }
@@ -175,6 +192,8 @@ interface ClientPositionRow {
   /** No live quote on this read — carried into the pre-export check. */
   priceFetchFailed?: boolean;
   pricingMode?: PricingMode;
+  /** From the holding's security master category; the export groups and weighs by it. */
+  assetClass?: AssetClass;
 }
 
 /**
@@ -425,8 +444,20 @@ function clientPositionRowsFor(
         allocPercent: total ? (currentValue / total) * 100 : 0,
         priceFetchFailed: h.priceFetchFailed,
         pricingMode: h.pricingMode,
+        assetClass: assetClassOf({
+          symbol: h.ticker,
+          name: h.company,
+          sector: h.sector,
+          assetCategory: h.assetCategory,
+          instrumentType: h.instrumentType,
+        }),
       };
     });
+}
+
+/** A book's value per asset class, cash in CASH: what a selection export's sleeves divide by. */
+function bookClassValues(rows: ClientPositionRow[], cash: number): ClassValues {
+  return classValues(rows, (r) => ({ assetClass: r.assetClass ?? assetClassOf({ symbol: r.symbol, name: r.name, sector: r.sector }), value: r.currentValue }), cash);
 }
 
 /**
@@ -464,9 +495,37 @@ export default function HoldingsPage() {
     () => (scope === 'ALL' ? allHoldings : allHoldings.filter((h) => inAssetScope(h.ticker, scope))),
     [allHoldings, scope],
   );
-  /** Grouped (Equities, then Mutual Funds, with subtotals) or one flat list. */
+  /** Grouped (one section per asset class, with subtotals) or one flat list. */
   const [layout, setLayout] = useState<HoldingsLayout>('grouped');
   const grouped = scope === 'ALL' && layout === 'grouped';
+  /** Allocation as a share of each position's own asset class (default) or of the whole portfolio. */
+  const [basis, setBasis] = useAllocationBasis();
+  const allocHeader = basis === 'sleeve' ? '% of Sleeve' : '% of Total';
+  /**
+   * Each held symbol's asset class, from the security master's category on
+   * the holding row (or what its Cap/Type, sector and name imply). Read from
+   * the WHOLE book so the family drawer, whose merged positions carry no
+   * category of their own, classifies a symbol the same way.
+   */
+  const classOfTicker = useMemo(() => {
+    const map = new Map<string, AssetClass>();
+    for (const h of allHoldings) {
+      if (map.has(h.ticker)) continue;
+      map.set(
+        h.ticker,
+        assetClassOf({
+          symbol: h.ticker,
+          name: h.company,
+          sector: h.sector,
+          assetCategory: h.assetCategory,
+          instrumentType: h.instrumentType,
+        }),
+      );
+    }
+    return map;
+  }, [allHoldings]);
+  const classOf = (ticker: string, name?: string, sector?: string): AssetClass =>
+    classOfTicker.get(ticker) ?? assetClassOf({ symbol: ticker, name, sector });
   /**
    * The full client roster. /holdings alone cannot answer "who does NOT own
    * this" — a client with no position in a symbol contributes no row to it, and
@@ -843,13 +902,17 @@ export default function HoldingsPage() {
         scope === 'ALL' ? p.portfolioWeight : sleeveValue > 0 ? (p.marketValue / sleeveValue) * 100 : 0,
       accounts: p.accounts,
       priceFetchFailed: p.priceFetchFailed,
+      assetClass: familyClassOf(p),
     }));
 
     const familyName = scopedName(activeFamily.familyName);
     const cash = scope === 'ALL' ? familyAggregate.totals.cashBalance : 0;
+    // A search in the table hands over a subset: its sleeves divide by the
+    // household's full class values, as % of Total divides by the full book.
+    const fullClasses = familyClassValues ?? undefined;
     await hygiene.guard(exportRows, async (marketCaps) => {
       try {
-        await downloadFamilyHoldingsWorkbook(familyName, exportRows, cash, { marketCaps });
+        await downloadFamilyHoldingsWorkbook(familyName, exportRows, cash, { marketCaps, classValues: fullClasses });
         toast({
           tone: 'success',
           title: 'Family portfolio exported',
@@ -876,12 +939,18 @@ export default function HoldingsPage() {
         : rows.map((r) => ({ ...r, allocPercent: sleeveValue > 0 ? (r.currentValue / sleeveValue) * 100 : 0 }));
     const clientName = scopedName(activeClient.clientName);
     const cash = scope === 'ALL' ? activeClient.cashBalance : 0;
+    const fullClasses = bookClassValues(clientPositions, cash);
     void hygiene.guard(out, (marketCaps) =>
-      downloadClientHoldingsWorkbook(clientName, out, cash, { marketCaps })
+      downloadClientHoldingsWorkbook(clientName, out, cash, { marketCaps, classValues: fullClasses })
         .then(() => toast({ tone: 'success', title: 'Exported', description: `${rows.length} rows downloaded` }))
         .catch(() => toast({ tone: 'error', title: 'Export failed' })),
     );
   }
+
+  /** Idle cash across every client in the book: the Cash sleeve's balance line. */
+  const bookCash = useMemo(() => allClients.reduce((s, c) => s + (Number(c.cashBalance) || 0), 0), [allClients]);
+  /** Cash belongs to the whole book, so a one-vehicle Asset View carries none. */
+  const viewCash = scope === 'ALL' ? bookCash : 0;
 
   const symbolRows: SymbolRow[] = useMemo(() => {
     const map = new Map<string, SymbolRow>();
@@ -899,6 +968,7 @@ export default function HoldingsPage() {
           changePercent: ((h.currentPrice - h.averageCost) / h.averageCost) * 100,
           accounts: 0,
           allocPercent: 0,
+          assetClass: classOf(h.ticker, h.company, h.sector),
           priceFetchFailed: false,
           pricingMode: h.pricingMode,
         };
@@ -910,15 +980,26 @@ export default function HoldingsPage() {
       map.set(h.ticker, cur);
     });
     const rows = [...map.values()];
-    const bookValue = rows.reduce((s, r) => s + r.totalMarketValue, 0);
-    for (const r of rows) r.allocPercent = bookValue > 0 ? (r.totalMarketValue / bookValue) * 100 : 0;
+    const sleeves = classValues(rows, (r) => ({ assetClass: r.assetClass, value: r.totalMarketValue }), viewCash);
+    const whole = totalOf(sleeves);
+    for (const r of rows) {
+      r.allocPercent = basis === 'sleeve' ? shareOf(r.totalMarketValue, sleeves[r.assetClass]) : shareOf(r.totalMarketValue, whole);
+    }
     // The Indian book is discussed by company name — a manager says "Finolex
     // Cables", not "FINCABLES.NS" — so it reads as an alphabetical roster of
     // names. The US book stays ordered by conviction (largest position first).
     return market === 'INDIA'
       ? rows.sort((a, b) => (a.company ?? '').localeCompare(b.company ?? '', 'en-IN'))
       : rows.sort((a, b) => b.totalMarketValue - a.totalMarketValue);
-  }, [holdings, market]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- classOf reads classOfTicker
+  }, [holdings, market, basis, viewCash, classOfTicker]);
+
+  /** Tier 1: the viewed book by asset class, cash in the Cash class. */
+  const pageClassValues: ClassValues = useMemo(
+    () => classValues(holdings, (h) => ({ assetClass: classOf(h.ticker, h.company, h.sector), value: h.marketValue }), viewCash),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- classOf reads classOfTicker
+    [holdings, viewCash, classOfTicker],
+  );
 
   const clientRows: ClientRow[] = useMemo(() => {
     const map = new Map<string, ClientRow>();
@@ -1037,12 +1118,23 @@ export default function HoldingsPage() {
     () => sleeveTotals(allHoldings, (h) => ({ ticker: h.ticker, value: h.marketValue, cost: h.marketValue - h.unrealizedPnL })),
     [allHoldings],
   );
-  const bookCash = useMemo(() => allClients.reduce((s, c) => s + (Number(c.cashBalance) || 0), 0), [allClients]);
 
+  /**
+   * The Equity sleeve: what the sector table and its drill-down cover. Bonds,
+   * commodities and cash have no equity sector, and counting them would
+   * dilute every sector's weight.
+   */
+  const equityHoldings = useMemo(
+    () => holdings.filter((h) => classOf(h.ticker, h.company, h.sector) === 'EQUITY'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- classOf reads classOfTicker
+    [holdings, classOfTicker],
+  );
+
+  /** Equity Sector Allocation: each sector as a share of the Equity sleeve, summing to 100%. */
   const sectorRows: SectorRow[] = useMemo(() => {
-    const total = holdings.reduce((s, h) => s + h.marketValue, 0);
+    const total = equityHoldings.reduce((s, h) => s + h.marketValue, 0);
     const map = new Map<string, SectorRow>();
-    holdings.forEach((h) => {
+    equityHoldings.forEach((h) => {
       const sector = h.sector || 'Uncategorized';
       const cur =
         map.get(sector) ??
@@ -1061,7 +1153,7 @@ export default function HoldingsPage() {
     return [...map.values()]
       .map((r) => ({ ...r, weight: total ? (r.marketValue / total) * 100 : 0 }))
       .sort((a, b) => b.marketValue - a.marketValue);
-  }, [holdings]);
+  }, [equityHoldings]);
 
   /**
    * The unclassified bucket, if the book still has one.
@@ -1103,11 +1195,12 @@ export default function HoldingsPage() {
     }
     const book = holdings.filter((h) => h.clientId === own.clientId);
     const kept = new Set(book.filter(keep).map((h) => h.id));
-    const rows = clientPositionRowsFor(book, own.clientName, own.cashBalance)
-      .filter((r) => kept.has(r.id))
-      .map((r, i) => ({ ...r, srNo: i + 1 }));
+    const all = clientPositionRowsFor(book, own.clientName, own.cashBalance);
+    const rows = all.filter((r) => kept.has(r.id)).map((r, i) => ({ ...r, srNo: i + 1 }));
     try {
-      await downloadClientHoldingsWorkbook(own.clientName, rows, own.cashBalance);
+      await downloadClientHoldingsWorkbook(own.clientName, rows, own.cashBalance, {
+        classValues: bookClassValues(all, own.cashBalance),
+      });
       toast({ tone: 'success', title: 'Exported', description: `${rows.length} positions downloaded` });
     } catch {
       toast({ tone: 'error', title: 'Export failed' });
@@ -1233,6 +1326,77 @@ export default function HoldingsPage() {
     return Math.abs(lotTotals.netQuantity - activeLotPosition.quantity) > 1e-6;
   }, [activeLotPosition, lotsLoading, lotsError, lots.length, lotTotals.netQuantity]);
 
+  /** Tier 1 for the open client: their book by asset class, cash in the Cash class. */
+  const clientClassValues: ClassValues = useMemo(
+    () =>
+      classValues(
+        clientPositions,
+        (r) => ({ assetClass: classOf(r.symbol, r.name, r.sector), value: r.currentValue }),
+        scope === 'ALL' ? activeClient?.cashBalance ?? 0 : 0,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- classOf reads classOfTicker
+    [clientPositions, activeClient, scope, classOfTicker],
+  );
+
+  /**
+   * The open client's positions for the one-vehicle list, the allocation
+   * column per the toolbar's basis. The drill-down rows themselves keep their
+   * whole-book weight, which the export reads.
+   */
+  const clientPositionsShown: ClientPositionRow[] = useMemo(() => {
+    const weights = weightsByBasis(
+      clientPositions,
+      (r) => ({ assetClass: classOf(r.symbol, r.name, r.sector), value: r.currentValue }),
+      0,
+      basis,
+    );
+    return clientPositions.map((r, i) => ({ ...r, allocPercent: weights[i] }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- classOf reads classOfTicker
+  }, [clientPositions, basis, classOfTicker]);
+
+  /** The household's merged positions with each one's asset class. */
+  const familyClassOf = (p: FamilyPosition) => classOf(p.ticker, p.company, p.sector);
+
+  /** Tier 1 for the open household, cash in the Cash class. */
+  const familyClassValues: ClassValues | null = useMemo(() => {
+    if (!familyAggregate) return null;
+    return classValues(
+      familyAggregate.positions.filter((p) => inAssetScope(p.ticker, scope)),
+      (p) => ({ assetClass: familyClassOf(p), value: p.marketValue }),
+      scope === 'ALL' ? familyAggregate.totals.cashBalance : 0,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- familyClassOf reads classOfTicker
+  }, [familyAggregate, scope, classOfTicker]);
+
+  /**
+   * The household's Equity Sector Allocation: equities only, each sector a
+   * share of the Equity sleeve. Computed here rather than read from the
+   * server's sectorAllocation, which weighs every position.
+   */
+  const familyEquitySectors = useMemo(() => {
+    if (!familyAggregate) return [];
+    const equities = familyAggregate.positions.filter((p) => familyClassOf(p) === 'EQUITY');
+    const total = equities.reduce((s, p) => s + p.marketValue, 0);
+    const bySector = new Map<string, number>();
+    for (const p of equities) {
+      const sector = p.sector || 'Unclassified';
+      bySector.set(sector, (bySector.get(sector) ?? 0) + p.marketValue);
+    }
+    return [...bySector.entries()]
+      .map(([sector, marketValue]) => ({ sector, marketValue, weight: shareOf(marketValue, total) }))
+      .sort((a, b) => b.marketValue - a.marketValue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- familyClassOf reads classOfTicker
+  }, [familyAggregate, classOfTicker]);
+
+  /** The household's one-vehicle list, its allocation column per the toolbar's basis. */
+  const familyPositionsShown: FamilyPosition[] = useMemo(() => {
+    if (!familyAggregate) return [];
+    const rows = familyAggregate.positions.filter((p) => inAssetScope(p.ticker, scope));
+    const weights = weightsByBasis(rows, (p) => ({ assetClass: familyClassOf(p), value: p.marketValue }), 0, basis);
+    return rows.map((p, i) => ({ ...p, weight: weights[i] }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- familyClassOf reads classOfTicker
+  }, [familyAggregate, scope, basis, classOfTicker]);
+
   const clientTotals = useMemo(
     () =>
       clientPositions.reduce(
@@ -1251,7 +1415,7 @@ export default function HoldingsPage() {
     if (!activeSector) return [];
     // Match the same fallback the sector rollup uses, so an unlabelled
     // position opens under "Uncategorized" instead of vanishing.
-    const inSector = holdings.filter(
+    const inSector = equityHoldings.filter(
       (h) => (h.sector || 'Uncategorized') === activeSector.sector
     );
     const total = inSector.reduce((s, h) => s + h.quantity * h.currentPrice, 0);
@@ -1282,7 +1446,7 @@ export default function HoldingsPage() {
           allocPercent: total ? (currentValue / total) * 100 : 0,
         };
       });
-  }, [holdings, activeSector]);
+  }, [equityHoldings, activeSector]);
 
   const sectorTotals = useMemo(
     () =>
@@ -1444,10 +1608,10 @@ export default function HoldingsPage() {
     { key: 'accounts', header: 'Accounts', accessor: (r) => r.accounts, align: 'center', defaultHidden: true },
     {
       key: 'allocPercent',
-      header: '% Alloc',
+      header: allocHeader,
       accessor: (r) => r.allocPercent,
       align: 'right',
-      render: (r) => <span className="tabular-nums">{r.allocPercent.toFixed(2)}%</span>,
+      render: (r) => <span className="tabular-nums">{formatWeight(r.allocPercent)}</span>,
     },
     {
       key: 'changePercent',
@@ -1691,7 +1855,7 @@ export default function HoldingsPage() {
     },
     {
       key: 'weight',
-      header: '%Alloc',
+      header: allocHeader,
       accessor: (r) => r.weight,
       align: 'right',
       render: (r) => (
@@ -1699,7 +1863,7 @@ export default function HoldingsPage() {
           <div className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-3">
             <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(r.weight, 100)}%` }} />
           </div>
-          <span className="w-12 text-right tabular-nums text-ink-secondary">{formatPct(r.weight)}</span>
+          <span className="w-12 text-right tabular-nums text-ink-secondary">{formatWeight(r.weight)}</span>
         </div>
       ),
     },
@@ -1915,7 +2079,7 @@ export default function HoldingsPage() {
     },
     {
       key: 'allocPercent',
-      header: '%Alloc',
+      header: allocHeader,
       accessor: (r) => r.allocPercent,
       align: 'right',
       render: (r) => (
@@ -1923,7 +2087,7 @@ export default function HoldingsPage() {
           <div className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-3">
             <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(r.allocPercent, 100)}%` }} />
           </div>
-          <span className="w-12 text-right tabular-nums text-ink-secondary">{formatPct(r.allocPercent)}</span>
+          <span className="w-12 text-right tabular-nums text-ink-secondary">{formatWeight(r.allocPercent)}</span>
         </div>
       ),
     },
@@ -2069,7 +2233,7 @@ export default function HoldingsPage() {
           <div className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-3">
             <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(r.allocPercent, 100)}%` }} />
           </div>
-          <span className="w-12 text-right tabular-nums text-ink-secondary">{formatPct(r.allocPercent)}</span>
+          <span className="w-12 text-right tabular-nums text-ink-secondary">{formatWeight(r.allocPercent)}</span>
         </div>
       ),
     },
@@ -2165,7 +2329,7 @@ export default function HoldingsPage() {
           <div className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-3">
             <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(r.allocPercent, 100)}%` }} />
           </div>
-          <span className="w-12 text-right tabular-nums text-ink-secondary">{formatPct(r.allocPercent)}</span>
+          <span className="w-12 text-right tabular-nums text-ink-secondary">{formatWeight(r.allocPercent)}</span>
         </div>
       ),
     },
@@ -2233,21 +2397,21 @@ export default function HoldingsPage() {
       ),
     },
     { key: 'positions', header: 'Positions', accessor: (r) => r.positions, align: 'center' },
+    { key: 'marketValue', header: 'Value', accessor: (r) => r.marketValue, align: 'right', render: (r) => <span className="font-semibold">{formatCurrency(r.marketValue, currency)}</span> },
     {
       key: 'weight',
-      header: 'Weight',
+      header: '% of Equity',
       accessor: (r) => r.weight,
       align: 'right',
       render: (r) => (
         <div className="flex items-center justify-end gap-2">
           <div className="h-1.5 w-20 overflow-hidden rounded-full bg-surface-3">
-            <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(r.weight, 100)}%` }} />
+            <div className="h-full rounded-full bg-[#1B365D]" style={{ width: `${Math.min(r.weight, 100)}%` }} />
           </div>
-          <span className="w-12 text-right tabular-nums text-ink-secondary">{formatPct(r.weight)}</span>
+          <span className="w-14 text-right tabular-nums text-ink-secondary">{formatWeight(r.weight)}</span>
         </div>
       ),
     },
-    { key: 'marketValue', header: 'Market Value', accessor: (r) => r.marketValue, align: 'right', render: (r) => <span className="font-semibold">{formatCurrency(r.marketValue, currency)}</span> },
     {
       key: 'pnl',
       header: 'P&L',
@@ -2433,6 +2597,11 @@ export default function HoldingsPage() {
           />
         )}
 
+        {/* Tier 1: every asset class against the whole portfolio (100%). */}
+        {!loading && totalOf(pageClassValues) > 0 && (
+          <AssetClassSummary values={pageClassValues} currency={currency} className="lg:max-w-2xl" />
+        )}
+
         {/* Summary */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <SummaryTile icon={<Wallet className="h-4 w-4" />} label="Total Market Value" value={formatCompactCurrency(totalMv, currency)} />
@@ -2464,7 +2633,12 @@ export default function HoldingsPage() {
             value={view}
             onChange={(v) => setView(v as typeof view)}
           />
-          {scope === 'ALL' && view === 'symbols' && <HoldingsLayoutToggle value={layout} onChange={setLayout} />}
+          {view === 'symbols' && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <AllocationBasisToggle value={basis} onChange={setBasis} />
+              {scope === 'ALL' && <HoldingsLayoutToggle value={layout} onChange={setLayout} />}
+            </div>
+          )}
         </div>
 
         {/* Tables */}
@@ -2478,6 +2652,7 @@ export default function HoldingsPage() {
                   symbol: r.symbol,
                   name: r.company,
                   detail: `${r.accounts} account${r.accounts === 1 ? '' : 's'}`,
+                  assetClass: r.assetClass,
                   quantity: r.totalQuantity,
                   avgCost: r.totalQuantity ? cost / r.totalQuantity : 0,
                   costBasis: cost,
@@ -2490,6 +2665,8 @@ export default function HoldingsPage() {
             )}
             currency={currency}
             layout="grouped"
+            basis={basis}
+            cash={viewCash}
             onRowClick={(key) => {
               const row = symbolRows.find((r) => r.symbol === key);
               if (row) openSymbolSheet(row);
@@ -2590,8 +2767,14 @@ export default function HoldingsPage() {
             {/* Automatic classification for Miscellaneous and unclassified
                 symbols (fund rules, then Yahoo, then NSE). Desk only: a client
                 login cannot write to the securities master. */}
-            {!isClientLogin && (
-              <div className="mb-3 flex justify-end">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 className="text-[13px] font-semibold text-ink">Equity Sector Allocation</h3>
+                <p className="text-2xs text-ink-tertiary">
+                  % of Equity: equities only, summing to 100%. Fixed income, commodities and cash are excluded.
+                </p>
+              </div>
+              {!isClientLogin && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -2602,8 +2785,8 @@ export default function HoldingsPage() {
                 >
                   Re-classify Unmapped
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
             {/* The prompt to clear the bucket, shown only while one exists.
                 An unclassified wedge is not a finding about the portfolio, it
                 is unfinished data entry — so it is surfaced as a task with the
@@ -2615,7 +2798,7 @@ export default function HoldingsPage() {
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                   <p className="text-[13px] leading-relaxed text-amber-900">
                     <span className="font-semibold">
-                      {formatPct(unclassifiedRow.weight)} of the book has no sector
+                      {formatWeight(unclassifiedRow.weight)} of the equity sleeve has no sector
                     </span>{' '}
                     — {unclassifiedRow.positions} position
                     {unclassifiedRow.positions === 1 ? '' : 's'} worth{' '}
@@ -2764,29 +2947,34 @@ export default function HoldingsPage() {
                   </div>
                 </Card>
 
-                {/* Combined sector allocation */}
-                {familyAggregate.sectorAllocation.length > 0 && (
+                {/* Tier 1: the household by asset class (100% of the portfolio). */}
+                {familyClassValues && totalOf(familyClassValues) > 0 && (
+                  <AssetClassSummary values={familyClassValues} currency={currency} />
+                )}
+
+                {/* Combined sector allocation: equities only, % of Equity */}
+                {familyEquitySectors.length > 0 && (
                   <Card padding="md">
                     <p className="mb-3 text-[13px] font-semibold text-ink">
-                      Sector Allocation
+                      Equity Sector Allocation
                       <span className="ml-2 text-2xs font-normal text-ink-tertiary">
-                        across the combined household portfolio
+                        % of Equity across the combined household portfolio
                       </span>
                     </p>
                     <div className="space-y-2.5">
-                      {familyAggregate.sectorAllocation.map((s) => (
+                      {familyEquitySectors.map((s) => (
                         <div key={s.sector} className="flex items-center gap-3">
                           <span className="w-24 shrink-0 truncate text-2xs text-ink-secondary sm:w-40">
                             {s.sector}
                           </span>
                           <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3">
                             <div
-                              className="h-full rounded-full bg-brand"
+                              className="h-full rounded-full bg-[#1B365D]"
                               style={{ width: `${Math.min(100, s.weight)}%` }}
                             />
                           </div>
                           <span className="w-16 shrink-0 text-right text-2xs tabular-nums text-ink-secondary">
-                            {formatPct(s.weight)}
+                            {formatWeight(s.weight)}
                           </span>
                           <span className="w-28 shrink-0 text-right text-2xs tabular-nums text-ink-tertiary">
                             {formatCompactCurrency(s.marketValue, currency)}
@@ -2828,8 +3016,10 @@ export default function HoldingsPage() {
 
                 {/* Merged positions — grouped by asset class on the whole
                     book, or the selected sleeve alone. */}
-                {scope === 'ALL' && (
-                  <div className="flex items-center justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <AllocationBasisToggle value={basis} onChange={setBasis} />
+                  {scope === 'ALL' && (
+                  <>
                     <HoldingsLayoutToggle value={layout} onChange={setLayout} />
                     <Button
                       size="sm"
@@ -2839,8 +3029,9 @@ export default function HoldingsPage() {
                     >
                       Export
                     </Button>
-                  </div>
-                )}
+                  </>
+                  )}
+                </div>
                 {scope === 'ALL' && (
                   <GroupedHoldingsTable
                     rows={familyAggregate.positions.map(
@@ -2849,6 +3040,7 @@ export default function HoldingsPage() {
                         symbol: p.ticker,
                         name: p.company,
                         detail: `${p.accounts} account${p.accounts === 1 ? '' : 's'}`,
+                        assetClass: familyClassOf(p),
                         quantity: p.quantity,
                         avgCost: p.averageCost,
                         costBasis: p.costBasis,
@@ -2859,6 +3051,7 @@ export default function HoldingsPage() {
                     )}
                     currency={currency}
                     layout={layout}
+                    basis={basis}
                     cash={familyAggregate.totals.cashBalance}
                     onRowClick={(key) => {
                       const p = familyAggregate.positions.find((x) => x.ticker === key);
@@ -2870,7 +3063,7 @@ export default function HoldingsPage() {
                 {scope !== 'ALL' && (
                 <DataTable
                   columns={familyPositionColumns}
-                  data={familyAggregate.positions.filter((p) => inAssetScope(p.ticker, scope))}
+                  data={familyPositionsShown}
                   rowKey={(r) => r.ticker}
                   onRowClick={openFamilySheet}
                   searchPlaceholder="Search the family's positions…"
@@ -2967,19 +3160,25 @@ export default function HoldingsPage() {
               </div>
             </div>
 
-            {scope === 'ALL' && (
-              <div className="flex items-center justify-end gap-2">
-                <HoldingsLayoutToggle value={layout} onChange={setLayout} />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  leftIcon={<Download className="h-3.5 w-3.5" />}
-                  onClick={() => exportClientPositions(clientPositions)}
-                >
-                  Export
-                </Button>
-              </div>
-            )}
+            {/* Tier 1: the client's book by asset class (100% of the portfolio). */}
+            {totalOf(clientClassValues) > 0 && <AssetClassSummary values={clientClassValues} currency={currency} />}
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <AllocationBasisToggle value={basis} onChange={setBasis} />
+              {scope === 'ALL' && (
+                <>
+                  <HoldingsLayoutToggle value={layout} onChange={setLayout} />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    leftIcon={<Download className="h-3.5 w-3.5" />}
+                    onClick={() => exportClientPositions(clientPositions)}
+                  >
+                    Export
+                  </Button>
+                </>
+              )}
+            </div>
 
             {scope === 'ALL' && (
               <GroupedHoldingsTable
@@ -2988,6 +3187,7 @@ export default function HoldingsPage() {
                     key: r.id,
                     symbol: r.symbol,
                     name: r.name,
+                    assetClass: classOf(r.symbol, r.name, r.sector),
                     quantity: r.quantity,
                     avgCost: r.averageCostBasis,
                     costBasis: r.costBasisTotal,
@@ -2999,6 +3199,7 @@ export default function HoldingsPage() {
                 )}
                 currency={currency}
                 layout={layout}
+                basis={basis}
                 cash={activeClient.cashBalance}
                 onRowClick={(key) => {
                   const row = clientPositions.find((r) => r.id === key);
@@ -3016,7 +3217,7 @@ export default function HoldingsPage() {
             <DataTable
               columns={clientPositionColumns}
               onRowClick={openPositionSheet}
-              data={clientPositions}
+              data={clientPositionsShown}
               rowKey={(r) => r.id}
               pageSize={20}
               searchPlaceholder="Search symbols or names…"
@@ -3234,7 +3435,7 @@ export default function HoldingsPage() {
           activeSector
             ? `${sectorPositions.length} position${sectorPositions.length === 1 ? '' : 's'} · ${formatCurrency(
                 sectorTotals.currentValue
-              , currency)} current value · ${formatPct(activeSector.weight)} of book`
+              , currency)} current value · ${formatWeight(activeSector.weight)} of equity`
             : ''
         }
         width={1180}

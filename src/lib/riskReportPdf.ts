@@ -25,6 +25,17 @@ import {
   holdingCell,
 } from './pdfChrome';
 import { holdingName } from './asset-class';
+import {
+  ASSET_CLASS_LABEL,
+  SECTION_ORDER,
+  assetClassOf,
+  classSummary,
+  classValues,
+  formatWeight,
+  totalOf,
+  type AssetClass,
+  type ClassValues,
+} from './allocation';
 
 /**
  * The Risk & Exposure Report.
@@ -62,7 +73,21 @@ export interface RiskPosition {
   plPercent: number;
   /** No live quote when the book was read; checked before the report is written, never printed. */
   priceFetchFailed?: boolean;
+  /**
+   * The security master's asset class, where the loader had it. Absent, it is
+   * inferred from the name and sector (allocation.ts `assetClassOf`).
+   */
+  assetClass?: AssetClass;
 }
+
+/** A position as the analysis returns it: classified and weighted both ways. */
+export type WeightedPosition = RiskPosition & {
+  assetClass: AssetClass;
+  /** Share of its own asset class (the Within Sleeve basis), 0–1. */
+  weight: number;
+  /** Share of the whole portfolio, cash included, 0–1. */
+  portfolioWeight: number;
+};
 
 export interface RiskReportInput {
   subject: string;
@@ -102,8 +127,15 @@ interface RiskFinding {
 export interface RiskAnalysis {
   portfolioValue: number;
   investedValue: number;
+  /** Tier 1: value per asset class, the cash balance in CASH. */
+  classValues: ClassValues;
+  /** The Equity sleeve's value: what equity weights, sectors and limits divide by. */
+  equityValue: number;
+  /** Cash and cash equivalents (money-market funds) as a share of the whole portfolio. */
   cashWeight: number;
   positionCount: number;
+  /** Equity positions: the names the concentration measures read. */
+  equityCount: number;
   sectorCount: number;
   /** Sum of squared weights — 1 is a single name, 1/n is perfectly even. */
   herfindahl: number;
@@ -116,8 +148,10 @@ export interface RiskAnalysis {
   topFiveWeight: number;
   largest: { label: string; weight: number } | null;
   largestSector: { label: string; weight: number } | null;
+  /** Equity sectors only, each a share of the Equity sleeve. */
   sectors: Array<{ label: string; value: number; weight: number; positions: number }>;
-  positions: Array<RiskPosition & { weight: number }>;
+  /** Every position, by asset class (Equity first), then largest weight in its sleeve. */
+  positions: WeightedPosition[];
   findings: RiskFinding[];
   /** 0–100. Higher is safer. See `scoreOf` for what it does and does not mean. */
   score: number;
@@ -138,17 +172,31 @@ export function analyseRisk(input: RiskReportInput): RiskAnalysis {
   const investedValue = positions.reduce((s, p) => s + p.currentValue, 0);
   const portfolioValue = investedValue + cashBalance;
 
-  // Weights are against the WHOLE portfolio including cash, not just the
-  // invested part. A book that is 40% cash and holds one stock at 60% is
-  // concentrated in that stock by 60%, and rebasing to the invested total
-  // would report it as 100% and overstate the risk just as badly as ignoring
-  // cash understates it.
-  const weighted = positions
-    .map((p) => ({ ...p, weight: portfolioValue > 0 ? p.currentValue / portfolioValue : 0 }))
-    .sort((a, b) => b.weight - a.weight);
+  // Two tiers. Each asset class is a share of the WHOLE portfolio, cash
+  // included; each position a share of its OWN asset class, so an equity's
+  // weight is never diluted by the bonds, gold or cash held beside it. The
+  // concentration measures, sectors and limits read the Equity sleeve.
+  const classified = positions.map((p) => ({
+    ...p,
+    assetClass: p.assetClass ?? assetClassOf({ symbol: p.ticker ?? p.symbol, name: p.name, sector: p.sector }),
+  }));
+  const sleeves = classValues(classified, (p) => ({ assetClass: p.assetClass, value: p.currentValue }), cashBalance);
+  const share = (v: number, whole: number) => (whole > 0 ? v / whole : 0);
+
+  const rank = new Map(SECTION_ORDER.map((c, i) => [c, i]));
+  const weighted: WeightedPosition[] = classified
+    .map((p) => ({
+      ...p,
+      weight: share(p.currentValue, sleeves[p.assetClass]),
+      portfolioWeight: share(p.currentValue, portfolioValue),
+    }))
+    .sort((a, b) => (rank.get(a.assetClass) ?? 0) - (rank.get(b.assetClass) ?? 0) || b.weight - a.weight);
+
+  const equities = weighted.filter((p) => p.assetClass === 'EQUITY');
+  const equityValue = sleeves.EQUITY;
 
   const sectorMap = new Map<string, { value: number; positions: number }>();
-  for (const p of positions) {
+  for (const p of equities) {
     const key = p.sector || 'Unclassified';
     const cur = sectorMap.get(key) ?? { value: 0, positions: 0 };
     sectorMap.set(key, { value: cur.value + p.currentValue, positions: cur.positions + 1 });
@@ -159,16 +207,16 @@ export function analyseRisk(input: RiskReportInput): RiskAnalysis {
       label,
       value: s.value,
       positions: s.positions,
-      weight: portfolioValue > 0 ? s.value / portfolioValue : 0,
+      weight: share(s.value, equityValue),
     }))
     .sort((a, b) => b.weight - a.weight);
 
-  const herfindahl = weighted.reduce((s, p) => s + p.weight * p.weight, 0);
-  const topFiveWeight = weighted.slice(0, 5).reduce((s, p) => s + p.weight, 0);
-  const cashWeight = portfolioValue > 0 ? cashBalance / portfolioValue : 0;
+  const herfindahl = equities.reduce((s, p) => s + p.weight * p.weight, 0);
+  const topFiveWeight = equities.slice(0, 5).reduce((s, p) => s + p.weight, 0);
+  const cashWeight = share(sleeves.CASH, totalOf(sleeves));
 
-  const largest = weighted.length
-    ? { label: holdingName(weighted[0].symbol, weighted[0].name), weight: weighted[0].weight }
+  const largest = equities.length
+    ? { label: holdingName(equities[0].symbol, equities[0].name), weight: equities[0].weight }
     : null;
   const largestSector = sectors.length
     ? { label: sectors[0].label, weight: sectors[0].weight }
@@ -179,7 +227,7 @@ export function analyseRisk(input: RiskReportInput): RiskAnalysis {
     largestSector,
     topFiveWeight,
     cashWeight,
-    positionCount: positions.length,
+    positionCount: equities.length,
     sectorCount: sectors.length,
   });
 
@@ -188,8 +236,11 @@ export function analyseRisk(input: RiskReportInput): RiskAnalysis {
   return {
     portfolioValue,
     investedValue,
+    classValues: sleeves,
+    equityValue,
     cashWeight,
     positionCount: positions.length,
+    equityCount: equities.length,
     sectorCount: sectors.length,
     herfindahl,
     effectiveHoldings: herfindahl > 0 ? 1 / herfindahl : 0,
@@ -229,13 +280,13 @@ function buildFindings(a: {
 
   if (a.largest) {
     out.push({
-      label: `Largest position — ${a.largest.label}`,
+      label: `Largest equity position — ${a.largest.label}`,
       value: pct(a.largest.weight),
       limit: `${pct(CONCENTRATION_LIMITS.singlePosition, 0)} max`,
       severity: band(a.largest.weight, CONCENTRATION_LIMITS.singlePosition),
       note:
         a.largest.weight > CONCENTRATION_LIMITS.singlePosition
-          ? `A single adverse move in ${a.largest.label} moves the whole portfolio by ${pct(
+          ? `A single adverse move in ${a.largest.label} moves the equity sleeve by ${pct(
               a.largest.weight,
             )} of that move.`
           : undefined,
@@ -244,7 +295,7 @@ function buildFindings(a: {
 
   if (a.largestSector) {
     out.push({
-      label: `Largest sector — ${a.largestSector.label}`,
+      label: `Largest equity sector — ${a.largestSector.label}`,
       value: pct(a.largestSector.weight),
       limit: `${pct(CONCENTRATION_LIMITS.singleSector, 0)} max`,
       severity: band(a.largestSector.weight, CONCENTRATION_LIMITS.singleSector),
@@ -258,14 +309,14 @@ function buildFindings(a: {
   }
 
   out.push({
-    label: 'Top 5 positions',
+    label: 'Top 5 equity positions',
     value: pct(a.topFiveWeight),
     limit: `${pct(CONCENTRATION_LIMITS.topFive, 0)} max`,
     severity: band(a.topFiveWeight, CONCENTRATION_LIMITS.topFive),
   });
 
   out.push({
-    label: 'Cash weight',
+    label: 'Cash & equivalents (of total portfolio)',
     value: pct(a.cashWeight),
     limit: `${pct(CONCENTRATION_LIMITS.cashDrag, 0)} guide`,
     severity: band(a.cashWeight, CONCENTRATION_LIMITS.cashDrag),
@@ -384,12 +435,12 @@ function drawScoreBand(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number
     doc.text(doc.splitTextToSize(sub, quarter - 22)[0], x, y + 53);
   };
 
-  cell(1, 'Portfolio value', money(a.portfolioValue), `${a.positionCount} positions · ${a.sectorCount} sectors`);
+  cell(1, 'Portfolio value', money(a.portfolioValue), `${a.positionCount} positions · ${a.sectorCount} equity sectors`);
   cell(
     2,
     'Effective holdings',
     a.effectiveHoldings ? a.effectiveHoldings.toFixed(1) : '—',
-    `of ${a.positionCount} held — by weight`,
+    `of ${a.equityCount} equities — by weight`,
   );
   cell(
     3,
@@ -410,7 +461,7 @@ function drawLimits(doc: jsPDF, y: number, a: RiskAnalysis): number {
     margin: { left: MARGIN, right: MARGIN },
     tableWidth: CONTENT_W,
     theme: 'plain',
-    head: [['Measure', 'Portfolio', 'Limit', 'Status']],
+    head: [['Measure', 'Reading', 'Limit', 'Status']],
     body: a.findings.map((f) => [f.label, f.value, f.limit, SEVERITY_LABEL[f.severity]]),
     headStyles: {
       fillColor: NAVY,
@@ -469,22 +520,72 @@ function drawLimits(doc: jsPDF, y: number, a: RiskAnalysis): number {
   return cursor + 12;
 }
 
-/** Sector exposure, as a table with an inline weight bar. */
-function drawSectors(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number) => string): number {
-  let cursor = drawSectionTitle(doc, 'Sector exposure', y, 110);
+/** A weight (0–1) at two decimals, never a bare 0% for a held line. */
+const weightText = (v: number) => formatWeight(v * 100);
 
-  const rows = a.sectors.map((s) => [s.label, String(s.positions), money(s.value), pct(s.weight)]);
-  if (a.cashWeight > 0) {
-    rows.push(['Cash & equivalents', '—', money(a.portfolioValue - a.investedValue), pct(a.cashWeight)]);
-  }
+/**
+ * Tier 1: each asset class as a share of the whole portfolio, cash included,
+ * summing to 100%. Every class is listed, an empty one at 0.00%.
+ */
+function drawAssetClasses(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number) => string): number {
+  const cursor = drawSectionTitle(doc, 'Asset class summary', y, 110);
+  const lines = classSummary(a.classValues);
+  const total = totalOf(a.classValues);
 
   autoTable(doc, {
     startY: cursor,
     margin: { left: MARGIN, right: MARGIN },
     tableWidth: CONTENT_W,
     theme: 'plain',
-    head: [['Sector', 'Positions', 'Value', 'Weight']],
+    head: [['Asset Class', 'Value', 'Allocation (%)']],
+    body: lines.map((l) => [l.label, money(l.value), weightText(l.weight / 100)]),
+    foot: [['Total Portfolio', money(total), weightText(total > 0 ? 1 : 0)]],
+    headStyles: {
+      fillColor: NAVY,
+      textColor: WHITE,
+      fontStyle: 'bold',
+      fontSize: 8,
+      cellPadding: { top: 5, bottom: 5, left: 6, right: 6 },
+    },
+    footStyles: { fillColor: STONE, textColor: INK, fontStyle: 'bold', fontSize: 8.5 },
+    styles: {
+      font: 'helvetica',
+      fontSize: 8.5,
+      cellPadding: { top: 4.5, bottom: 4.5, left: 6, right: 6 },
+      lineColor: HAIRLINE,
+      lineWidth: 0.4,
+      textColor: INK,
+    },
+    columnStyles: {
+      0: { cellWidth: CONTENT_W * 0.5 },
+      1: { cellWidth: CONTENT_W * 0.28, halign: 'right' },
+      2: { cellWidth: CONTENT_W * 0.22, halign: 'right', fontStyle: 'bold' },
+    },
+    didParseCell: (data) => {
+      // Figures in the TOTAL line align with the figures above them.
+      if (data.section === 'foot' && data.column.index > 0) data.cell.styles.halign = 'right';
+    },
+  });
+
+  return ((doc as any).lastAutoTable.finalY as number) + 14;
+}
+
+/** Equity sector allocation: equities only, each sector a share of the Equity sleeve. */
+function drawSectors(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number) => string): number {
+  if (a.sectors.length === 0) return y;
+  let cursor = drawSectionTitle(doc, 'Equity sector allocation', y, 110);
+
+  const rows = a.sectors.map((s) => [s.label, String(s.positions), money(s.value), weightText(s.weight)]);
+
+  autoTable(doc, {
+    startY: cursor,
+    margin: { left: MARGIN, right: MARGIN },
+    tableWidth: CONTENT_W,
+    theme: 'plain',
+    head: [['Sector', 'Positions', 'Value', '% of Equity']],
     body: rows,
+    foot: [['Total Equity', String(a.equityCount), money(a.equityValue), weightText(a.equityValue > 0 ? 1 : 0)]],
+    footStyles: { fillColor: STONE, textColor: INK, fontStyle: 'bold', fontSize: 8.5 },
     headStyles: {
       fillColor: NAVY,
       textColor: WHITE,
@@ -507,6 +608,9 @@ function drawSectors(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number) 
       3: { cellWidth: CONTENT_W * 0.2, halign: 'right', fontStyle: 'bold' },
     },
     didParseCell: (data) => {
+      if (data.section === 'foot' && data.column.index > 0) {
+        data.cell.styles.halign = data.column.index === 1 ? 'center' : 'right';
+      }
       if (data.section !== 'body') return;
       const sector = a.sectors[data.row.index];
       // Over-limit sectors tint, so the exposure driving a breach above is
@@ -528,27 +632,28 @@ function drawSectors(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number) 
 }
 
 /**
- * The positions, largest weight first.
+ * The positions by asset class (Equity first), largest weight first within
+ * each, every weight a share of the position's own asset class.
  *
  * Ordered by weight rather than alphabetically because this is a risk document:
  * the reader wants the exposures that matter at the top, and an A-to-Z listing
  * buries a 14% position among names that round to nothing.
  */
 function drawPositions(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number) => string): number {
-  let cursor = drawSectionTitle(doc, 'Positions by weight', y, 120);
+  let cursor = drawSectionTitle(doc, 'Positions by asset class', y, 120);
 
   autoTable(doc, {
     startY: cursor,
     margin: { left: MARGIN, right: MARGIN },
     tableWidth: CONTENT_W,
     theme: 'plain',
-    head: [['#', 'Holding', 'Sector', 'Value', 'Weight', 'P&L']],
+    head: [['#', 'Holding', 'Asset Class / Sector', 'Value', '% of Sleeve', 'P&L']],
     body: a.positions.map((p, i) => [
       String(i + 1),
       holdingCell(p.symbol, p.name, { top: 3.5, bottom: 3.5, left: 5, right: 5 }, { styles: { fontStyle: 'bold' } }),
-      p.sector || 'Unclassified',
+      p.assetClass === 'EQUITY' ? p.sector || 'Unclassified' : ASSET_CLASS_LABEL[p.assetClass],
       money(p.currentValue),
-      pct(p.weight),
+      weightText(p.weight),
       pct(p.plPercent / 100),
     ]),
     headStyles: {
@@ -579,7 +684,7 @@ function drawPositions(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number
       if (data.section !== 'body') return;
       const p = a.positions[data.row.index];
       if (!p) return;
-      if (data.column.index === 4 && p.weight > CONCENTRATION_LIMITS.singlePosition) {
+      if (data.column.index === 4 && p.assetClass === 'EQUITY' && p.weight > CONCENTRATION_LIMITS.singlePosition) {
         data.cell.styles.fillColor = SEVERITY_FILL.breach;
         data.cell.styles.textColor = DANGER;
       }
@@ -614,12 +719,13 @@ export function buildRiskReportPdf(input: RiskReportInput): jsPDF {
       ? `Merged exposure across ${input.memberCount ?? 0} member account${
           (input.memberCount ?? 0) === 1 ? '' : 's'
         } · ${a.positionCount} distinct position${a.positionCount === 1 ? '' : 's'}`
-      : `${a.positionCount} position${a.positionCount === 1 ? '' : 's'} across ${
+      : `${a.positionCount} position${a.positionCount === 1 ? '' : 's'} · ${
           a.sectorCount
-        } sector${a.sectorCount === 1 ? '' : 's'}`;
+        } equity sector${a.sectorCount === 1 ? '' : 's'}`;
 
   y = drawIdentity(doc, subject, input.asOf, `${scope} · concentration and exposure as at the date above`, y);
   y = drawScoreBand(doc, y, a, money);
+  y = drawAssetClasses(doc, y, a, money);
   y = drawLimits(doc, y, a);
   y = drawSectors(doc, y, a, money);
   y = drawPositions(doc, y, a, money);
@@ -636,14 +742,14 @@ export function buildRiskReportPdf(input: RiskReportInput): jsPDF {
  */
 function riskNotes(a: RiskAnalysis): string[] {
   const notes: string[] = [
-    'Weights are measured against total portfolio value including cash. Limits are the firm’s internal guidance, not a regulatory requirement.',
+    'Asset classes are measured against total portfolio value including cash. Position weights are a share of their own asset class, and equity sectors and the concentration limits are measured against the equity sleeve. Limits are the firm’s internal guidance, not a regulatory requirement.',
     'This report measures composition — concentration, sector spread and cash. It does not measure volatility, beta or drawdown, which require a price history this statement does not carry.',
   ];
 
   const unclassified = a.sectors.find((s) => /unclassified|uncategor/i.test(s.label));
   if (unclassified && unclassified.weight > 0) {
     notes.push(
-      `${pct(unclassified.weight)} of the portfolio is unclassified by sector, so the sector concentration above is a lower bound — classifying those positions can only raise a sector's weight, never lower it.`,
+      `${weightText(unclassified.weight)} of the equity sleeve is unclassified by sector, so the sector concentration above is a lower bound — classifying those positions can only raise a sector's weight, never lower it.`,
     );
   }
 

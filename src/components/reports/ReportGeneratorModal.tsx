@@ -6,6 +6,7 @@ import { useMarket } from '@/components/layout/MarketContext';
 import { AssetScopeSelect, useAssetScope } from '@/components/layout/AssetScopeContext';
 import { Badge, Button, EmptyState, HoldingLabel, Modal, Select, Skeleton, Textarea, useToast } from '@/components/ui';
 import { cn } from '@/lib/utils';
+import { formatWeight } from '@/lib/allocation';
 import {
   decodeSubject,
   loadSubject,
@@ -88,8 +89,6 @@ function useMoney(currency: string) {
   );
 }
 
-const pctOf = (v: number) => `${(v * 100).toFixed(1)}%`;
-
 /** A small labelled figure in the preview's summary strip. */
 function Stat({ label, value, tone }: { label: string; value: string; tone?: 'danger' | 'warning' }) {
   return (
@@ -138,11 +137,14 @@ function statementRows(analysis: RiskAnalysis, data: SubjectData): HoldingsExpor
     currentValue: p.currentValue,
     pl: p.pl,
     plPercent: p.plPercent,
-    // Weight comes from the analysis, which rebases on the portfolio
-    // INCLUDING cash — the same denominator the workbook's own TOTAL row
-    // uses, so the sheet's weights foot to 100%.
-    allocPercent: p.weight * 100,
+    // The whole-book weight, cash included — the same denominator the
+    // workbook's % of Total divides by, so a whole book is never mistaken for
+    // a selection. The sheet works % of Sleeve out for itself.
+    allocPercent: p.portfolioWeight * 100,
     priceFetchFailed: p.priceFetchFailed,
+    // Only a class the loader read off the security master; otherwise the
+    // workbook classifies from the market-cap quote, which carries it too.
+    assetClass: data.positions.find((x) => x.symbol === p.symbol)?.assetClass,
     ...(data.kind === 'family' ? { accounts: data.accountsBySymbol[p.symbol] ?? 1 } : {}),
   }));
 }
@@ -571,7 +573,7 @@ export function ReportGeneratorModal({
               <Stat label="Portfolio value" value={money(analysis.portfolioValue)} />
               <Stat label="Positions" value={String(analysis.positionCount)} />
               <Stat label="Sectors" value={String(analysis.sectorCount)} />
-              <Stat label="Cash weight" value={pctOf(analysis.cashWeight)} />
+              <Stat label="Cash & equivalents" value={formatWeight(analysis.cashWeight * 100)} />
             </div>
 
             {empty && (
@@ -609,7 +611,7 @@ export function ReportGeneratorModal({
                     <thead>
                       <tr className="border-b border-border bg-surface-2 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
                         <th className="px-3 py-2">Measure</th>
-                        <th className="px-3 py-2 text-right">Portfolio</th>
+                        <th className="px-3 py-2 text-right">Reading</th>
                         <th className="px-3 py-2 text-right">Limit</th>
                         <th className="px-3 py-2 text-right">Status</th>
                       </tr>
@@ -827,7 +829,7 @@ export function ReportGeneratorModal({
                       <th className="px-3 py-2">Holding</th>
                       <th className="px-3 py-2">Sector</th>
                       <th className="px-3 py-2 text-right">Value</th>
-                      <th className="px-3 py-2 text-right">Weight</th>
+                      <th className="px-3 py-2 text-right">% of Sleeve</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -841,7 +843,7 @@ export function ReportGeneratorModal({
                           {money(p.currentValue)}
                         </td>
                         <td className="px-3 py-2 text-right text-[13px] font-semibold tabular-nums text-ink">
-                          {pctOf(p.weight)}
+                          {formatWeight(p.weight * 100)}
                         </td>
                       </tr>
                     ))}
@@ -849,8 +851,8 @@ export function ReportGeneratorModal({
                 </table>
                 {analysis.positions.length > 8 && (
                   <p className="border-t border-border bg-surface-2 px-3 py-2 text-[12px] text-ink-tertiary">
-                    Showing the largest 8 of {analysis.positions.length} positions. The workbook
-                    contains every position, plus the sector allocation table.
+                    Showing 8 of {analysis.positions.length} positions. The workbook contains every
+                    position by asset class, the asset class summary and the equity allocation tables.
                   </p>
                 )}
               </div>

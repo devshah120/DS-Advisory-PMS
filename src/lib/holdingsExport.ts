@@ -2,6 +2,19 @@ import ExcelJS from 'exceljs';
 import { applyWorkbookFont, EXCEL_HEADER_SIZE } from './excelFont';
 import { marketApi, type MarketCapQuote } from './market.api';
 import { holdingCode, isMutualFundSymbol } from './asset-class';
+import {
+  ASSET_CLASS_LABEL,
+  BOND_NAME,
+  COMMODITY_NAME,
+  EXCEL_WEIGHT_FORMAT,
+  FUND_NAME,
+  PRODUCER_NAME,
+  SECTION_ORDER,
+  SUMMARY_ORDER,
+  assetClassOf,
+  type AssetClass,
+  type ClassValues,
+} from './allocation';
 
 /**
  * One position as it appears in a client's holdings export. Mirrors the
@@ -35,12 +48,19 @@ export interface HoldingsExportRow {
   pl: number;
   plPercent: number;
   /**
-   * Percent (0–100) of the WHOLE portfolio, cash included. The sheet's %alloc
-   * is a formula, but when the rows are only a search or selection of the book
-   * these weights are how it recovers the whole portfolio's value to divide by
-   * (see `portfolioDenominator`).
+   * Percent (0–100) of the WHOLE portfolio, cash included. The sheet's weight
+   * columns are formulas, but when the rows are only a search or selection of
+   * the book these weights are how it recovers the whole portfolio's value to
+   * divide by (see `portfolioDenominator`).
    */
   allocPercent: number;
+  /**
+   * The asset class the caller already knows (the holding row's security
+   * master category). Absent, the sheet works it out from the security
+   * master's answer on the market-cap quote, then the Cap/Type, sector and
+   * name (see allocation.ts `assetClassOf`).
+   */
+  assetClass?: AssetClass;
   /**
    * How many of a household's accounts hold the name. Set only by the family
    * export, which adds an "Accounts" column for it; undefined on an individual
@@ -64,6 +84,8 @@ const MUTED_TEXT = 'FF595959';
 const WHOLE_NUMBER = '#,##0';
 /** Percent columns carry a literal % so the sheet reads as the reference does. */
 const WHOLE_PERCENT = '0%';
+/** Allocation weights: two decimals, never a bare 0% for a held position. */
+const WEIGHT_FORMAT = EXCEL_WEIGHT_FORMAT;
 
 const HEADER_FILL: ExcelJS.Fill = {
   type: 'pattern',
@@ -176,42 +198,33 @@ function sectorOf(row: HoldingsExportRow, quote: MarketCapQuote | undefined): st
 const UNMAPPED_SECTORS = new Set(['miscellaneous', 'unclassified', 'uncategorized', 'unknown', 'n/a', '-']);
 
 /**
- * Rolls positions up by sector, largest first, with cash as its own slice.
- * Cash belongs in the mix because the table answers "where is this portfolio's
- * money", and an uninvested balance is a real answer to that.
- *
- * `portfolioValue` is the denominator every weight on the sheet shares (see
- * `portfolioDenominator`).
+ * Rolls the EQUITY positions up by sector, largest first. The caller passes
+ * equities only: bonds, commodities and cash have no equity sector, and the
+ * table answers "where is the equity money", so every weight is a share of
+ * the Equity sleeve (`equityValue`) and the table sums to 100%.
  */
 function buildSectorSlices(
-  rows: HoldingsExportRow[],
-  cashBalance: number,
-  portfolioValue: number,
+  equityRows: HoldingsExportRow[],
+  equityValue: number,
   caps?: Record<string, MarketCapQuote>
 ): SectorSlice[] {
   const totals = new Map<string, number>();
-  for (const row of rows) {
+  for (const row of equityRows) {
     const key = sectorOf(row, caps?.[capKey(row)]);
     totals.set(key, (totals.get(key) ?? 0) + row.currentValue);
   }
 
-  if (portfolioValue <= 0) return [];
+  if (equityValue <= 0) return [];
 
-  const lines = [...totals.entries()].map(([label, value]) => ({ label, value, weight: value / portfolioValue }));
-  if (cashBalance > 0) lines.push({ label: CASH, value: cashBalance, weight: cashBalance / portfolioValue });
+  const lines = [...totals.entries()].map(([label, value]) => ({ label, value, weight: value / equityValue }));
   lines.sort(byWeightUnclassifiedLast);
 
-  // Only real sectors take a rank on the navy grade; cash and the unclassified
-  // line keep their own swatches wherever the sort puts them.
+  // Only real sectors take a rank on the navy grade; the unclassified line
+  // keeps its own swatch wherever the sort puts it.
   let rank = 0;
   return lines.map((line) => ({
     ...line,
-    swatch:
-      line.label === CASH
-        ? CASH_SWATCH
-        : isUnclassifiedLabel(line.label)
-          ? SECTOR_TAIL_SWATCH
-          : SECTOR_GRADE[rank++] ?? SECTOR_TAIL_SWATCH,
+    swatch: isUnclassifiedLabel(line.label) ? SECTOR_TAIL_SWATCH : SECTOR_GRADE[rank++] ?? SECTOR_TAIL_SWATCH,
   }));
 }
 
@@ -265,23 +278,8 @@ const MF_SLICE = { label: MUTUAL_FUNDS, swatch: { fill: SLATE, text: WHITE } };
 const FUND_SLICE = { label: ETF, swatch: ETF_SWATCH };
 const UNCLASSIFIED_SLICE = { label: 'Unclassified', swatch: UNCLASSIFIED_CAP_SWATCH };
 
-/**
- * ETF units carry no market cap, and Yahoo types Indian ETFs as EQUITY — the
- * name is the tell. iShares/SPDR catch trusts whose names say neither ("iShares
- * Gold Trust"), so the Commodities line holds even when quotes are unavailable.
- */
-const FUND_NAME = /\b(ETF|ETN|ETC|BEES|FUND|iShares|SPDR)\b/i;
+/** Yahoo quote types that are funds rather than companies. */
 const FUND_QUOTE_TYPES = new Set(['ETF', 'MUTUALFUND']);
-
-/** What a commodity fund holds: the metal, energy or basket itself. */
-const COMMODITY_NAME =
-  /\b(gold|silver|copper|platinum|palladium|bullion|precious metals?|crude|oil|natural gas|commodit(?:y|ies))\b/i;
-/**
- * …as opposed to the companies that dig it up. "Gold Miners ETF" and "Uranium
- * Miners ETF" own equities, so they stay ETF rather than Commodities.
- */
-const PRODUCER_NAME =
-  /\b(miners?|mining|producers?|explorers?|exploration|royalt(?:y|ies)|equipment|services|companies)\b/i;
 
 function isFund(row: HoldingsExportRow, quote: MarketCapQuote | undefined): boolean {
   return FUND_NAME.test(row.name) || (!!quote?.quoteType && FUND_QUOTE_TYPES.has(quote.quoteType));
@@ -300,7 +298,6 @@ function isCommodityFund(row: HoldingsExportRow, quote: MarketCapQuote | undefin
 type CapBucket = string;
 
 /** A bond, treasury or money-market fund (TLT, VGSH, SGOV…). */
-const BOND_NAME = /\b(bonds?|treasury|treasuries|t-?bills?|gilt|aggregate|fixed income|money market)\b/i;
 function isBondFund(row: HoldingsExportRow): boolean {
   return /fixed income/i.test(row.sector ?? '') || BOND_NAME.test(row.name ?? '');
 }
@@ -418,15 +415,14 @@ export async function fetchMarketCaps(rows: Array<Pick<HoldingsExportRow, 'symbo
 }
 
 /**
- * Rolls positions into the size bands, against the same cash-inclusive
- * portfolio value the sector table uses so the two tables foot to the same
- * total. The three bands always print, even at 0% — "no small caps" is an
- * answer the reader is looking for. ETFs, unclassified names and cash print
- * only when present.
+ * Rolls the EQUITY positions into the size bands, against the Equity sleeve
+ * the sector table also uses, so the two tables foot to the same total. The
+ * three bands always print, even at 0% — "no small caps" is an answer the
+ * reader is looking for. ETFs, funds and unclassified names print only when
+ * present.
  */
 function buildMarketCapSlices(
   rows: HoldingsExportRow[],
-  cashBalance: number,
   portfolioValue: number,
   caps: Record<string, MarketCapQuote>
 ): SectorSlice[] {
@@ -459,7 +455,6 @@ function buildMarketCapSlices(
   }
   const unclassified = totals.get(UNCLASSIFIED_SLICE.label) ?? 0;
   if (unclassified > 0) slices.push(slice(UNCLASSIFIED_SLICE.label, unclassified, UNCLASSIFIED_SLICE.swatch));
-  if (cashBalance > 0) slices.push(slice(CASH, cashBalance, CASH_SWATCH));
   return slices.sort(byWeightUnclassifiedLast);
 }
 
@@ -515,6 +510,7 @@ type ColumnKey =
   | 'accounts'
   | 'sector'
   | 'marketCap'
+  | 'assetClass'
   | 'quantity'
   | 'averageCost'
   | 'costTotal'
@@ -522,7 +518,8 @@ type ColumnKey =
   | 'value'
   | 'pl'
   | 'plPercent'
-  | 'alloc';
+  | 'allocSleeve'
+  | 'allocTotal';
 
 interface ColumnSpec {
   key: ColumnKey;
@@ -531,18 +528,20 @@ interface ColumnSpec {
   /** Undefined for the text columns, which stay left-aligned and unformatted. */
   numFmt?: string;
   align: 'left' | 'center' | 'right';
-  /** Set a size smaller and in grey: the ticker, which sits beside the name it qualifies. */
+  /** Set a size smaller and in grey: the ticker, and the secondary % of Total. */
   muted?: boolean;
 }
 
 /**
- * The reference sheet's columns, with Sector and Market Cap beside the name
- * they describe, before the figures start.
+ * The reference sheet's columns, with Sector, Market Cap and Asset Class
+ * beside the name they describe, before the figures start.
  *
  * Quantity, average cost and price are the inputs; every other figure is a
  * formula over them, so the sheet reconciles in Excel rather than on trust.
- * %PL and %alloc are fractions under Excel's own % format, which keeps them
- * numeric and sortable in the delivered file.
+ * The primary weight is % of Sleeve (the position's share of its own asset
+ * class); % of Total (its share of the whole portfolio) follows, muted, so
+ * both perspectives can be audited. Both are fractions under Excel's own %
+ * format, which keeps them numeric and sortable.
  */
 const BASE_COLUMNS: ColumnSpec[] = [
   { key: 'srNo', header: 'Sr No', width: 7, align: 'center' },
@@ -551,6 +550,7 @@ const BASE_COLUMNS: ColumnSpec[] = [
   { key: 'symbol', header: 'Symbol', width: 11, align: 'left', muted: true },
   { key: 'sector', header: 'Sector', width: 22, align: 'left' },
   { key: 'marketCap', header: 'Market Cap', width: 13, align: 'left' },
+  { key: 'assetClass', header: 'Asset Class', width: 20, align: 'left' },
   { key: 'quantity', header: 'Quantity', width: 11, align: 'right', numFmt: WHOLE_NUMBER },
   { key: 'averageCost', header: 'Average Cost Basis', width: 18, align: 'right', numFmt: WHOLE_NUMBER },
   { key: 'costTotal', header: 'Cost Basis Total', width: 16, align: 'right', numFmt: WHOLE_NUMBER },
@@ -558,7 +558,8 @@ const BASE_COLUMNS: ColumnSpec[] = [
   { key: 'value', header: 'Current Value', width: 14, align: 'right', numFmt: WHOLE_NUMBER },
   { key: 'pl', header: 'PL', width: 11, align: 'right', numFmt: WHOLE_NUMBER },
   { key: 'plPercent', header: '%PL', width: 9, align: 'right', numFmt: WHOLE_PERCENT },
-  { key: 'alloc', header: '%alloc', width: 9, align: 'right', numFmt: WHOLE_PERCENT },
+  { key: 'allocSleeve', header: '% of Sleeve', width: 12, align: 'right', numFmt: WEIGHT_FORMAT },
+  { key: 'allocTotal', header: '% of Total', width: 11, align: 'right', numFmt: WEIGHT_FORMAT, muted: true },
 ];
 
 /**
@@ -591,6 +592,14 @@ export interface StatementOptions {
    * when absent it is left out rather than printed as all-unclassified.
    */
   marketCaps?: Record<string, MarketCapQuote>;
+  /**
+   * The WHOLE book's value per asset class, cash in CASH. Read only when the
+   * rows are a search or selection of the book: % of Sleeve and % of Equity
+   * then divide by these, as % of Total divides by the full portfolio value.
+   * Without it a selection's sleeves are the selected positions themselves,
+   * and the sheet says so.
+   */
+  classValues?: ClassValues;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -607,8 +616,9 @@ export function formatStatementDate(iso: string): string {
 
 /**
  * The sheet's columns for a given variant. The individual-client layout is the
- * firm's reference sheet plus Sector and Market Cap; the family layout is that
- * same sheet with one column added, so both read as the same document.
+ * firm's reference sheet plus Sector, Market Cap and Asset Class; the family
+ * layout is that same sheet with one column added, so both read as the same
+ * document.
  */
 function columnsFor(variant: 'client' | 'family', asOf?: string): ColumnSpec[] {
   // On a dated statement the price column is that day's close, not the
@@ -637,35 +647,64 @@ function formula(expression: string, result: number): ExcelJS.CellFormulaValue {
 /** The value each row's cells carry, by column; a key the layout lacks is skipped. */
 type RowCells = Partial<Record<ColumnKey, ExcelJS.CellValue>>;
 
+/** A position as the sheet writes it: figures worked as the formulas work them, and its class. */
+type SheetRow = HoldingsExportRow & { assetClass: AssetClass };
+
+/** One asset class's block on the holdings sheet. */
+interface SectionLayout {
+  assetClass: AssetClass;
+  label: string;
+  /** The bold line naming the class. */
+  headingRow: number;
+  positions: Array<{ row: SheetRow; r: number }>;
+  /** The cash balance line, in the Cash section only. */
+  cashRow: number | null;
+  subtotalRow: number;
+}
+
 /**
  * Where everything lands on the holdings sheet, fixed before any cell is
- * written: every position's %alloc divides by a row below it, so that row's
- * address has to be known first.
+ * written: every weight divides by a row below it, so that row's address has
+ * to be known first.
+ *
+ * Top to bottom: the Asset Class Summary (Tier 1), a blank row, the holdings
+ * header, then one section per asset class (heading, positions, subtotal),
+ * the TOTAL, and on a selection the full values every weight divides by.
  */
 interface SheetLayout {
   columns: ColumnSpec[];
-  /** Column letter for a key, e.g. 'J' for Current Value on the client layout. */
+  /** Column letter for a key, e.g. 'K' for Current Value on the client layout. */
   col: (key: ColumnKey) => string;
   /** 1-based column index for a key. */
   index: (key: ColumnKey) => number;
-  firstPositionRow: number;
-  /** Below `firstPositionRow` when there are no positions. */
-  lastPositionRow: number;
-  cashRow: number | null;
-  /** Last row of positions-plus-cash: the range the TOTAL and both tables sum over. */
-  lastBookRow: number;
+  headerRow: number;
+  sections: SectionLayout[];
+  /** First and last rows of the section blocks: the range the summary and allocation tables SUMIF over. */
+  firstBlockRow: number;
+  lastBlockRow: number;
   totalRow: number;
   /** The line carrying the whole portfolio's value on a selection; null for a whole book. */
   fullPortfolioRow: number | null;
-  /** Absolute reference every weight on the sheet divides by. */
+  /** On a selection given the full book's class values: the line stating each class's value. */
+  fullClassRows: Partial<Record<AssetClass, number>>;
+  /** Absolute reference every % of Total divides by. */
   denominatorRef: string;
+  /** Absolute reference a class's % of Sleeve divides by. */
+  sleeveRef: (assetClass: AssetClass) => string;
+  /** The last row the layout occupies. */
+  lastRow: number;
 }
+
+/** The summary table at the top: heading, header band, one line per class, TOTAL. */
+const SUMMARY_TOP = 1;
+const SUMMARY_ROWS = 2 + SUMMARY_ORDER.length + 1;
 
 function layoutFor(
   columns: ColumnSpec[],
-  positionCount: number,
+  byClass: Map<AssetClass, SheetRow[]>,
   hasCash: boolean,
-  isSelection: boolean
+  isSelection: boolean,
+  withClassValues: boolean
 ): SheetLayout {
   const letters = new Map(columns.map((c, i) => [c.key, columnLetter(i + 1)]));
   const col = (key: ColumnKey) => {
@@ -674,30 +713,50 @@ function layoutFor(
     return letter;
   };
 
-  const firstPositionRow = 2; // under the header
-  const lastPositionRow = firstPositionRow + positionCount - 1;
-  const cashRow = hasCash ? lastPositionRow + 1 : null;
-  const lastBookRow = cashRow ?? lastPositionRow;
-  const totalRow = lastBookRow + 1;
-  const fullPortfolioRow = isSelection ? totalRow + 1 : null;
+  // One blank row between the summary and the holdings header.
+  const headerRow = SUMMARY_TOP + SUMMARY_ROWS + 1;
+  let r = headerRow + 1;
+  const sections: SectionLayout[] = [];
+  for (const assetClass of SECTION_ORDER) {
+    const rows = byClass.get(assetClass) ?? [];
+    const withCash = assetClass === 'CASH' && hasCash;
+    if (rows.length === 0 && !withCash) continue;
+    const headingRow = r++;
+    const positions = rows.map((row) => ({ row, r: r++ }));
+    const cashRow = withCash ? r++ : null;
+    sections.push({ assetClass, label: ASSET_CLASS_LABEL[assetClass], headingRow, positions, cashRow, subtotalRow: r++ });
+  }
+  const firstBlockRow = headerRow + 1;
+  const lastBlockRow = r - 1;
+  const totalRow = r++;
+  const fullPortfolioRow = isSelection ? r++ : null;
+  const fullClassRows: Partial<Record<AssetClass, number>> = {};
+  if (isSelection && withClassValues) {
+    for (const s of sections) fullClassRows[s.assetClass] = r++;
+  }
 
+  const value = col('value');
+  const subtotalOf = new Map(sections.map((s) => [s.assetClass, s.subtotalRow]));
   return {
     columns,
     col,
     index: (key) => columns.findIndex((c) => c.key === key) + 1,
-    firstPositionRow,
-    lastPositionRow,
-    cashRow,
-    lastBookRow,
+    headerRow,
+    sections,
+    firstBlockRow,
+    lastBlockRow,
     totalRow,
     fullPortfolioRow,
-    denominatorRef: `$${col('value')}$${fullPortfolioRow ?? totalRow}`,
+    fullClassRows,
+    denominatorRef: `$${value}$${fullPortfolioRow ?? totalRow}`,
+    sleeveRef: (c) => `$${value}$${fullClassRows[c] ?? subtotalOf.get(c) ?? totalRow}`,
+    lastRow: r - 1,
   };
 }
 
 /**
- * The value of the portfolio every weight on the sheet is a share of — cash
- * included, per the firm's reporting basis.
+ * The value of the portfolio every % of Total on the sheet is a share of —
+ * cash included, per the firm's reporting basis.
  *
  * Usually that is the sheet's own TOTAL: the rows plus cash. But the desk and
  * the client portal both export whatever the table shows, and a search or
@@ -748,20 +807,56 @@ function asSheetComputes(rows: HoldingsExportRow[], portfolioValue: number): Hol
   });
 }
 
+/** A row's asset class: the caller's, else the security master's on the quote, else inferred. */
+function rowAssetClass(row: HoldingsExportRow, quote: MarketCapQuote | undefined): AssetClass {
+  return (
+    row.assetClass ??
+    assetClassOf({
+      symbol: capKey(row),
+      name: row.name,
+      sector: row.sector,
+      assetCategory: quote?.assetCategory,
+      instrumentType: quote?.instrumentType,
+      quoteType: quote?.quoteType,
+    })
+  );
+}
+
+/** The Tier 1 table's label swatches: the equity book darkest, cash palest. */
+const CLASS_SWATCH: Record<AssetClass, Swatch> = {
+  EQUITY: { fill: NAVY, text: WHITE },
+  FIXED_INCOME: FIXED_INCOME_SWATCH,
+  COMMODITIES: COMMODITY_SLICE.swatch,
+  CASH: CASH_SWATCH,
+};
+
+/** A section heading's fill and a subtotal's: light navy, as the house total rows. */
+const SECTION_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${LIGHT_NAVY}` } };
+const SUBTOTAL_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+
 /**
- * A client's positions laid out as the firm's reference sheet: Perpetua
- * throughout, whole numbers, percent-formatted return and weight columns, and
- * a green gradient down the allocation column so the largest position reads
- * darkest. Rows are written in the order given — the caller sorts by current
- * value, which is the same ordering as allocation.
+ * A client's positions laid out as the firm's reference sheet, in two tiers:
  *
- * Every derived figure is a live formula — cost, value, P&L, %PL and %alloc on
- * each line, the TOTAL, and both allocation tables (SUMIF over the Sector and
- * Market Cap columns) — so the reader can reconcile the sheet in Excel.
+ *   Tier 1, at the top: the Asset Class Summary (Cash, Commodities, Fixed
+ *   Income, Equity), each class a share of the whole portfolio, summing to
+ *   100%.
  *
- * `cashBalance` is the client's idle cash. When present it is written as its
- * own line below the positions and folded into the TOTAL, so the sheet foots to
- * the actual portfolio value and the weights sum to 100%.
+ *   Tier 2, the holdings: one section per asset class with its own subtotal.
+ *   % of Sleeve, the primary weight, is each position's share of its own
+ *   class, so every subtotal reads 100%; % of Total, muted beside it, is its
+ *   share of the whole portfolio.
+ *
+ * Below the holdings, the Equity Sector and Equity Market Cap tables cover
+ * equities only and weigh against the Equity sleeve.
+ *
+ * Every derived figure is a live formula — cost, value, P&L, %PL and both
+ * weights on each line, the subtotals and TOTAL, and every table (SUMIF over
+ * the Asset Class, Sector and Market Cap columns) — so the reader can
+ * reconcile the sheet in Excel.
+ *
+ * `cashBalance` is the client's idle cash. When present it is a line of the
+ * Cash section and part of the TOTAL, so the sheet foots to the actual
+ * portfolio value.
  */
 export function buildClientHoldingsWorkbook(
   clientName: string,
@@ -770,16 +865,26 @@ export function buildClientHoldingsWorkbook(
   variant: 'client' | 'family' = 'client',
   options: StatementOptions = {}
 ): ExcelJS.Workbook {
-  const denominator = portfolioDenominator(rows, cashBalance);
-  const book = asSheetComputes(rows, denominator.value);
-  const layout = layoutFor(
-    columnsFor(variant, options.asOf),
-    book.length,
-    cashBalance > 0,
-    denominator.isSelection
-  );
-  const { columns } = layout;
   const caps = options.marketCaps;
+  const denominator = portfolioDenominator(rows, cashBalance);
+  const book: SheetRow[] = asSheetComputes(rows, denominator.value).map((row) => ({
+    ...row,
+    assetClass: rowAssetClass(row, caps?.[capKey(row)]),
+  }));
+  const byClass = new Map<AssetClass, SheetRow[]>();
+  for (const row of book) byClass.set(row.assetClass, [...(byClass.get(row.assetClass) ?? []), row]);
+
+  const fullClassValues = denominator.isSelection ? options.classValues : undefined;
+  const hasCash = cashBalance > 0;
+  const layout = layoutFor(columnsFor(variant, options.asOf), byClass, hasCash, denominator.isSelection, !!fullClassValues);
+  const { columns } = layout;
+
+  // What each sleeve's weights divide by: the sheet's own subtotal, or on a
+  // selection the full book's class value when the caller supplied it.
+  const sheetSleeve = (c: AssetClass) =>
+    (byClass.get(c) ?? []).reduce((s, r) => s + r.currentValue, 0) + (c === 'CASH' && hasCash ? cashBalance : 0);
+  const sleeveValue = (c: AssetClass) => fullClassValues?.[c] ?? sheetSleeve(c);
+  const share = (v: number, whole: number) => (whole > 0 ? v / whole : 0);
 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Giriraj Global Consultants';
@@ -795,158 +900,208 @@ export function buildClientHoldingsWorkbook(
   });
   sheet.columns = columns.map((c) => ({ width: c.width }));
 
-  const headerRow = sheet.addRow(columns.map((c) => c.header));
-  headerRow.height = 20;
-  headerRow.eachCell((cell, col) => {
+  const headerRow = sheet.getRow(layout.headerRow);
+  columns.forEach((spec, i) => {
+    const cell = headerRow.getCell(i + 1);
+    cell.value = spec.header;
     cell.font = { name: FONT_NAME, size: HEADING_SIZE, bold: true };
     cell.fill = HEADER_FILL;
     cell.border = THIN_BORDER;
-    cell.alignment = {
-      horizontal: columns[col - 1].align === 'left' ? 'left' : 'center',
-      vertical: 'middle',
-    };
+    cell.alignment = { horizontal: spec.align === 'left' ? 'left' : 'center', vertical: 'middle' };
   });
+  headerRow.height = 20;
 
   const c = layout.col;
-  const weightOf = (r: number, result: number) => formula(`${c('value')}${r}/${layout.denominatorRef}`, result);
+  const V = c('value');
+  let srNo = 0;
 
-  book.forEach((row, i) => {
-    const r = layout.firstPositionRow + i;
-    const quote = caps?.[capKey(row)];
-    const added = writeLine(sheet, layout, {
-      srNo: row.srNo,
-      symbol: holdingCode(row.symbol),
-      name: row.name?.trim() || holdingCode(row.symbol),
-      accounts: row.accounts ?? 1,
-      sector: sectorOf(row, quote),
-      // Without quotes the band is unknown; blank says so, where 'Unclassified'
-      // would claim every equity had been looked at.
-      marketCap: caps ? capBucketOf(row, quote) : null,
-      quantity: row.quantity,
-      averageCost: row.averageCostBasis,
-      costTotal: formula(`${c('quantity')}${r}*${c('averageCost')}${r}`, row.costBasisTotal),
-      price: row.lastPrice,
-      value: formula(`${c('quantity')}${r}*${c('price')}${r}`, row.currentValue),
-      pl: formula(`${c('value')}${r}-${c('costTotal')}${r}`, row.pl),
-      plPercent: formula(
-        `IF(${c('costTotal')}${r}=0,0,${c('pl')}${r}/${c('costTotal')}${r})`,
-        row.plPercent / 100
-      ),
-      alloc: weightOf(r, row.allocPercent / 100),
-    });
+  for (const section of layout.sections) {
+    const { assetClass, label } = section;
+    const sleeve = sleeveValue(assetClass);
+    writeLine(sheet, layout, section.headingRow, { name: label }, { bold: true, fill: SECTION_FILL });
 
-    // %PL reads green on a gain and red on a loss, as in the reference sheet.
-    added.getCell(layout.index('plPercent')).fill = row.pl >= 0 ? GAIN_FILL : LOSS_FILL;
-  });
+    for (const { row, r } of section.positions) {
+      const quote = caps?.[capKey(row)];
+      const added = writeLine(sheet, layout, r, {
+        srNo: ++srNo,
+        symbol: holdingCode(row.symbol),
+        name: row.name?.trim() || holdingCode(row.symbol),
+        accounts: row.accounts ?? 1,
+        sector: sectorOf(row, quote),
+        // Without quotes the band is unknown; blank says so, where 'Unclassified'
+        // would claim every equity had been looked at.
+        marketCap: caps ? capBucketOf(row, quote) : null,
+        assetClass: label,
+        quantity: row.quantity,
+        averageCost: row.averageCostBasis,
+        costTotal: formula(`${c('quantity')}${r}*${c('averageCost')}${r}`, row.costBasisTotal),
+        price: row.lastPrice,
+        value: formula(`${c('quantity')}${r}*${c('price')}${r}`, row.currentValue),
+        pl: formula(`${V}${r}-${c('costTotal')}${r}`, row.pl),
+        plPercent: formula(`IF(${c('costTotal')}${r}=0,0,${c('pl')}${r}/${c('costTotal')}${r})`, row.plPercent / 100),
+        allocSleeve: formula(`${V}${r}/${layout.sleeveRef(assetClass)}`, share(row.currentValue, sleeve)),
+        allocTotal: formula(`${V}${r}/${layout.denominatorRef}`, row.allocPercent / 100),
+      });
+      // %PL reads green on a gain and red on a loss, as in the reference sheet.
+      added.getCell(layout.index('plPercent')).fill = row.pl >= 0 ? GAIN_FILL : LOSS_FILL;
+    }
+    applyAllocationGradient(sheet, layout, section, sleeve);
 
-  applyAllocationGradient(sheet, layout, book);
-  if (layout.cashRow !== null) addCashRow(sheet, layout, book.length, cashBalance, denominator.value);
+    if (section.cashRow !== null) {
+      addCashRow(sheet, layout, section.cashRow, ++srNo, cashBalance, {
+        sleeve: share(cashBalance, sleeve),
+        total: share(cashBalance, denominator.value),
+      });
+    }
+    addSubtotalRow(sheet, layout, section, sleeve, denominator.value, cashBalance);
+  }
+
   addTotalRow(sheet, layout, book, cashBalance, denominator.value);
-  if (layout.fullPortfolioRow !== null) addFullPortfolioRow(sheet, layout, denominator.value);
-  addStatementNotes(sheet, [
+  if (layout.fullPortfolioRow !== null) {
+    writeLine(sheet, layout, layout.fullPortfolioRow, { name: 'Full Portfolio Value', value: denominator.value }, { italic: true });
+  }
+  for (const section of layout.sections) {
+    const r = layout.fullClassRows[section.assetClass];
+    if (r === undefined) continue;
+    writeLine(sheet, layout, r, { name: `Full ${section.label} Value`, value: sleeveValue(section.assetClass) }, { italic: true });
+  }
+
+  const notes = [
     ...(options.asOf ? [`Positions and closing prices as of ${formatStatementDate(options.asOf)}.`] : []),
     ...(denominator.isSelection
-      ? ['Selected positions only; %alloc and % of Portfolio are shares of the full portfolio value.']
+      ? [
+          fullClassValues
+            ? 'Selected positions only; % of Total is a share of the full portfolio value, and % of Sleeve and % of Equity are shares of the full asset class.'
+            : 'Selected positions only; % of Total is a share of the full portfolio value. % of Sleeve and % of Equity are shares of the selected positions in each asset class.',
+        ]
       : []),
     ...(options.notes ?? []),
-  ]);
+  ];
+  addStatementNotes(sheet, layout.lastRow + 1, notes);
 
-  // The two allocation tables share their top row, side by side, one blank
-  // row below the positions so that table stays a clean range of its own.
-  // Each line is a SUMIF over the matching column above, against the same
-  // denominator as %alloc, so table and holdings reconcile cell for cell.
-  const blocksTop = sheet.rowCount + 2;
-  const source = (classifiedBy: ColumnKey): TableSource => ({
+  const block = (classifiedBy: ColumnKey, denominatorRef: string, filter?: TableSource['filter']): TableSource => ({
     classColumn: c(classifiedBy),
-    valueColumn: c('value'),
-    firstRow: layout.firstPositionRow,
-    lastRow: layout.lastBookRow,
-    denominatorRef: layout.denominatorRef,
+    valueColumn: V,
+    firstRow: layout.firstBlockRow,
+    lastRow: layout.lastBlockRow,
+    denominatorRef,
+    filter,
   });
-  writeAllocationTable(sheet, blocksTop, SECTOR_FIRST_COL, source('sector'), {
-    title: 'Sector Allocation',
-    labelHeader: 'Sector',
-    slices: buildSectorSlices(book, cashBalance, denominator.value, caps),
+
+  // Tier 1 at the top: every class, in the statement's order, against the
+  // whole portfolio. A SUMIF over the Asset Class column, so it foots to the
+  // TOTAL below line for line.
+  writeAllocationTable(sheet, SUMMARY_TOP, NAME_COLUMN_INDEX, block('assetClass', layout.denominatorRef), {
+    title: 'Asset Class Summary',
+    labelHeader: 'Asset Class',
+    weightHeader: 'Allocation (%)',
+    slices: SUMMARY_ORDER.map((ac) => {
+      const value = sheetSleeve(ac);
+      return { label: ASSET_CLASS_LABEL[ac], value, weight: share(value, denominator.value), swatch: CLASS_SWATCH[ac] };
+    }),
     minWidths: [14, 13, 15],
   });
-  if (caps) {
-    writeAllocationTable(sheet, blocksTop, MARKET_CAP_FIRST_COL, source('marketCap'), {
-      title: 'Market Cap Allocation',
-      labelHeader: 'Market Cap',
-      slices: buildMarketCapSlices(book, cashBalance, denominator.value, caps),
-      footnotes: marketCapFootnotes(book, caps, options.asOf),
+
+  // The equity tables, one blank row below the holdings and notes, side by
+  // side. Each line is a SUMIFS over the equity rows only, against the Equity
+  // sleeve, so both tables sum to 100% of equity.
+  const equityRows = byClass.get('EQUITY') ?? [];
+  if (equityRows.length > 0) {
+    const blocksTop = layout.lastRow + notes.length + 2;
+    const equityValue = sleeveValue('EQUITY');
+    const equityOnly = { column: c('assetClass'), value: ASSET_CLASS_LABEL.EQUITY };
+    writeAllocationTable(sheet, blocksTop, SECTOR_FIRST_COL, block('sector', layout.sleeveRef('EQUITY'), equityOnly), {
+      title: 'Equity Sector Allocation',
+      labelHeader: 'Sector',
+      weightHeader: '% of Equity',
+      slices: buildSectorSlices(equityRows, equityValue, caps),
       minWidths: [14, 13, 15],
     });
+    if (caps) {
+      writeAllocationTable(sheet, blocksTop, MARKET_CAP_FIRST_COL, block('marketCap', layout.sleeveRef('EQUITY'), equityOnly), {
+        title: 'Equity Market Cap Allocation',
+        labelHeader: 'Market Cap',
+        weightHeader: '% of Equity',
+        slices: buildMarketCapSlices(equityRows, equityValue, caps),
+        footnotes: marketCapFootnotes(equityRows, caps, options.asOf),
+        minWidths: [14, 13, 15],
+      });
+    }
   }
 
   return wb;
 }
 
 /**
- * Appends one bordered line to the holdings block, each cell placed by column
- * key and styled from its column's spec. Number formats apply only where a
- * cell holds something, so a blank stays blank rather than reading as 0.
+ * Writes one bordered line of the holdings block on row `rowNumber`, each
+ * cell placed by column key and styled from its column's spec. Number formats
+ * apply only where a cell holds something, so a blank stays blank rather than
+ * reading as 0.
  */
 function writeLine(
   sheet: ExcelJS.Worksheet,
   layout: SheetLayout,
+  rowNumber: number,
   cells: RowCells,
-  style: { italic?: boolean; bold?: boolean; totalRule?: boolean } = {}
+  style: { italic?: boolean; bold?: boolean; totalRule?: boolean; fill?: ExcelJS.Fill } = {}
 ): ExcelJS.Row {
   const { columns } = layout;
-  const row = sheet.addRow(columns.map((c) => cells[c.key] ?? null));
-  row.eachCell({ includeEmpty: true }, (cell, col) => {
-    const spec = columns[col - 1];
+  const row = sheet.getRow(rowNumber);
+  columns.forEach((spec, i) => {
+    const cell = row.getCell(i + 1);
+    cell.value = cells[spec.key] ?? null;
     cell.font = spec.muted
-      ? { name: FONT_NAME, size: BODY_SIZE - 2, italic: !!style.italic, color: { argb: MUTED_TEXT } }
+      ? { name: FONT_NAME, size: BODY_SIZE - 2, italic: !!style.italic, bold: !!style.bold, color: { argb: MUTED_TEXT } }
       : { name: FONT_NAME, size: BODY_SIZE, italic: !!style.italic, bold: !!style.bold };
     cell.border = style.totalRule
       ? { ...THIN_BORDER, top: { style: 'medium', color: { argb: 'FF000000' } } }
       : THIN_BORDER;
     cell.alignment = { horizontal: spec.align, vertical: 'middle' };
     if (spec.numFmt && cell.value !== null) cell.numFmt = spec.numFmt;
+    if (style.fill) cell.fill = style.fill;
   });
   return row;
 }
 
 /**
- * Idle cash as a line of its own. It carries a current value and a weight but
- * no cost basis or P&L — cash isn't a position that can gain or lose, so those
- * columns stay blank rather than reading as a flat 0% return. Deliberately not
- * part of the gradient above, which ranks the invested names against each other.
+ * Idle cash as a line of the Cash section. It carries a current value and
+ * both weights but no cost basis or P&L — cash isn't a position that can gain
+ * or lose, so those columns stay blank rather than reading as a flat 0%
+ * return. Deliberately not part of the gradient, which ranks invested names.
  *
- * Its Sector and Market Cap read 'Cash', which is what both allocation tables'
- * Cash lines SUMIF on.
+ * Its Sector and Market Cap read 'Cash', and its Asset Class the Cash class,
+ * which is what the summary's Cash line SUMIFs on.
  */
 function addCashRow(
   sheet: ExcelJS.Worksheet,
   layout: SheetLayout,
-  positionCount: number,
+  r: number,
+  srNo: number,
   cashBalance: number,
-  portfolioValue: number
+  weights: { sleeve: number; total: number }
 ): void {
-  const r = layout.cashRow as number;
+  const V = layout.col('value');
   const row = writeLine(
     sheet,
     layout,
+    r,
     {
-      srNo: positionCount + 1,
+      srNo,
       symbol: 'CASH',
       name: 'Cash & Equivalents',
       sector: CASH,
       marketCap: CASH,
+      assetClass: ASSET_CLASS_LABEL.CASH,
       value: cashBalance,
-      alloc: formula(
-        `${layout.col('value')}${r}/${layout.denominatorRef}`,
-        portfolioValue > 0 ? cashBalance / portfolioValue : 0
-      ),
+      allocSleeve: formula(`${V}${r}/${layout.sleeveRef('CASH')}`, weights.sleeve),
+      allocTotal: formula(`${V}${r}/${layout.denominatorRef}`, weights.total),
     },
     { italic: true }
   );
 
   // A neutral fill keeps the cash weight legible without implying it belongs on
   // the green scale used to rank the invested positions.
-  row.getCell(layout.index('alloc')).fill = {
+  row.getCell(layout.index('allocSleeve')).fill = {
     type: 'pattern',
     pattern: 'solid',
     fgColor: { argb: 'FFF0F0F0' },
@@ -954,30 +1109,32 @@ function addCashRow(
 }
 
 /**
- * Shades the %alloc column from a pale to a deep green. Written as explicit
- * per-cell fills rather than a conditional-formatting rule so the gradient
- * survives in viewers that don't evaluate colour scales (Google Sheets
- * imports, Numbers, most PDF converters). The weights come from the rows, not
- * the cells, which now hold formulas.
+ * Shades a section's % of Sleeve column from a pale to a deep green, the
+ * largest position in the sleeve darkest. Written as explicit per-cell fills
+ * rather than a conditional-formatting rule so the gradient survives in
+ * viewers that don't evaluate colour scales (Google Sheets imports, Numbers,
+ * most PDF converters). The weights come from the rows, not the cells, which
+ * hold formulas.
  */
 function applyAllocationGradient(
   sheet: ExcelJS.Worksheet,
   layout: SheetLayout,
-  book: HoldingsExportRow[]
+  section: SectionLayout,
+  sleeveValue: number
 ): void {
-  if (book.length === 0) return;
+  if (section.positions.length === 0) return;
 
-  const values = book.map((r) => r.allocPercent);
+  const values = section.positions.map(({ row }) => (sleeveValue > 0 ? row.currentValue / sleeveValue : 0));
   const max = Math.max(...values);
   const min = Math.min(...values);
   const span = max - min;
-  const allocColumn = layout.index('alloc');
+  const allocColumn = layout.index('allocSleeve');
 
   values.forEach((value, i) => {
-    // A single position (or an all-equal book) has no spread to shade across,
+    // A single position (or an all-equal sleeve) has no spread to shade across,
     // so it takes the full-strength green rather than dividing by zero.
     const t = span > 0 ? (value - min) / span : 1;
-    sheet.getRow(layout.firstPositionRow + i).getCell(allocColumn).fill = {
+    sheet.getRow(section.positions[i].r).getCell(allocColumn).fill = {
       type: 'pattern',
       pattern: 'solid',
       fgColor: { argb: greenAt(t) },
@@ -998,11 +1155,53 @@ function greenAt(t: number): string {
 }
 
 /**
- * Bold TOTAL line summing the money columns, ruled off from the positions.
+ * A section's subtotal: its cost, value and P&L summed down the section (the
+ * cash line has no cost or P&L, so it adds to value alone), its return off
+ * those sums, and its weights summed — % of Sleeve to 100% on a whole book,
+ * % of Total to the class's share of the portfolio.
+ */
+function addSubtotalRow(
+  sheet: ExcelJS.Worksheet,
+  layout: SheetLayout,
+  section: SectionLayout,
+  sleeveValue: number,
+  portfolioValue: number,
+  cashBalance: number
+): void {
+  const { col } = layout;
+  const first = section.headingRow + 1;
+  const last = section.subtotalRow - 1;
+  const t = section.subtotalRow;
+  const rows = section.positions.map((p) => p.row);
+  const cost = rows.reduce((s, r) => s + r.costBasisTotal, 0);
+  const pl = rows.reduce((s, r) => s + r.pl, 0);
+  const value = rows.reduce((s, r) => s + r.currentValue, 0) + (section.cashRow !== null ? cashBalance : 0);
+  const sum = (key: ColumnKey, result: number) => formula(`SUM(${col(key)}${first}:${col(key)}${last})`, result);
+
+  writeLine(
+    sheet,
+    layout,
+    t,
+    {
+      name: `${section.label} Subtotal`,
+      costTotal: sum('costTotal', cost),
+      value: sum('value', value),
+      pl: sum('pl', pl),
+      plPercent: formula(`IF(${col('costTotal')}${t}=0,0,${col('pl')}${t}/${col('costTotal')}${t})`, cost ? pl / cost : 0),
+      allocSleeve: sum('allocSleeve', sleeveValue > 0 ? value / sleeveValue : 0),
+      allocTotal: sum('allocTotal', portfolioValue > 0 ? value / portfolioValue : 0),
+    },
+    { bold: true, fill: SUBTOTAL_FILL }
+  );
+}
+
+/**
+ * Bold TOTAL line, ruled off from the sections, adding up their subtotals.
  * Current value includes cash so the sheet foots to the portfolio value the
  * client sees; cost basis and P&L stay invested-only, which keeps the return
  * percentage a statement about the portfolio's performance rather than one
- * diluted by an uninvested balance.
+ * diluted by an uninvested balance. % of Total sums to 100%; % of Sleeve has
+ * no meaning across sleeves and stays blank.
  */
 function addTotalRow(
   sheet: ExcelJS.Worksheet,
@@ -1021,60 +1220,49 @@ function addTotalRow(
   );
   const bookValue = totals.currentValue + cashBalance;
 
-  const { col, firstPositionRow: first, totalRow: t } = layout;
-  // A SUM down the column through `last`; a plain figure when that range is
-  // empty (a cash-only sheet has no positions to sum cost or P&L over).
-  const sum = (key: ColumnKey, last: number, result: number) =>
-    last >= first ? formula(`SUM(${col(key)}${first}:${col(key)}${last})`, result) : result;
+  const { col, totalRow: t, sections } = layout;
+  // The subtotals added together; a plain figure on an empty sheet.
+  const across = (key: ColumnKey, result: number) =>
+    sections.length > 0 ? formula(sections.map((s) => `${col(key)}${s.subtotalRow}`).join('+'), result) : result;
 
   writeLine(
     sheet,
     layout,
+    t,
     {
       name: 'TOTAL',
-      costTotal: sum('costTotal', layout.lastPositionRow, totals.costBasisTotal),
-      value: sum('value', layout.lastBookRow, bookValue),
-      pl: sum('pl', layout.lastPositionRow, totals.pl),
+      costTotal: across('costTotal', totals.costBasisTotal),
+      value: across('value', bookValue),
+      pl: across('pl', totals.pl),
       // Book-level return, computed off the totals rather than averaging the
       // per-row percentages, which would weight a tiny position like a large one.
       plPercent: formula(
         `IF(${col('costTotal')}${t}=0,0,${col('pl')}${t}/${col('costTotal')}${t})`,
         totals.costBasisTotal ? totals.pl / totals.costBasisTotal : 0
       ),
-      alloc: sum('alloc', layout.lastBookRow, portfolioValue > 0 ? bookValue / portfolioValue : 0),
+      allocTotal: across('allocTotal', portfolioValue > 0 ? bookValue / portfolioValue : 0),
     },
     { bold: true, totalRule: true }
   );
 }
 
 /**
- * On a selection, the whole portfolio's value as a line of its own under the
- * TOTAL: the figure every %alloc and every table weight divides by. It is the
- * one hard-coded value in the derived figures, because the positions it
- * covers beyond the selection are not on the sheet.
+ * Plain italic lines under the TOTAL, from row `firstRow`: the statement date,
+ * then any disclosure. Written in the Name column, which is wide enough to
+ * read and sits beside the figures they qualify.
  */
-function addFullPortfolioRow(sheet: ExcelJS.Worksheet, layout: SheetLayout, portfolioValue: number): void {
-  writeLine(sheet, layout, { name: 'Full Portfolio Value', value: portfolioValue }, { italic: true });
-}
-
-/**
- * Plain italic lines under the TOTAL: the statement date, then any disclosure.
- * Written in the Name column, which is wide enough to read and sits beside the
- * figures they qualify.
- */
-function addStatementNotes(sheet: ExcelJS.Worksheet, notes: string[]): void {
-  for (const note of notes) {
-    const leading: null[] = Array(NAME_COLUMN_INDEX - 1).fill(null);
-    const row = sheet.addRow([...leading, note]);
-    const cell = row.getCell(NAME_COLUMN_INDEX);
+function addStatementNotes(sheet: ExcelJS.Worksheet, firstRow: number, notes: string[]): void {
+  notes.forEach((note, i) => {
+    const cell = sheet.getRow(firstRow + i).getCell(NAME_COLUMN_INDEX);
+    cell.value = note;
     cell.font = { name: FONT_NAME, size: BODY_SIZE, italic: true };
     cell.alignment = { horizontal: 'left', vertical: 'middle' };
-  }
+  });
 }
 
 /**
- * The allocation tables below the TOTAL. Deliberately table-only — a pie
- * beside them repeated the same numbers.
+ * The equity allocation tables below the TOTAL. Deliberately table-only — a
+ * pie beside them repeated the same numbers.
  *
  * The sector table starts at the Name column rather than A: the narrow 'Sr No'
  * width clipped the sector names, whereas Name is wide and gives every label
@@ -1087,30 +1275,36 @@ const MARKET_CAP_FIRST_COL = SECTOR_FIRST_COL + 4;
 /**
  * Where an allocation table's lines read from on the holdings block above:
  * each line's value is a SUMIF of `valueColumn` over the rows whose
- * `classColumn` matches the line's label.
+ * `classColumn` matches the line's label (and, with `filter`, whose `filter`
+ * column matches its value too).
  */
 interface TableSource {
-  /** Holdings column the table classifies by: Sector or Market Cap. */
+  /** Holdings column the table classifies by: Asset Class, Sector or Market Cap. */
   classColumn: string;
   valueColumn: string;
   firstRow: number;
   /** Includes the cash line, whose classification reads 'Cash'. */
   lastRow: number;
-  /** The same absolute reference the %alloc column divides by. */
+  /** The absolute reference each line's weight divides by. */
   denominatorRef: string;
+  /** A second condition: the equity tables count Asset Class = Equity rows only. */
+  filter?: { column: string; value: string };
 }
 
 interface AllocationTable {
   title: string;
-  /** Header over the label column ('Sector', 'Market Cap'). */
+  /** Header over the label column ('Asset Class', 'Sector', 'Market Cap'). */
   labelHeader: string;
+  /** Header over the weight column, naming its denominator ('% of Equity'). */
+  weightHeader: string;
+  /** Written in the order given. */
   slices: SectorSlice[];
   /** Italic lines under the table's TOTAL. */
   footnotes?: string[];
   /**
    * Minimum widths for the label, value and weight columns. The table borrows
    * columns sized for the positions above; where those are narrower than its
-   * own headers, they are widened rather than letting '% of Portfolio' clip.
+   * own headers, they are widened rather than letting '% of Equity' clip.
    */
   minWidths?: [number, number, number];
 }
@@ -1118,14 +1312,12 @@ interface AllocationTable {
 /**
  * Writes one allocation table — navy heading, navy header band, a row per
  * slice with its navy-grade swatch on the label, and a ruled light-navy TOTAL —
- * largest line first, unclassified last, with its top-left corner at
- * (`topRow`, `firstCol`). Written cell by cell rather than appended, so two
- * tables can share the same rows.
+ * with its top-left corner at (`topRow`, `firstCol`). Written cell by cell
+ * rather than appended, so two tables can share the same rows.
  *
- * Every figure is a formula: each line's value a SUMIF over the holdings
- * block on its own label cell, its weight that value over the portfolio
- * denominator, and the TOTAL a SUM of the lines. A TOTAL that foots to the
- * holdings' Current Value proves every position landed on some line.
+ * Every figure is a formula: each line's value a SUMIF (SUMIFS, with a
+ * filter) over the holdings block on its own label cell, its weight that
+ * value over the table's denominator, and the TOTAL a SUM of the lines.
  */
 function writeAllocationTable(
   sheet: ExcelJS.Worksheet,
@@ -1139,8 +1331,20 @@ function writeAllocationTable(
 
   const [labelCol, valueCol, weightCol] = [firstCol, firstCol + 1, firstCol + 2];
   const [labelLetter, valueLetter, weightLetter] = [labelCol, valueCol, weightCol].map(columnLetter);
-  const classRange = `$${source.classColumn}$${source.firstRow}:$${source.classColumn}$${source.lastRow}`;
-  const valueRange = `$${source.valueColumn}$${source.firstRow}:$${source.valueColumn}$${source.lastRow}`;
+  const range = (column: string) => `$${column}$${source.firstRow}:$${column}$${source.lastRow}`;
+  const classRange = range(source.classColumn);
+  const valueRange = range(source.valueColumn);
+  // An empty sheet has no block to sum over: its lines are plain zeros.
+  const hasBlock = source.lastRow >= source.firstRow;
+  const lineValue = (r: number, result: number): ExcelJS.CellValue =>
+    !hasBlock
+      ? result
+      : source.filter
+        ? formula(
+            `SUMIFS(${valueRange},${classRange},${labelLetter}${r},${range(source.filter.column)},"${source.filter.value}")`,
+            result
+          )
+        : formula(`SUMIF(${classRange},${labelLetter}${r},${valueRange})`, result);
 
   if (table.minWidths) {
     table.minWidths.forEach((min, i) => {
@@ -1189,7 +1393,7 @@ function writeAllocationTable(
         vertical: 'middle',
       };
       if (style !== 'header' && col === valueCol) cell.numFmt = WHOLE_NUMBER;
-      if (style !== 'header' && col === weightCol) cell.numFmt = WHOLE_PERCENT;
+      if (style !== 'header' && col === weightCol) cell.numFmt = WEIGHT_FORMAT;
     });
     return row;
   };
@@ -1200,7 +1404,7 @@ function writeAllocationTable(
   headingCell.font = { name: FONT_NAME, size: EXCEL_HEADER_SIZE, bold: true, color: { argb: `FF${NAVY}` } };
   headingRow.height = 20;
 
-  const headerRow = writeRow(topRow + 1, [table.labelHeader, 'Value', '% of Portfolio'], 'header');
+  const headerRow = writeRow(topRow + 1, [table.labelHeader, 'Value', table.weightHeader], 'header');
   headerRow.height = 22;
 
   const firstSliceRow = topRow + 2;
@@ -1208,11 +1412,7 @@ function writeAllocationTable(
     const r = firstSliceRow + i;
     const row = writeRow(
       r,
-      [
-        slice.label,
-        formula(`SUMIF(${classRange},${labelLetter}${r},${valueRange})`, slice.value),
-        formula(`${valueLetter}${r}/${source.denominatorRef}`, slice.weight),
-      ],
+      [slice.label, lineValue(r, slice.value), formula(`${valueLetter}${r}/${source.denominatorRef}`, slice.weight)],
       'body',
       i % 2 === 0 ? WHITE : ZEBRA
     );

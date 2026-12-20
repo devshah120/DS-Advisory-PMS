@@ -37,6 +37,12 @@ export interface MarketCapQuote {
    * 'Delisted', or a pinned band). Wins over the band the cap implies.
    */
   instrumentType?: string | null;
+  /**
+   * The security master's asset class (EQUITY | FIXED_INCOME | COMMODITIES |
+   * CASH), when one is recorded. Optional: an API build older than this field
+   * omits it, and the export then infers the class (allocation.ts).
+   */
+  assetCategory?: string | null;
 }
 
 /** One daily close. A mutual fund's is its NAV. */

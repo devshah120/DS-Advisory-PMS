@@ -5,6 +5,7 @@ import type { Client, Family, FamilyAggregate, Holding } from '@/types';
 import { ASSET_SCOPE_LABEL, inAssetScope, type AssetScope } from './asset-class';
 import type { Market } from './market-scope';
 import type { RiskPosition } from './riskReportPdf';
+import { assetClassOf } from './allocation';
 
 /**
  * Loading the subject of a report — one mandate, or one household.
@@ -142,6 +143,14 @@ async function loadClientSubject(clientId: string, market: Market): Promise<Subj
         symbol: h.ticker,
         name: h.company,
         sector: h.sector || 'Unclassified',
+        // The holding row carries the security master's category and Cap/Type.
+        assetClass: assetClassOf({
+          symbol: h.ticker,
+          name: h.company,
+          sector: h.sector,
+          assetCategory: h.assetCategory,
+          instrumentType: h.instrumentType,
+        }),
         quantity: h.quantity,
         currentValue,
         costBasis,
