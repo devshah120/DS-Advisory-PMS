@@ -1,4 +1,5 @@
 import { apiClient } from './api';
+import type { Market } from './market-scope';
 
 export interface ScanHolder {
   clientId: string;
@@ -55,6 +56,50 @@ export interface ScanView {
   rows: ScanRow[];
 }
 
+/** One NYSE or Nasdaq stock in the last US session, from Yahoo's split-restated bars. */
+export interface UsScanRow {
+  /** As Yahoo and the rest of the app spell it: AAPL, BRK-B. */
+  ticker: string;
+  name: string;
+  exchange: 'NYSE' | 'NASDAQ' | 'CBOE';
+  /** Yahoo's exchange name (NasdaqGS, NYSEArca), which TradingView's prefix is worked out from. */
+  listing: string;
+  kind: 'STOCK' | 'ETF';
+  sector: string | null;
+  close: number;
+  dayChangePct: number | null;
+  high52: number;
+  high52Date: string;
+  low52: number;
+  low52Date: string;
+  isHigh: boolean;
+  isLow: boolean;
+  pctFromHigh: number;
+  pctFromLow: number;
+  volume: number;
+  avgVol5: number | null;
+  avgVol10: number | null;
+  avgVol20: number | null;
+  /** Close × volume, in dollars. */
+  dollarVolume: number;
+  sessions: number;
+  adjustment: { date: string; label: string } | null;
+  holders: ScanHolder[];
+  onWatchlist: boolean;
+}
+
+export interface UsScanView {
+  market: 'US';
+  asOf: string | null;
+  computedAt: string | null;
+  sessions: number;
+  windowSessions: number;
+  /** Tickers Yahoo could not supply on the last refresh. */
+  missing: string[];
+  universe: { nyse: number; nasdaq: number; cboe: number };
+  rows: UsScanRow[];
+}
+
 export interface ScanRefreshStatus {
   running: boolean;
   phase: 'prices' | 'actions' | 'scan' | null;
@@ -65,18 +110,25 @@ export interface ScanRefreshStatus {
   error: string | null;
 }
 
+/** The scanner's own spelling of the book: the API takes US or IN. */
+const param = (market: Market) => ({ market: market === 'US' ? 'US' : 'IN' });
+
 export const marketScannerApi = {
-  /** The last completed scan, with the signed-in user's own clients and watchlist attached. */
-  async view(): Promise<ScanView> {
-    return (await apiClient.getClient().get<ScanView>('/market-scanner')).data;
+  /**
+   * The last completed scan of the book's market, with the signed-in user's
+   * own clients and watchlist attached: NSE and BSE for India, NYSE and Nasdaq
+   * for the US.
+   */
+  async view(market: Market): Promise<ScanView | UsScanView> {
+    return (await apiClient.getClient().get<ScanView | UsScanView>('/market-scanner', { params: param(market) })).data;
   },
 
-  /** Starts a refresh in the background, or joins the one running. Poll `refreshStatus`. */
-  async refresh(): Promise<ScanRefreshStatus> {
-    return (await apiClient.getClient().post<ScanRefreshStatus>('/market-scanner/refresh')).data;
+  /** Starts a refresh of that market in the background, or joins the one running. Poll `refreshStatus`. */
+  async refresh(market: Market): Promise<ScanRefreshStatus> {
+    return (await apiClient.getClient().post<ScanRefreshStatus>('/market-scanner/refresh', null, { params: param(market) })).data;
   },
 
-  async refreshStatus(): Promise<ScanRefreshStatus> {
-    return (await apiClient.getClient().get<ScanRefreshStatus>('/market-scanner/refresh')).data;
+  async refreshStatus(market: Market): Promise<ScanRefreshStatus> {
+    return (await apiClient.getClient().get<ScanRefreshStatus>('/market-scanner/refresh', { params: param(market) })).data;
   },
 };
