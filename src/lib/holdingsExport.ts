@@ -270,6 +270,7 @@ const BOND_SLICE = { label: BOND_ETF, swatch: FIXED_INCOME_SWATCH };
  */
 const MASTER_SLICES = [
   { label: 'Individual Bond / CD', swatch: FIXED_INCOME_SWATCH },
+  { label: 'Cash / Money Market', swatch: FIXED_INCOME_SWATCH },
   { label: 'Index Trust', swatch: ETF_SWATCH },
   { label: 'Delisted', swatch: UNCLASSIFIED_CAP_SWATCH },
 ];
@@ -365,6 +366,18 @@ export interface ExportReviewItem {
 const UNMAPPED_CAP = new Set(['unclassified']);
 
 /**
+ * A name that is not a name: blank, a placeholder, or the symbol / CUSIP
+ * echoed back. The export check and the Edit Security dialog share it, so the
+ * dialog never accepts a name the check would flag again.
+ */
+export function isMissingSecurityName(name: string | null | undefined, ...symbols: string[]): boolean {
+  const n = (name ?? '').trim();
+  if (!n || /^(unclassified|unknown|n\/a|-)$/i.test(n)) return true;
+  const upper = n.toUpperCase();
+  return symbols.some((s) => !!s && upper === s.trim().toUpperCase());
+}
+
+/**
  * The positions whose printed line would carry a gap: no name (blank, or the
  * symbol echoed back), an Unclassified sector, an Unclassified Cap/Type, or a
  * price no provider could quote. Judged with the sheet's own sectorOf and
@@ -383,9 +396,7 @@ export function exportReviewIssues(
     const quote = caps?.[ticker];
     const issues: ExportIssue[] = [];
     const name = (row.name ?? '').trim();
-    if (!name || /^(unclassified|unknown|n\/a|-)$/i.test(name) || name.toUpperCase() === ticker || name.toUpperCase() === row.symbol.trim().toUpperCase()) {
-      issues.push('NAME');
-    }
+    if (isMissingSecurityName(name, ticker, row.symbol)) issues.push('NAME');
     const sector = sectorOf(row, quote).toLowerCase();
     if (UNMAPPED_SECTORS.has(sector) && sector !== 'miscellaneous') issues.push('SECTOR');
     if (caps && UNMAPPED_CAP.has(capBucketOf(row, quote).toLowerCase())) issues.push('CAP_TYPE');

@@ -47,7 +47,16 @@ export interface SecurityUpdate {
 
 export interface ResolveReport {
   examined: number;
-  resolved: Array<{ symbol: string; name: string; sector: string | null; assetCategory: string | null; instrumentType: string | null; figi: string }>;
+  resolved: Array<{
+    symbol: string;
+    name: string;
+    sector: string | null;
+    assetCategory: string | null;
+    instrumentType: string | null;
+    /** Empty when the name came from SEC EDGAR. */
+    figi: string;
+    source?: 'OPENFIGI' | 'EDGAR';
+  }>;
   unresolved: string[];
   dryRun: boolean;
 }
@@ -65,6 +74,13 @@ export const securityMasterApi = {
 
   async update(symbol: string, input: SecurityUpdate): Promise<SecurityMaster & { holdingsUpdated: number }> {
     return (await apiClient.getClient().put(path(symbol), input)).data;
+  },
+
+  /** A name from OpenFIGI, or SEC EDGAR for a CUSIP, for the dialog to offer. Saves nothing. */
+  async suggestName(symbol: string): Promise<{ name: string | null; source: 'OPENFIGI' | 'EDGAR' | null }> {
+    return (
+      await apiClient.getClient().get(`${path(symbol)}/name-suggestion`, { timeout: 45_000 })
+    ).data;
   },
 
   /** Ask OpenFIGI about every CUSIP/ISIN in the book still missing a name or sector. */

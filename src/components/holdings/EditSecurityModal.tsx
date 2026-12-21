@@ -5,6 +5,7 @@ import { AlertTriangle, Lock } from 'lucide-react';
 import { Modal, Button, Input, Select, useToast } from '@/components/ui';
 import { securityMasterApi, type SecurityMaster, type SecurityOptions } from '@/lib/securityMaster.api';
 import { holdingCode } from '@/lib/asset-class';
+import { isMissingSecurityName, type ExportIssue } from '@/lib/holdingsExport';
 import { formatCurrency, cn } from '@/lib/utils';
 import type { PricingMode } from '@/types';
 
@@ -18,9 +19,13 @@ export interface EditableSecurity {
   /** The price the row is showing, for the "currently" hint beside the modes. */
   lastPrice?: number;
   priceFetchFailed?: boolean;
+  /** What the pre-export check flagged, when opened from it: those fields must be answered. */
+  issues?: ExportIssue[];
 }
 
 const CUSTOM = '__custom__';
+/** The Cap/Type a par-priced line almost always is; offered when Par is chosen. */
+const CASH_TYPE = 'Cash / Money Market';
 
 const PRICING_COPY: Record<PricingMode, { label: string; hint: string }> = {
   LIVE_MARKET: { label: 'Live market', hint: 'Quoted from the market on every read.' },
@@ -63,6 +68,8 @@ export function EditSecurityModal({
   const [instrumentType, setInstrumentType] = useState('');
   const [pricingMode, setPricingMode] = useState<PricingMode>('LIVE_MARKET');
   const [manualPrice, setManualPrice] = useState('');
+  /** The automatic name lookup for a security saved under its bare code. */
+  const [nameLookup, setNameLookup] = useState<'idle' | 'looking' | 'none' | 'OPENFIGI' | 'EDGAR'>('idle');
 
   const open = security !== null;
 
@@ -71,6 +78,7 @@ export function EditSecurityModal({
     let live = true;
     setMaster(null);
     setLoadError(null);
+    setNameLookup('idle');
     setCompany(security.name);
     Promise.all([options ?? securityMasterApi.options(), securityMasterApi.get(security.symbol)])
       .then(([opts, m]) => {
@@ -78,6 +86,20 @@ export function EditSecurityModal({
         setOptions(opts);
         setMaster(m);
         setCompany(m.company);
+        if (isMissingSecurityName(m.company, security.symbol, holdingCode(security.symbol))) {
+          // Ask OpenFIGI / SEC EDGAR; the answer fills the field only if it is
+          // still untouched, and nothing is saved until the person presses Save.
+          setNameLookup('looking');
+          securityMasterApi
+            .suggestName(security.symbol)
+            .then((s) => {
+              if (!live) return;
+              if (!s.name || !s.source) return setNameLookup('none');
+              setCompany((cur) => (cur.trim() === m.company.trim() ? s.name! : cur));
+              setNameLookup(s.source);
+            })
+            .catch(() => live && setNameLookup('none'));
+        }
         setAssetCategory(m.assetCategory ?? 'EQUITY');
         const known = opts.sectors.some((s) => s === m.sector);
         const unset = /^(unclassified|uncategorized|unknown|)$/i.test(m.sector.trim());
@@ -101,16 +123,34 @@ export function EditSecurityModal({
   const sector = sectorChoice === CUSTOM ? customSector.trim() : sectorChoice;
   const priceNumber = manualPrice.trim() === '' ? NaN : Number(manualPrice);
 
+  // "Automatic" bands from the live market cap. A par line has none, and the
+  // export check has already found none for a flagged one, so leaving it on
+  // Automatic would save a record that prints Unclassified again.
+  const capRequired = pricingMode === 'PAR_FIXED' || !!security?.issues?.includes('CAP_TYPE');
+
+  function choosePricing(mode: PricingMode) {
+    setPricingMode(mode);
+    if (mode === 'PAR_FIXED' && !instrumentType && options?.instrumentTypes.includes(CASH_TYPE)) {
+      setInstrumentType(CASH_TYPE);
+    }
+  }
+
   const errors = useMemo(() => {
     const e: Record<string, string> = {};
     if (!company.trim()) e.company = 'A name is required';
+    else if (security && isMissingSecurityName(company, security.symbol, holdingCode(security.symbol))) {
+      e.company = 'Type the security’s name — the code alone prints as a gap';
+    }
+    if (capRequired && !instrumentType) {
+      e.instrumentType = 'No market cap to band from — choose a Cap/Type';
+    }
     if (!sector) e.sector = sectorChoice === CUSTOM ? 'Type the custom sector' : 'Choose a sector';
     else if (sector.length > 40) e.sector = '40 characters at most';
     if (pricingMode === 'MANUAL_PRICE' && (!Number.isFinite(priceNumber) || priceNumber < 0)) {
       e.manualPrice = 'Enter a price of 0 or more';
     }
     return e;
-  }, [company, sector, sectorChoice, pricingMode, priceNumber]);
+  }, [company, security, capRequired, instrumentType, sector, sectorChoice, pricingMode, priceNumber]);
 
   const valid = Object.keys(errors).length === 0;
 
@@ -182,10 +222,23 @@ export function EditSecurityModal({
             label="Company / security name"
             value={company}
             onChange={(e) => setCompany(e.target.value)}
-            error={errors.company}
+            error={nameLookup === 'looking' ? undefined : errors.company}
+            helper={nameLookup === 'looking' ? 'Looking the code up on OpenFIGI and SEC EDGAR…' : undefined}
+            success={
+              nameLookup === 'EDGAR'
+                ? 'Found in SEC EDGAR 13F filings. Check it against the statement, then Save.'
+                : nameLookup === 'OPENFIGI'
+                  ? 'Found on OpenFIGI. Check it against the statement, then Save.'
+                  : undefined
+            }
             maxLength={120}
             required
           />
+          {nameLookup === 'none' && errors.company && (
+            <p className="-mt-3 text-xs text-ink-secondary">
+              No public source (OpenFIGI, SEC EDGAR) knows this code; take the name from the custodian statement.
+            </p>
+          )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select label="Asset class" value={assetCategory} onChange={(e) => setAssetCategory(e.target.value)}>
@@ -200,7 +253,9 @@ export function EditSecurityModal({
               label="Market cap / instrument type"
               value={instrumentType}
               onChange={(e) => setInstrumentType(e.target.value)}
-              helper={instrumentType ? undefined : 'Banded from the live market cap.'}
+              helper={instrumentType || capRequired ? undefined : 'Banded from the live market cap.'}
+              error={errors.instrumentType}
+              required={capRequired}
             >
               <option value="">Automatic</option>
               {(options?.instrumentTypes ?? []).map((t) => (
@@ -255,7 +310,7 @@ export function EditSecurityModal({
                     name="pricingMode"
                     className="mt-1 accent-brand"
                     checked={pricingMode === mode}
-                    onChange={() => setPricingMode(mode)}
+                    onChange={() => choosePricing(mode)}
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-medium text-ink">{PRICING_COPY[mode].label}</span>

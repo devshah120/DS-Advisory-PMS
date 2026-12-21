@@ -6,12 +6,33 @@ import { Modal, Button, HoldingLabel, useToast } from '@/components/ui';
 import {
   exportReviewIssues,
   fetchMarketCaps,
+  isMissingSecurityName,
   type ExportIssue,
   type ExportReviewItem,
   type HoldingsExportRow,
 } from '@/lib/holdingsExport';
 import type { MarketCapQuote } from '@/lib/market.api';
+import type { SecurityMaster } from '@/lib/securityMaster.api';
 import { EditSecurityModal, type EditableSecurity } from './EditSecurityModal';
+
+/**
+ * Which of `issues` a saved master record still leaves open. A save is not a
+ * fix by itself: setting Par answers the price, not a missing name or Cap/Type.
+ */
+function stillOpen(issues: ExportIssue[], saved: SecurityMaster): ExportIssue[] {
+  return issues.filter((issue) => {
+    switch (issue) {
+      case 'NAME':
+        return isMissingSecurityName(saved.company, saved.symbol);
+      case 'CAP_TYPE':
+        return !saved.instrumentType;
+      case 'PRICE':
+        return saved.pricingMode === 'LIVE_MARKET';
+      case 'SECTOR':
+        return /^(unclassified|uncategorized|unknown|n\/a|-|)$/i.test(saved.sector.trim());
+    }
+  });
+}
 
 const ISSUE_LABEL: Record<ExportIssue, string> = {
   NAME: 'No name',
@@ -62,7 +83,8 @@ export function useExportHygiene({
   const [checking, setChecking] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [editing, setEditing] = useState<EditableSecurity | null>(null);
-  const [updated, setUpdated] = useState<Set<string>>(new Set());
+  /** ticker → the issues its save left open (empty: fully fixed). */
+  const [updated, setUpdated] = useState<Map<string, ExportIssue[]>>(new Map());
 
   const guard = useCallback(
     async (rows: HoldingsExportRow[], proceed: GuardedExport) => {
@@ -78,7 +100,7 @@ export function useExportHygiene({
           await proceed(marketCaps);
           return;
         }
-        setUpdated(new Set());
+        setUpdated(new Map());
         setPending({ items, rows, proceed, marketCaps });
       } finally {
         setChecking(false);
@@ -89,7 +111,7 @@ export function useExportHygiene({
 
   const close = () => {
     setPending(null);
-    setUpdated(new Set());
+    setUpdated(new Map());
   };
 
   async function exportAnyway() {
@@ -141,7 +163,9 @@ export function useExportHygiene({
       >
         <ul className="divide-y divide-border rounded-[10px] border border-border">
           {pending?.items.map((item) => {
-            const done = updated.has(item.ticker);
+            const remaining = updated.get(item.ticker);
+            const done = remaining !== undefined && remaining.length === 0;
+            const shown = remaining ?? item.issues;
             const row = pending.rows.find((r) => (r.ticker || r.symbol).toUpperCase() === item.ticker);
             return (
               <li key={item.ticker} className="flex items-center gap-3 px-3 py-2.5">
@@ -152,7 +176,7 @@ export function useExportHygiene({
                       <CheckCircle2 className="h-3.5 w-3.5" /> Updated
                     </span>
                   ) : (
-                    item.issues.map((issue) => (
+                    shown.map((issue) => (
                       <span
                         key={issue}
                         className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-800"
@@ -173,6 +197,7 @@ export function useExportHygiene({
                       name: item.name,
                       lastPrice: row?.lastPrice,
                       priceFetchFailed: row?.priceFetchFailed,
+                      issues: shown,
                     })
                   }
                 >
@@ -193,7 +218,10 @@ export function useExportHygiene({
         security={editing}
         currency={currency}
         onClose={() => setEditing(null)}
-        onSaved={(saved) => setUpdated((prev) => new Set(prev).add(saved.symbol))}
+        onSaved={(saved) => {
+          const item = pending?.items.find((i) => i.ticker === saved.symbol);
+          setUpdated((prev) => new Map(prev).set(saved.symbol, stillOpen(item?.issues ?? [], saved)));
+        }}
       />
     </>
   );
