@@ -77,7 +77,9 @@ export const securityMasterApi = {
   },
 
   /** A name from OpenFIGI, or SEC EDGAR for a CUSIP, for the dialog to offer. Saves nothing. */
-  async suggestName(symbol: string): Promise<{ name: string | null; source: 'OPENFIGI' | 'EDGAR' | null }> {
+  async suggestName(
+    symbol: string,
+  ): Promise<{ name: string | null; source: 'OPENFIGI' | 'EDGAR' | null; lastFiled?: string | null }> {
     return (
       await apiClient.getClient().get(`${path(symbol)}/name-suggestion`, { timeout: 45_000 })
     ).data;

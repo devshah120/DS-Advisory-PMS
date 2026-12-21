@@ -26,6 +26,8 @@ export interface EditableSecurity {
 const CUSTOM = '__custom__';
 /** The Cap/Type a par-priced line almost always is; offered when Par is chosen. */
 const CASH_TYPE = 'Cash / Money Market';
+/** An EDGAR name last filed more than this many years ago is offered, not filled in. */
+const STALE_YEARS = 3;
 
 const PRICING_COPY: Record<PricingMode, { label: string; hint: string }> = {
   LIVE_MARKET: { label: 'Live market', hint: 'Quoted from the market on every read.' },
@@ -70,6 +72,8 @@ export function EditSecurityModal({
   const [manualPrice, setManualPrice] = useState('');
   /** The automatic name lookup for a security saved under its bare code. */
   const [nameLookup, setNameLookup] = useState<'idle' | 'looking' | 'none' | 'OPENFIGI' | 'EDGAR'>('idle');
+  /** An EDGAR name too old to fill in on its own: shown with its year, taken only by a click. */
+  const [staleName, setStaleName] = useState<{ name: string; year: string } | null>(null);
 
   const open = security !== null;
 
@@ -79,6 +83,7 @@ export function EditSecurityModal({
     setMaster(null);
     setLoadError(null);
     setNameLookup('idle');
+    setStaleName(null);
     setCompany(security.name);
     Promise.all([options ?? securityMasterApi.options(), securityMasterApi.get(security.symbol)])
       .then(([opts, m]) => {
@@ -95,6 +100,14 @@ export function EditSecurityModal({
             .then((s) => {
               if (!live) return;
               if (!s.name || !s.source) return setNameLookup('none');
+              // A CUSIP whose last 13F is years old may since have been
+              // reissued (a dead stock's number on a 401(k) trust): offer it
+              // with its date rather than filling it in.
+              const year = s.lastFiled?.slice(0, 4);
+              if (s.source === 'EDGAR' && year && Number(year) < new Date().getFullYear() - STALE_YEARS) {
+                setStaleName({ name: s.name, year });
+                return setNameLookup('none');
+              }
               setCompany((cur) => (cur.trim() === m.company.trim() ? s.name! : cur));
               setNameLookup(s.source);
             })
@@ -234,7 +247,16 @@ export function EditSecurityModal({
             maxLength={120}
             required
           />
-          {nameLookup === 'none' && errors.company && (
+          {staleName && errors.company && (
+            <p className="-mt-3 text-xs text-ink-secondary">
+              SEC EDGAR last listed this CUSIP as <span className="font-medium text-ink">{staleName.name}</span> in a{' '}
+              {staleName.year} filing. The number may have been reissued since, so use the name on the statement.{' '}
+              <button type="button" className="font-medium text-brand hover:underline" onClick={() => setCompany(staleName.name)}>
+                Use it anyway
+              </button>
+            </p>
+          )}
+          {nameLookup === 'none' && !staleName && errors.company && (
             <p className="-mt-3 text-xs text-ink-secondary">
               No public source (OpenFIGI, SEC EDGAR) knows this code; take the name from the custodian statement.
             </p>
