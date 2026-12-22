@@ -18,6 +18,8 @@ export interface SecurityMaster {
   pricingMode: PricingMode;
   manualPrice: number | null;
   manualPriceSetAt: string | null;
+  /** A CUSIP: always valued at par; no market or manual price is offered. */
+  parOnly?: boolean;
   isManualOverride: boolean;
   figi: string | null;
   figiMarketSector: string | null;

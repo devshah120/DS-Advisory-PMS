@@ -319,7 +319,7 @@ export function EditSecurityModal({
           <fieldset>
             <legend className="mb-1.5 block text-[13px] font-medium text-ink">Pricing</legend>
             <div className="space-y-2">
-              {(Object.keys(PRICING_COPY) as PricingMode[]).map((mode) => (
+              {(master?.parOnly ? (['PAR_FIXED'] as PricingMode[]) : (Object.keys(PRICING_COPY) as PricingMode[])).map((mode) => (
                 <label
                   key={mode}
                   className={cn(
@@ -348,6 +348,12 @@ export function EditSecurityModal({
                 </label>
               ))}
             </div>
+            {master?.parOnly && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-secondary">
+                <Lock className="h-3.5 w-3.5 shrink-0" />
+                Held under its CUSIP, so it is always valued at par. No market or manual price applies.
+              </p>
+            )}
             {pricingMode === 'MANUAL_PRICE' && (
               <div className="mt-3 max-w-[220px]">
                 <Input
