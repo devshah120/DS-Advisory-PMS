@@ -1,20 +1,6 @@
 import { pageMetadata } from '@/lib/site/seo';
 import { Hero } from '@/components/site/home/Hero';
-import {
-  Audiences,
-  BrandIntro,
-  ClientFamily,
-  CorporateActions,
-  Faq,
-  MarketResearch,
-  PerformanceAnalytics,
-  PortfolioIntelligence,
-  Reporting,
-  Security,
-  TransactionLedger,
-  TwoMarkets,
-  WhyOrbit360,
-} from '@/components/site/home/Sections';
+import { Audiences, CorporateActions, Faq, Reporting, Returns, TransactionLedger, TwoMarkets } from '@/components/site/home/Sections';
 import { CtaBand } from '@/components/site/ui/CtaBand';
 
 export const metadata = pageMetadata({
@@ -29,18 +15,12 @@ export default function HomePage() {
   return (
     <>
       <Hero />
-      <BrandIntro />
       <TwoMarkets />
-      <PortfolioIntelligence />
       <TransactionLedger />
+      <Returns />
       <CorporateActions />
-      <ClientFamily />
-      <PerformanceAnalytics />
       <Reporting />
-      <MarketResearch />
-      <Security />
       <Audiences />
-      <WhyOrbit360 />
       <Faq />
       <CtaBand />
     </>

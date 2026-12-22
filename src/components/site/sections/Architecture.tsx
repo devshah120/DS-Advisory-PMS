@@ -23,16 +23,16 @@ export function Architecture() {
           <Fragment key={l.k}>
             <motion.li
               className={cn(
-                'relative flex flex-col rounded-[14px] border p-5',
-                l.strong ? 'border-navy-900 bg-navy-900 text-white shadow-float' : 'border-line bg-white',
+                'relative flex flex-col rounded-card border p-5',
+                l.strong ? 'border-deep-900 bg-deep-900 text-white shadow-float' : 'border-line bg-white',
               )}
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
+              initial={{ y: 16 }}
+              whileInView={{ y: 0 }}
               viewport={{ once: true, margin: '0px 0px -10% 0px' }}
               transition={{ duration: 0.5, delay: i * 0.09, ease: [0.16, 1, 0.3, 1] }}
             >
-              <span className={cn('num text-2xs font-bold', l.strong ? 'text-emerald-bright' : 'text-muted-soft')}>{String(i + 1).padStart(2, '0')}</span>
-              <h3 className={cn('mt-3 font-display text-lg font-bold', l.strong && 'text-white')}>{l.k}</h3>
+              <span className={cn('num text-2xs font-semibold', l.strong ? 'text-ice' : 'text-muted-soft')}>{String(i + 1).padStart(2, '0')}</span>
+              <h3 className={cn('mt-3 font-display text-lg font-semibold', l.strong && 'text-white')}>{l.k}</h3>
               <p className={cn('text-xs font-medium', l.strong ? 'text-white/60' : 'text-muted')}>{l.title}</p>
               <ul className="mt-4 space-y-1.5">
                 {l.items.map((it) => (
@@ -52,7 +52,7 @@ export function Architecture() {
         ))}
       </ol>
       <figcaption className="mt-6 text-sm text-muted">
-        Corrections are made to the ledger, and everything to its right is recomputed — a holding is never edited directly.
+        Corrections are made to the ledger, and everything to its right is recomputed. A holding is never edited directly.
       </figcaption>
     </figure>
   );

@@ -31,8 +31,7 @@ export default function PrivacyPage() {
       <header className="bg-paper pb-12 pt-[calc(var(--nav-h)+3rem)]">
         <div className="shell">
           <Breadcrumbs items={[{ label: 'Privacy policy', href: '/privacy' }]} />
-          <p className="eyebrow">Legal</p>
-          <h1 className="mt-5 text-display-lg font-extrabold">Privacy Policy</h1>
+          <h1 className="text-display-lg font-semibold">Privacy Policy</h1>
           <p className="mt-4 text-sm text-muted">Last updated {UPDATED}</p>
         </div>
       </header>
@@ -56,7 +55,7 @@ export default function PrivacyPage() {
 
           <h2 id="platform">Information in the platform</h2>
           <p>
-            Firms that use Orbit360 record information about their own clients — for example names, contact details, account identifiers, transactions, holdings and fee arrangements. The firm decides what is recorded and why, and is responsible for having a lawful basis to do so. We process that information to provide the platform to the firm.
+            Firms that use Orbit360 record information about their own clients, for example names, contact details, account identifiers, transactions, holdings and fee arrangements. The firm decides what is recorded and why, and is responsible for having a lawful basis to do so. We process that information to provide the platform to the firm.
           </p>
           <p>Users of the platform also provide account information such as their name, email address and role, and the security settings they enable, such as two-factor authentication.</p>
 

@@ -70,20 +70,20 @@ export function CorporateActionPipeline({ className, dark = false }: { className
   return (
     <div
       ref={ref}
-      className={cn('rounded-[16px] border p-4 sm:p-6', dark ? 'border-white/10 bg-navy-800/60' : 'border-line bg-white shadow-card', className)}
+      className={cn('rounded-card border p-4 sm:p-6', dark ? 'border-white/10 bg-deep-800/60' : 'border-line bg-white shadow-card', className)}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-        <p className={cn('font-display text-sm font-bold', dark ? 'text-white' : 'text-navy-900')}>Corporate action · lifecycle</p>
+        <p className={cn('font-display text-sm font-semibold', dark ? 'text-white' : 'text-deep-900')}>Corporate action · lifecycle</p>
         <SampleTag dark={dark} label="Real event · sample portfolios" />
       </div>
       <ol className="relative grid grid-cols-4 gap-2" aria-label="Corporate action stages">
         <span className={cn('absolute left-[12.5%] right-[12.5%] top-[19px] h-px', dark ? 'bg-white/15' : 'bg-line-strong')} aria-hidden="true" />
         <motion.span
-          className="absolute left-[12.5%] top-[19px] h-px origin-left bg-emerald"
+          className="absolute left-[12.5%] top-[19px] h-px origin-left bg-azure"
           style={{ width: '75%' }}
           animate={{ scaleX: active / (STAGES.length - 1) }}
           transition={{ duration: reduce ? 0 : 0.6, ease: [0.16, 1, 0.3, 1] }}
@@ -103,21 +103,21 @@ export function CorporateActionPipeline({ className, dark = false }: { className
                 <span
                   className={cn(
                     'relative z-10 grid h-10 w-10 place-items-center rounded-full border transition-colors duration-300',
-                    cur && 'border-emerald bg-emerald text-white shadow-[0_0_0_6px_rgba(22,134,106,0.15)]',
-                    done && 'border-emerald bg-emerald-soft text-emerald-deep',
-                    !cur && !done && (dark ? 'border-white/20 bg-navy-900 text-white/50' : 'border-line-strong bg-white text-muted'),
+                    cur && 'border-azure bg-azure text-white shadow-[0_0_0_6px_rgba(31,95,191,0.15)]',
+                    done && 'border-azure bg-mist text-azure',
+                    !cur && !done && (dark ? 'border-white/20 bg-deep-900 text-white/50' : 'border-line-strong bg-white text-muted'),
                   )}
                 >
                   {done ? <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" /> : <st.icon className="h-4 w-4" aria-hidden="true" />}
                 </span>
-                <span className={cn('text-[0.6875rem] font-semibold sm:text-xs', cur ? (dark ? 'text-white' : 'text-navy-900') : dark ? 'text-white/55' : 'text-muted')}>{st.label}</span>
+                <span className={cn('text-[0.6875rem] font-semibold sm:text-xs', cur ? (dark ? 'text-white' : 'text-deep-900') : dark ? 'text-white/55' : 'text-muted')}>{st.label}</span>
                 <span className="sr-only">{done ? '(complete)' : cur ? '(current)' : '(pending)'}</span>
               </button>
             </li>
           );
         })}
       </ol>
-      <div className={cn('mt-6 min-h-[150px] rounded-xl border p-4', dark ? 'border-white/10 bg-navy-900/70' : 'border-line bg-paper/70')} aria-live="polite">
+      <div className={cn('mt-6 min-h-[150px] rounded-lg border p-4', dark ? 'border-white/10 bg-deep-900/70' : 'border-line bg-paper/70')} aria-live="polite">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={s.key}
@@ -126,10 +126,10 @@ export function CorporateActionPipeline({ className, dark = false }: { className
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.25 }}
           >
-            <p className={cn('num text-[0.6875rem] font-semibold uppercase tracking-[0.1em]', dark ? 'text-emerald-bright' : 'text-emerald-deep')}>
+            <p className={cn('num text-[0.6875rem] font-semibold uppercase tracking-[0.1em]', dark ? 'text-ice' : 'text-azure')}>
               {s.label} · {s.date}
             </p>
-            <p className={cn('mt-1.5 font-display text-base font-bold', dark ? 'text-white' : 'text-navy-900')}>{s.title}</p>
+            <p className={cn('mt-1.5 font-display text-base font-semibold', dark ? 'text-white' : 'text-deep-900')}>{s.title}</p>
             <ul className="mt-3 space-y-1.5">
               {s.lines.map((l) => (
                 <li key={l} className={cn('flex gap-2 text-[0.8125rem]', dark ? 'text-white/75' : 'text-copy/80')}>

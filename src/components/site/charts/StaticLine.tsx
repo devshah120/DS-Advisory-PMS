@@ -30,18 +30,18 @@ export function StaticLine({
   const box = { w: width, h: height, top: 8, bottom: 8, left: 0, right: 0 };
   const p = toPoints(series, box, domain);
   const b = benchmark ? toPoints(benchmark, box, domain) : null;
-  const stroke = dark ? '#FFFFFF' : '#192A40';
+  const stroke = dark ? '#FFFFFF' : '#12284C';
   const draw = { initial: { pathLength: 0 }, whileInView: { pathLength: 1 }, viewport: { once: true }, transition: { duration: 1.4, ease: [0.16, 1, 0.3, 1] as const } };
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className={className} role="img" aria-label={ariaLabel} preserveAspectRatio="none">
       <defs>
         <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor={dark ? '#3CC39D' : '#16866A'} stopOpacity="0.16" />
-          <stop offset="1" stopColor={dark ? '#3CC39D' : '#16866A'} stopOpacity="0" />
+          <stop offset="0" stopColor={dark ? '#A9CCF7' : '#1F5FBF'} stopOpacity="0.16" />
+          <stop offset="1" stopColor={dark ? '#A9CCF7' : '#1F5FBF'} stopOpacity="0" />
         </linearGradient>
       </defs>
       {[0.25, 0.5, 0.75].map((f) => (
-        <line key={f} x1="0" x2={width} y1={height * f} y2={height * f} stroke={dark ? 'rgba(255,255,255,0.07)' : '#EEEDE7'} strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        <line key={f} x1="0" x2={width} y1={height * f} y2={height * f} stroke={dark ? 'rgba(255,255,255,0.07)' : '#E9EEF5'} strokeWidth="1" vectorEffect="non-scaling-stroke" />
       ))}
       <motion.path
         d={areaPath(p, height)}

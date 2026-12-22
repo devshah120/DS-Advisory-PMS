@@ -14,7 +14,7 @@ export const FAMILY = {
 
 const avg = FAMILY.members.reduce((s, m) => s + m.x, 0) / FAMILY.members.length;
 const total = FAMILY.members.reduce((s, m) => s + m.v, 0);
-const COLORS = ['#2F64A8', '#16866A', '#D08A2E', '#A0559A'];
+const COLORS = ['#1F5FBF', '#0B7285', '#D08A2E', '#7C8798'];
 
 export function FamilyPreview({ className }: { className?: string }) {
   return (
@@ -22,7 +22,7 @@ export function FamilyPreview({ className }: { className?: string }) {
       <div className="grid gap-2 sm:grid-cols-[1.1fr_1fr]">
         <Panel>
           <p className="text-[0.6875rem] text-muted">Combined value</p>
-          <p className="num font-display text-2xl font-extrabold text-navy-900">₹{(total / 1e7).toFixed(2)} Cr</p>
+          <p className="num font-display text-2xl font-semibold text-deep-900">₹{(total / 1e7).toFixed(2)} Cr</p>
           <div className="mt-3 flex h-2.5 overflow-hidden rounded-full" role="img" aria-label="Share of household value by member">
             {FAMILY.members.map((m, i) => (
               <span key={m.n} style={{ width: `${m.share}%`, background: COLORS[i] }} className="h-full border-r-2 border-white last:border-0" />
@@ -30,12 +30,12 @@ export function FamilyPreview({ className }: { className?: string }) {
           </div>
           <p className="mt-2 text-[0.625rem] text-muted">Positions merged and de-duplicated across 4 mandates</p>
         </Panel>
-        <div className="rounded-xl bg-navy-900 p-3 text-white">
+        <div className="rounded-lg bg-deep-900 p-3 text-white">
           <p className="text-[0.6875rem] text-white/60">Household XIRR · since inception</p>
-          <p className="num font-display text-2xl font-extrabold">{FAMILY.householdXirr.toFixed(1)}% <span className="text-sm font-semibold text-white/60">p.a.</span></p>
+          <p className="num font-display text-2xl font-semibold">{FAMILY.householdXirr.toFixed(1)}% <span className="text-sm font-semibold text-white/60">p.a.</span></p>
           <p className="mt-2 text-[0.625rem] leading-relaxed text-white/70">
             One XIRR over every member’s dated cash flows. A simple average of member XIRRs would read{' '}
-            <span className="num font-semibold text-white">{avg.toFixed(1)}%</span> — and be wrong.
+            <span className="num font-semibold text-white">{avg.toFixed(1)}%</span>, which is wrong.
           </p>
         </div>
       </div>
@@ -48,7 +48,7 @@ export function FamilyPreview({ className }: { className?: string }) {
                 <span className="font-semibold text-copy">{m.n}</span>
                 <span className="ml-1.5 text-muted">{m.role}</span>
               </span>
-              <span className="num text-right font-semibold text-navy-900">₹{(m.v / 1e7).toFixed(2)} Cr</span>
+              <span className="num text-right font-semibold text-deep-900">₹{(m.v / 1e7).toFixed(2)} Cr</span>
               <span className="num w-14 text-right text-copy/75">{m.x.toFixed(1)}%</span>
             </li>
           ))}

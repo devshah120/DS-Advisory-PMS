@@ -28,53 +28,29 @@ export const NAV: NavGroup[] = [
   {
     label: 'Platform',
     items: [
-      { label: 'Platform overview', href: '/platform', description: 'How the ledger, valuation and reporting layers fit together' },
-      { label: 'Architecture', href: '/platform#architecture', description: 'Ledger-first design, from fills to reports' },
-      { label: 'Two markets', href: '/platform#markets', description: 'Separate INR and USD books, one consolidated view' },
-      { label: 'Security & access', href: '/platform#security', description: 'Roles, two-factor sign-in and ownership isolation' },
+      { label: 'Portfolio management', href: '/platform/portfolio-management', description: 'Clients, families and the transaction ledger' },
+      { label: 'Performance analytics', href: '/platform/performance-analytics', description: 'XIRR, benchmarks and contribution' },
+      { label: 'Corporate actions', href: '/platform/corporate-actions', description: 'Splits, bonuses, dividends and demergers' },
+      { label: 'Reporting & review packs', href: '/platform/reporting', description: 'Client packs, fee and tax reports' },
+      { label: 'Market intelligence', href: '/platform/market-intelligence', description: 'Security master, filings and scanner' },
     ],
     feature: {
-      title: 'Ledger-first by design',
-      body: 'Holdings are derived from recorded transactions, never edited by hand.',
-      href: '/platform#architecture',
-      cta: 'See the architecture',
+      title: 'How it fits together',
+      body: 'Six layers, each worked out from the ledger.',
+      href: '/platform',
+      cta: 'Platform overview',
     },
   },
   {
     label: 'Solutions',
     items: [
-      { label: 'Wealth managers', href: '/solutions/wealth-managers', description: 'Run many client books with consistent reporting' },
-      { label: 'Family offices', href: '/solutions/family-offices', description: 'Household consolidation across members and markets' },
-      { label: 'Who uses Orbit360', href: '/#audiences', description: 'Portfolio managers and advisory firms' },
+      { label: 'Wealth managers', href: '/solutions/wealth-managers', description: 'Many client books, one standard' },
+      { label: 'Family offices', href: '/solutions/family-offices', description: 'Members, HUFs and trusts as one household' },
     ],
   },
-  {
-    label: 'Features',
-    items: [
-      { label: 'Portfolio management', href: '/platform/portfolio-management', description: 'Clients, families, mandates and the transaction ledger' },
-      { label: 'Performance analytics', href: '/platform/performance-analytics', description: 'XIRR, benchmarks, snapshots and attribution' },
-      { label: 'Corporate actions', href: '/platform/corporate-actions', description: 'Splits, bonuses, dividends and demergers' },
-      { label: 'Reporting & review packs', href: '/platform/reporting', description: 'Statements, fee and tax reports, quarterly packs' },
-      { label: 'Market intelligence', href: '/platform/market-intelligence', description: 'Security master, news and scanner' },
-    ],
-  },
-  {
-    label: 'Resources',
-    items: [
-      { label: 'Frequently asked questions', href: '/#faq', description: 'Markets, returns, imports and reporting' },
-      { label: 'Performance methodology', href: '/platform/performance-analytics#methodology', description: 'How Orbit360 calculates returns' },
-      { label: 'Security overview', href: '/platform#security', description: 'Authentication, roles and isolation' },
-    ],
-  },
-  {
-    label: 'Company',
-    items: [
-      { label: 'About us', href: '/about', description: 'The team behind Orbit360' },
-      { label: 'Contact & demo', href: '/contact', description: 'Request a private product demonstration' },
-      { label: 'Privacy policy', href: '/privacy' },
-      { label: 'Terms & conditions', href: '/terms' },
-    ],
-  },
+  { label: 'How returns work', href: '/platform/performance-analytics#methodology' },
+  { label: 'Security', href: '/platform#security' },
+  { label: 'About', href: '/about' },
 ];
 
 export const FOOTER: { title: string; links: NavLink[] }[] = [

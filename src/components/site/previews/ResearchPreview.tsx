@@ -31,7 +31,7 @@ export function ResearchPreview({ className }: { className?: string }) {
                   <Pill>BSE · 500209</Pill>
                   <Pill>Large cap</Pill>
                 </div>
-                <p className="num mt-2 font-display text-xl font-extrabold text-navy-900">₹1,668.90</p>
+                <p className="num mt-2 font-display text-xl font-semibold text-deep-900">₹1,668.90</p>
                 <p className="text-[0.625rem] text-muted"><Delta v={1.84} /> · previous close basis</p>
               </div>
               <span className="grid h-7 w-7 place-items-center rounded-md border border-line text-chart-3" aria-hidden="true">
@@ -49,7 +49,7 @@ export function ResearchPreview({ className }: { className?: string }) {
             ].map(([k, v]) => (
               <div key={k} className="rounded-lg border border-line p-2">
                 <p className="text-[0.5625rem] font-semibold uppercase tracking-[0.1em] text-muted">{k}</p>
-                <p className="num mt-0.5 truncate text-[0.6875rem] font-semibold text-navy-900">{v}</p>
+                <p className="num mt-0.5 truncate text-[0.6875rem] font-semibold text-deep-900">{v}</p>
               </div>
             ))}
           </div>

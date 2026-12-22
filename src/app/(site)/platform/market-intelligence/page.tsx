@@ -1,4 +1,3 @@
-import { CalendarClock, Database, Fingerprint, Newspaper, PieChart, Radar, Star, Tags } from 'lucide-react';
 import { pageMetadata } from '@/lib/site/seo';
 import { PageHero } from '@/components/site/ui/PageHero';
 import { ButtonLink } from '@/components/site/ui/Button';
@@ -11,7 +10,7 @@ import { ResearchPreview } from '@/components/site/previews/ResearchPreview';
 import { HoldingsPreview } from '@/components/site/previews/HoldingsPreview';
 
 export const metadata = pageMetadata({
-  title: 'Market Intelligence — Security Master, News & Scanner',
+  title: 'Market Intelligence: Security Master, News & Scanner',
   path: '/platform/market-intelligence',
   description:
     'A security master with identifier resolution, sector and market-cap classification, exchange filings and news, watchlists and a market scanner for India and the US.',
@@ -22,17 +21,17 @@ export default function MarketIntelligencePage() {
   return (
     <>
       <PageHero
+        seal="market"
         crumbs={[
           { label: 'Platform', href: '/platform' },
           { label: 'Market intelligence', href: '/platform/market-intelligence' },
         ]}
-        eyebrow="Market intelligence"
-        title="Research that knows what’s in the portfolio."
-        lede="Prices, identifiers, filings and scans — organised around the securities your clients actually hold, in both markets."
+        title="Research on what your clients hold."
+        lede="Prices, identifiers, filings and scans, organised around the securities your clients actually hold, in both markets."
         actions={
           <>
-            <ButtonLink href="/contact" size="lg" arrow>
-              Request a Private Demo
+            <ButtonLink href="/contact" size="lg">
+              Request a demo
             </ButtonLink>
           </>
         }
@@ -47,12 +46,11 @@ export default function MarketIntelligencePage() {
       <Section tone="white" bordered aria-label="Security master">
         <div className="shell">
           <FeatureBlock
-            eyebrow="Security master"
             title="One record per security, resolved across identifiers."
             body={
               <>
                 <p>Each security carries its exchange symbols, ISIN and, where available, its FIGI from OpenFIGI. Contract notes and statements are matched to it by identifier, not by guesswork on names.</p>
-                <p>Where a source is wrong or silent, an administrator can correct the record — including a manual or par price for an instrument no public feed prices — and the change flows through to valuation.</p>
+                <p>Where a source is wrong or silent, an administrator can correct the record, including a manual or par price for an instrument no public feed prices, and the change flows through to valuation.</p>
               </>
             }
             points={['Exchange symbols, ISIN and FIGI', 'Manual corrections with an edit dialog', 'Manual or par pricing for unlisted instruments', 'Pre-export check for unresolved securities']}
@@ -64,19 +62,19 @@ export default function MarketIntelligencePage() {
 
       <Section tone="paper" aria-labelledby="mi-title">
         <div className="shell">
-          <SectionHeader id="mi-title" eyebrow="Research tools" title="Context for every position." />
+          <SectionHeader id="mi-title" title="Around every position" />
           <div className="mt-12">
             <CapabilityGrid
               columns={4}
               items={[
-                { icon: Database, title: 'Market prices', body: 'Latest and closing prices from public sources for NSE, BSE and US listings; mutual funds at AMFI NAV.' },
-                { icon: CalendarClock, title: 'Corporate actions', body: 'Splits, bonuses, dividends and demergers detected from providers and booked to the ledger.' },
-                { icon: PieChart, title: 'Market capitalisation', body: 'Crore-based bands for Indian listings and dollar bands for US listings, by listing currency.' },
-                { icon: Tags, title: 'Sector classification', body: 'Fund rules, then provider and exchange data; manual sectors can be set per security.' },
-                { icon: Newspaper, title: 'Filings & news', body: 'BSE corporate filings and news feeds for Indian names; provider news for US names.' },
-                { icon: Star, title: 'Watchlists', body: 'Track securities you do not yet hold and export the list to Excel.' },
-                { icon: Radar, title: 'Market scanner', body: 'Scan the Indian market from exchange end-of-day data, and the US market from listed-company universes.' },
-                { icon: Fingerprint, title: 'Identifier resolution', body: 'ISINs and FIGIs link imports, prices and corporate actions to the right security.' },
+                { title: 'Market prices', body: 'Latest and closing prices from public sources for NSE, BSE and US listings; mutual funds at AMFI NAV.' },
+                { title: 'Corporate actions', body: 'Splits, bonuses, dividends and demergers detected from providers and booked to the ledger.' },
+                { title: 'Market capitalisation', body: 'Crore-based bands for Indian listings and dollar bands for US listings, by listing currency.' },
+                { title: 'Sector classification', body: 'Fund rules, then provider and exchange data; manual sectors can be set per security.' },
+                { title: 'Filings & news', body: 'BSE corporate filings and news feeds for Indian names; provider news for US names.' },
+                { title: 'Watchlists', body: 'Track securities you do not yet hold and export the list to Excel.' },
+                { title: 'Market scanner', body: 'Scan the Indian market from exchange end-of-day data, and the US market from listed-company universes.' },
+                { title: 'Identifier resolution', body: 'ISINs and FIGIs link imports, prices and corporate actions to the right security.' },
               ]}
             />
           </div>
@@ -88,7 +86,7 @@ export default function MarketIntelligencePage() {
         </div>
       </Section>
 
-      <CtaBand title="Research and portfolio, finally in one place." />
+      <CtaBand title="See research beside the portfolio." />
     </>
   );
 }

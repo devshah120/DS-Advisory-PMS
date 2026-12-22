@@ -34,12 +34,12 @@ export function LedgerPreview({ className }: { className?: string }) {
             <motion.li
               key={r.d + r.type}
               className="relative grid grid-cols-[16px_1fr_auto] items-start gap-3 py-2"
-              initial={{ opacity: 0, x: -8 }}
-              whileInView={{ opacity: 1, x: 0 }}
+              initial={{ x: -8 }}
+              whileInView={{ x: 0 }}
               viewport={{ once: true, margin: '0px 0px -10% 0px' }}
               transition={{ duration: 0.45, delay: i * 0.12, ease: [0.16, 1, 0.3, 1] }}
             >
-              <span className={cn('relative z-10 mt-1 h-[15px] w-[15px] rounded-full border-[3px] border-white ring-1', r.delta > 0 ? 'bg-chart-1 ring-chart-1/40' : 'bg-navy-800 ring-navy-800/40', (r.type === 'BONUS' || r.type === 'SPLIT') && 'bg-chart-3 ring-chart-3/40')} aria-hidden="true" />
+              <span className={cn('relative z-10 mt-1 h-[15px] w-[15px] rounded-full border-[3px] border-white ring-1', r.delta > 0 ? 'bg-chart-1 ring-chart-1/40' : 'bg-deep-800 ring-deep-800/40', (r.type === 'BONUS' || r.type === 'SPLIT') && 'bg-chart-3 ring-chart-3/40')} aria-hidden="true" />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Pill tone={r.tone}>{r.type}</Pill>
@@ -58,13 +58,13 @@ export function LedgerPreview({ className }: { className?: string }) {
           ))}
         </ol>
         <div className="flex flex-col gap-2">
-          <div className="rounded-xl border border-line bg-[#FBFAF8] p-3">
+          <div className="rounded-lg border border-line bg-[#F8FAFD] p-3">
             <p className="text-[0.625rem] font-semibold uppercase tracking-[0.1em] text-muted">Running quantity</p>
             <div className="mt-3 flex h-24 items-end gap-1.5" role="img" aria-label="Quantity after each ledger entry: 50, 80, 400, 800, 600 shares">
               {LEDGER.map((r, i) => (
                 <div key={i} className="flex flex-1 flex-col items-center gap-1">
                   <motion.div
-                    className={cn('w-full origin-bottom rounded-t-[4px]', i === LEDGER.length - 1 ? 'bg-navy-900' : 'bg-chart-1/70')}
+                    className={cn('w-full origin-bottom rounded-t-[4px]', i === LEDGER.length - 1 ? 'bg-deep-900' : 'bg-chart-1/70')}
                     style={{ height: `${Math.max(4, (r.qty / MAXQ) * 80)}px` }}
                     initial={{ scaleY: 0 }}
                     whileInView={{ scaleY: 1 }}
@@ -76,7 +76,7 @@ export function LedgerPreview({ className }: { className?: string }) {
               ))}
             </div>
           </div>
-          <div className="rounded-xl bg-navy-900 p-3 text-white">
+          <div className="rounded-lg bg-deep-900 p-3 text-white">
             <p className="text-[0.625rem] font-semibold uppercase tracking-[0.1em] text-white/60">Resulting holding</p>
             <dl className="mt-2 space-y-1.5 text-[0.6875rem]">
               <div className="flex justify-between"><dt className="text-white/70">Quantity</dt><dd className="num font-semibold">{last.qty} sh</dd></div>

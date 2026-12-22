@@ -209,12 +209,12 @@ export function DemoForm() {
         role="status"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="rounded-[18px] border border-line bg-white p-8 text-center shadow-card outline-none sm:p-12"
+        className="rounded-card border border-line bg-white p-8 text-center shadow-card outline-none sm:p-12"
       >
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-soft text-emerald-deep">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-mist text-azure">
           <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
         </span>
-        <h2 className="mt-6 text-2xl font-bold">Request received</h2>
+        <h2 className="mt-6 text-2xl font-semibold">Request received</h2>
         <p className="mx-auto mt-3 max-w-md text-[0.9375rem] leading-relaxed text-muted">
           Thank you, {values.fullName.trim().split(' ')[0]}. Our team will contact you at <span className="font-semibold text-copy">{values.workEmail.trim()}</span> to arrange a private demonstration of Orbit360.
         </p>
@@ -227,7 +227,7 @@ export function DemoForm() {
             setStatus('idle');
             mountedAt.current = Date.now();
           }}
-          className="mt-8 cursor-pointer text-sm font-semibold text-emerald-deep underline-offset-4 hover:underline"
+          className="mt-8 cursor-pointer text-sm font-semibold text-azure underline-offset-4 hover:underline"
         >
           Submit another request
         </button>
@@ -237,8 +237,8 @@ export function DemoForm() {
 
   const inputCls = (f: Field) =>
     cn(
-      'mt-2 block h-12 w-full rounded-lg border bg-white px-3.5 text-[0.9375rem] text-copy shadow-[inset_0_1px_2px_rgba(16,27,45,0.04)] transition-[border-color,box-shadow] duration-200 placeholder:text-muted-soft focus:outline-none focus:ring-4',
-      errors[f] ? 'border-loss focus:border-loss focus:ring-loss/15' : 'border-line-strong hover:border-navy-900/30 focus:border-navy-900 focus:ring-navy-900/10',
+      'mt-2 block h-12 w-full rounded-lg border bg-white px-3.5 text-[0.9375rem] text-copy shadow-[inset_0_1px_2px_rgba(18,40,76,0.04)] transition-[border-color,box-shadow] duration-200 placeholder:text-muted-soft focus:outline-none focus:ring-4',
+      errors[f] ? 'border-loss focus:border-loss focus:ring-loss/15' : 'border-line-strong hover:border-deep-900/30 focus:border-deep-900 focus:ring-deep-900/10',
     );
 
   const FieldError = ({ f }: { f: Field }) =>
@@ -250,7 +250,7 @@ export function DemoForm() {
     ) : null;
 
   const Label = ({ f, optional = false }: { f: Field; optional?: boolean }) => (
-    <label htmlFor={id(f)} className="text-sm font-semibold text-navy-900">
+    <label htmlFor={id(f)} className="text-sm font-semibold text-deep-900">
       {LABELS[f]}
       {optional ? <span className="ml-1 font-normal text-muted">(optional)</span> : <span className="ml-0.5 text-loss" aria-hidden="true">*</span>}
     </label>
@@ -279,7 +279,7 @@ export function DemoForm() {
   );
 
   return (
-    <form noValidate onSubmit={onSubmit} aria-describedby={id('req')} className="rounded-[18px] border border-line bg-white p-6 shadow-card sm:p-8">
+    <form noValidate onSubmit={onSubmit} aria-describedby={id('req')} className="rounded-card border border-line bg-white p-6 shadow-card sm:p-8">
       <AnimatePresence>
         {showSummary && errorList.length > 0 && (
           <motion.div
@@ -289,7 +289,7 @@ export function DemoForm() {
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="mb-6 rounded-xl border border-loss/30 bg-loss-soft p-4 outline-none"
+            className="mb-6 rounded-lg border border-loss/30 bg-loss-soft p-4 outline-none"
           >
             <p className="text-sm font-semibold text-loss">Please check {errorList.length === 1 ? 'one field' : `${errorList.length} fields`}:</p>
             <ul className="mt-2 space-y-1">
@@ -306,7 +306,7 @@ export function DemoForm() {
       </AnimatePresence>
 
       {status === 'error' && serverError && (
-        <div ref={statusRef} tabIndex={-1} role="alert" className="mb-6 flex gap-3 rounded-xl border border-loss/30 bg-loss-soft p-4 outline-none">
+        <div ref={statusRef} tabIndex={-1} role="alert" className="mb-6 flex gap-3 rounded-lg border border-loss/30 bg-loss-soft p-4 outline-none">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-loss" aria-hidden="true" />
           <div>
             <p className="text-sm font-semibold text-loss">Your request was not sent</p>
@@ -372,7 +372,7 @@ export function DemoForm() {
       </fieldset>
 
       <fieldset className="mt-7" aria-describedby={errors.interest ? id('interest-err') : undefined}>
-        <legend className="text-sm font-semibold text-navy-900">
+        <legend className="text-sm font-semibold text-deep-900">
           {LABELS.interest}
           <span className="ml-0.5 text-loss" aria-hidden="true">*</span>
         </legend>
@@ -383,13 +383,13 @@ export function DemoForm() {
               <label
                 key={opt}
                 className={cn(
-                  'flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm transition-colors has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-navy-900/10',
-                  checked ? 'border-navy-900 bg-navy-900 text-white' : 'border-line-strong bg-white text-copy hover:border-navy-900/40',
+                  'flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm transition-colors has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-deep-900/10',
+                  checked ? 'border-deep-900 bg-deep-900 text-white' : 'border-line-strong bg-white text-copy hover:border-deep-900/40',
                 )}
               >
                 <input type="radio" name="interest" value={opt} checked={checked} onChange={() => set('interest', opt)} className="sr-only" />
-                <span className={cn('grid h-4 w-4 shrink-0 place-items-center rounded-full border', checked ? 'border-emerald-bright' : 'border-line-strong')} aria-hidden="true">
-                  {checked && <span className="h-2 w-2 rounded-full bg-emerald-bright" />}
+                <span className={cn('grid h-4 w-4 shrink-0 place-items-center rounded-full border', checked ? 'border-ice' : 'border-line-strong')} aria-hidden="true">
+                  {checked && <span className="h-2 w-2 rounded-full bg-ice" />}
                 </span>
                 {opt}
               </label>
@@ -436,11 +436,11 @@ export function DemoForm() {
             onBlur={() => blur('consent')}
             aria-invalid={Boolean(errors.consent)}
             aria-describedby={errors.consent ? id('consent-err') : undefined}
-            className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-line-strong accent-[#101B2D]"
+            className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-line-strong accent-[#12284C]"
           />
           <span>
             I agree that Orbit360 may use these details to contact me about an Orbit360 demonstration, as described in the{' '}
-            <a href="/privacy" className="font-semibold text-emerald-deep underline underline-offset-2">
+            <a href="/privacy" className="font-semibold text-azure underline underline-offset-2">
               privacy policy
             </a>
             .<span className="ml-0.5 text-loss" aria-hidden="true">*</span>
@@ -454,7 +454,7 @@ export function DemoForm() {
           type="submit"
           disabled={status === 'submitting'}
           aria-busy={status === 'submitting'}
-          className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-navy-900 px-6 text-[0.9375rem] font-semibold text-white shadow-[0_8px_20px_-10px_rgba(16,27,45,0.6)] transition-colors hover:bg-navy-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-deep-900 px-6 text-[0.9375rem] font-semibold text-white shadow-[0_8px_20px_-10px_rgba(18,40,76,0.6)] transition-colors hover:bg-deep-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {status === 'submitting' ? (
             <>
@@ -465,7 +465,7 @@ export function DemoForm() {
               <RotateCcw className="h-4 w-4" aria-hidden="true" /> Try again
             </>
           ) : (
-            'Request a Private Demo'
+            'Request a demo'
           )}
         </button>
         <p className="text-xs text-muted">We use your details only to respond to this request.</p>

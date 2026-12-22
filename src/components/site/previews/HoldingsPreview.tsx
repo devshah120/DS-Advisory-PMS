@@ -14,7 +14,7 @@ export function HoldingsPreview({ className }: { className?: string }) {
   return (
     <Frame title="Holdings" path="Mehta Family Trust" active="holdings" market="IN" label="Sample holdings table derived from the transaction ledger" className={className}>
       <div className="relative overflow-x-auto">
-        <table className="w-full min-w-[540px] text-left text-[0.6875rem]">
+        <table className="w-full min-w-[460px] text-left text-[0.6875rem]">
           <thead>
             <tr className="border-b border-line text-[0.625rem] uppercase tracking-[0.08em] text-muted">
               <th className="py-2 font-medium">Security</th>
@@ -34,7 +34,7 @@ export function HoldingsPreview({ className }: { className?: string }) {
                 </td>
                 <td className="num py-2.5 text-right text-copy/85">{r.q.toLocaleString('en-IN')}</td>
                 <td className="num py-2.5 text-right text-copy/85">{fmt(r.avg)}</td>
-                <td className="num py-2.5 text-right font-semibold text-navy-900">{fmt(r.ltp)}</td>
+                <td className="num py-2.5 text-right font-semibold text-deep-900">{fmt(r.ltp)}</td>
                 <td className="py-2.5 text-right text-[0.6875rem]">
                   <Delta v={(r.ltp / r.avg - 1) * 100} />
                 </td>

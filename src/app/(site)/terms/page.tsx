@@ -30,8 +30,7 @@ export default function TermsPage() {
       <header className="bg-paper pb-12 pt-[calc(var(--nav-h)+3rem)]">
         <div className="shell">
           <Breadcrumbs items={[{ label: 'Terms & conditions', href: '/terms' }]} />
-          <p className="eyebrow">Legal</p>
-          <h1 className="mt-5 text-display-lg font-extrabold">Terms &amp; Conditions</h1>
+          <h1 className="text-display-lg font-semibold">Terms &amp; Conditions</h1>
           <p className="mt-4 text-sm text-muted">Last updated {UPDATED}</p>
         </div>
       </header>
@@ -43,7 +42,7 @@ export default function TermsPage() {
           </p>
 
           <h2 id="site">Use of this website</h2>
-          <p>You may use this website to learn about Orbit360 and to request a demonstration. You must not misuse it — for example by attempting to interfere with its operation, gain unauthorised access, or submit false or automated requests.</p>
+          <p>You may use this website to learn about Orbit360 and to request a demonstration. You must not misuse it, for example by attempting to interfere with its operation, gain unauthorised access, or submit false or automated requests.</p>
 
           <h2 id="previews">Product previews and sample data</h2>
           <p>

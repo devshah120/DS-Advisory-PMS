@@ -18,7 +18,7 @@ export function Donut({ data, size = 132, thickness = 16, center, ariaLabel }: {
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img" aria-label={ariaLabel} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#F1F0EB" strokeWidth={thickness} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#E9EEF5" strokeWidth={thickness} />
         {data.map((d, i) => {
           const len = (d.value / total) * c;
           const dash = Math.max(len - gap, 0.5);
@@ -57,7 +57,7 @@ export function Legend({ data, format = (v: number) => `${v.toFixed(1)}%` }: { d
             <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: d.color }} aria-hidden="true" />
             <span className="truncate">{d.label}</span>
           </span>
-          <span className="num font-semibold text-navy-900">{format((d.value / total) * 100)}</span>
+          <span className="num font-semibold text-deep-900">{format((d.value / total) * 100)}</span>
         </li>
       ))}
     </ul>

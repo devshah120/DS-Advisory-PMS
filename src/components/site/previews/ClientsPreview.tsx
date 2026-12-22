@@ -17,7 +17,7 @@ export function ClientsPreview({ className }: { className?: string }) {
           <Search className="h-3.5 w-3.5" aria-hidden="true" /> Search clients, families, accounts
         </div>
         <div className="flex gap-1.5">
-          <Pill tone="navy">All markets</Pill>
+          <Pill tone="mist">All markets</Pill>
           <Pill>India</Pill>
           <Pill>US</Pill>
         </div>
@@ -47,7 +47,7 @@ export function ClientsPreview({ className }: { className?: string }) {
                 <td className="py-2.5">
                   <Pill tone={c.mk === 'IN' ? 'blue' : 'green'}>{c.mk === 'IN' ? 'INR' : 'USD'}</Pill>
                 </td>
-                <td className="num py-2.5 text-right font-semibold text-navy-900">{c.v}</td>
+                <td className="num py-2.5 text-right font-semibold text-deep-900">{c.v}</td>
                 <td className="num py-2.5 text-right text-copy/80">{c.x}</td>
                 <td className="py-2.5 text-right">
                   <Pill tone={c.st === 'Active' ? 'green' : 'amber'}>{c.st}</Pill>

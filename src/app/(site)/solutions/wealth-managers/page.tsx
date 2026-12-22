@@ -22,16 +22,16 @@ export default function WealthManagersPage() {
   return (
     <>
       <PageHero
+        seal="rupee"
         crumbs={[
           { label: 'Solutions', href: '/#audiences' },
           { label: 'Wealth managers', href: '/solutions/wealth-managers' },
         ]}
-        eyebrow="For wealth managers"
         title="Run every client book to the same standard."
         lede="As a practice grows, the hard part is consistency: the same method for every client’s returns, every corporate action booked everywhere it applies, every report built the same way. Orbit360 makes that the default."
         actions={
-          <ButtonLink href="/contact" size="lg" arrow>
-            Request a Private Demo
+          <ButtonLink href="/contact" size="lg">
+            Request a demo
           </ButtonLink>
         }
         visual={
@@ -46,8 +46,7 @@ export default function WealthManagersPage() {
         <div className="shell">
           <SectionHeader
             id="quarter-title"
-            eyebrow="The practice, end to end"
-            title="From onboarding to the quarterly review."
+            title="From onboarding to the quarterly review"
             lede="The same workflow for the tenth client as for the first."
           />
           <div className="mt-12">
@@ -66,22 +65,19 @@ export default function WealthManagersPage() {
       <Section tone="paper" aria-label="Capabilities for wealth managers">
         <div className="shell space-y-24 lg:space-y-32">
           <FeatureBlock
-            eyebrow="Performance"
             title="One method for every client’s returns."
             body={<p>Every client is measured on money-weighted XIRR from their own dated cash flows, compared with the right benchmark for their market. When a client asks how they did, the answer is consistent and explainable.</p>}
             points={['XIRR per client and household', 'Period returns never annualised', 'Benchmarks set per market']}
             visual={<PerformanceChart compact />}
           />
           <FeatureBlock
-            eyebrow="Corporate actions"
             title="Booked once, everywhere it applies."
-            body={<p>When a security in several client books splits or demerges, Orbit360 books it into each affected ledger after its automated checks — no spreadsheet of who held what on the record date.</p>}
+            body={<p>When a security in several client books splits or demerges, Orbit360 books it into each affected ledger after its automated checks. No spreadsheet of who held what on the record date.</p>}
             points={['Matched to every holding portfolio', 'Gated before booking', 'Audit history per action']}
             visual={<CorporateActionPipeline />}
             flip
           />
           <FeatureBlock
-            eyebrow="Client reporting"
             title="Review packs that look like your practice."
             body={<p>Quarterly packs bring performance, allocation, holdings, activity and your commentary together, approved before they’re issued, with fee reports drawn from the same figures.</p>}
             points={['Commentary and approval', 'Client or household packs', 'PDF for clients, Excel for checking']}
@@ -92,7 +88,7 @@ export default function WealthManagersPage() {
 
       <Section tone="white" aria-label="Principle">
         <div className="shell">
-          <Principle attribution="The idea Orbit360 is built around">“Every figure a client sees should trace back to a transaction you can point to.”</Principle>
+          <Principle attribution="The idea Orbit360 is built around">Every figure a client sees should trace back to a transaction you can point to.</Principle>
         </div>
       </Section>
 

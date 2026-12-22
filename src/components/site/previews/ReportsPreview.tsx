@@ -16,7 +16,7 @@ export function ReportsPreview({ className }: { className?: string }) {
       <ul className="divide-y divide-line">
         {REPORTS.map((r) => (
           <li key={r.n} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-paper text-navy-800" aria-hidden="true">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-paper text-deep-800" aria-hidden="true">
               {r.f.includes('PDF') ? <FileText className="h-4 w-4" strokeWidth={1.75} /> : <FileSpreadsheet className="h-4 w-4" strokeWidth={1.75} />}
             </span>
             <div className="min-w-0 flex-1">
@@ -25,7 +25,7 @@ export function ReportsPreview({ className }: { className?: string }) {
             </div>
             <div className="flex shrink-0 gap-1">
               {r.f.map((f) => (
-                <Pill key={f} tone={f === 'PDF' ? 'navy' : f === 'XLSX' ? 'green' : 'neutral'}>{f}</Pill>
+                <Pill key={f} tone={f === 'PDF' ? 'mist' : f === 'XLSX' ? 'green' : 'neutral'}>{f}</Pill>
               ))}
             </div>
           </li>

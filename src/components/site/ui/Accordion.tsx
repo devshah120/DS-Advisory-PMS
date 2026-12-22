@@ -23,16 +23,15 @@ export function Accordion({ items, defaultOpen = 0 }: { items: { q: string; a: R
                 aria-expanded={isOpen}
                 aria-controls={panel}
                 onClick={() => setOpen(isOpen ? null : i)}
-                className="group flex w-full cursor-pointer items-start justify-between gap-6 py-5 text-left font-display text-[1.0625rem] font-semibold text-navy-900 transition-colors hover:text-emerald-deep sm:py-6"
+                className="group flex w-full cursor-pointer items-start justify-between gap-6 py-5 text-left font-display text-lg font-semibold text-deep-900 transition-colors hover:text-azure sm:py-6"
               >
                 <span className="flex gap-5">
-                  <span className="num mt-0.5 hidden w-6 shrink-0 text-xs font-bold text-muted-soft sm:block">{String(i + 1).padStart(2, '0')}</span>
                   {item.q}
                 </span>
                 <span
                   className={cn(
                     'grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line-strong transition-[transform,background-color,border-color] duration-300 ease-out',
-                    isOpen ? 'rotate-45 border-navy-900 bg-navy-900 text-white' : 'text-navy-900 group-hover:border-navy-900/50',
+                    isOpen ? 'rotate-45 border-deep-900 bg-deep-900 text-white' : 'text-deep-900 group-hover:border-deep-900/50',
                   )}
                   aria-hidden="true"
                 >
@@ -47,7 +46,7 @@ export function Accordion({ items, defaultOpen = 0 }: { items: { q: string; a: R
               className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-out', isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}
             >
               <div className="overflow-hidden" inert={!isOpen}>
-                <p className="max-w-3xl pb-6 text-[0.9375rem] leading-[1.75] text-muted sm:pl-11">{item.a}</p>
+                <p className="max-w-3xl pb-6 text-[0.9375rem] leading-[1.75] text-muted">{item.a}</p>
               </div>
             </div>
           </div>

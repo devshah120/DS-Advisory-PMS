@@ -1,9 +1,8 @@
-import { CalendarRange, History, Landmark, PieChart, Scale, Users } from 'lucide-react';
 import { pageMetadata } from '@/lib/site/seo';
 import { PageHero } from '@/components/site/ui/PageHero';
 import { ButtonLink } from '@/components/site/ui/Button';
 import { Section, SectionHeader } from '@/components/site/ui/Section';
-import { Reveal, Stagger, StaggerItem } from '@/components/site/ui/Motion';
+import { Reveal } from '@/components/site/ui/Motion';
 import { CtaBand } from '@/components/site/ui/CtaBand';
 import { CapabilityGrid, FeatureBlock } from '@/components/site/sections/Blocks';
 import { ValuationVsReturn } from '@/components/site/sections/ValuationVsReturn';
@@ -11,7 +10,7 @@ import { PerformanceChart } from '@/components/site/charts/PerformanceChart';
 import { FamilyPreview } from '@/components/site/previews/FamilyPreview';
 
 export const metadata = pageMetadata({
-  title: 'Performance Analytics — XIRR, Benchmarks & Attribution',
+  title: 'Performance Analytics: XIRR, Benchmarks & Attribution',
   path: '/platform/performance-analytics',
   description:
     'Money-weighted XIRR for clients and households, period returns without false annualisation, benchmark comparison, contribution to return, allocation and daily valuation snapshots.',
@@ -25,7 +24,7 @@ const METHOD = [
   },
   {
     t: 'Annualise only what deserves it',
-    d: 'For a window of a year or longer, Orbit360 reports annualised XIRR. For anything shorter it reports the period’s money-weighted return as-is — a strong month is never extrapolated into an annual rate.',
+    d: 'For a window of a year or longer, Orbit360 reports annualised XIRR. For anything shorter it reports the period’s money-weighted return as it is. A strong month is never extrapolated into an annual rate.',
   },
   {
     t: 'Windows open on the prior close',
@@ -37,7 +36,7 @@ const METHOD = [
   },
   {
     t: 'Households are one portfolio',
-    d: 'A family’s return is one XIRR over every member’s combined cash flows and combined value — not an average of member returns, which ignores timing and size.',
+    d: 'A family’s return is one XIRR over every member’s combined cash flows and combined value. An average of member returns would ignore timing and size.',
   },
   {
     t: 'Contribution on capital at work',
@@ -49,17 +48,17 @@ export default function PerformanceAnalyticsPage() {
   return (
     <>
       <PageHero
+        seal="returns"
         crumbs={[
           { label: 'Platform', href: '/platform' },
           { label: 'Performance analytics', href: '/platform/performance-analytics' },
         ]}
-        eyebrow="Performance analytics"
-        title="Returns you can defend, on a method you can explain."
-        lede="Orbit360 measures what the invested capital actually earned — client by client and household by household — and compares it fairly with the right benchmark for each market."
+        title="Returns you can explain, line by line."
+        lede="Orbit360 measures what the invested capital actually earned, client by client and household by household, and compares it fairly with the right benchmark for each market."
         actions={
           <>
-            <ButtonLink href="/contact" size="lg" arrow>
-              Request a Private Demo
+            <ButtonLink href="/contact" size="lg">
+              Request a demo
             </ButtonLink>
             <ButtonLink href="#methodology" variant="secondary" size="lg">
               Read the methodology
@@ -69,30 +68,22 @@ export default function PerformanceAnalyticsPage() {
         visual={<PerformanceChart compact />}
       />
 
-      <Section tone="navy" id="methodology" aria-labelledby="method-title">
+      <Section tone="mist" id="methodology" aria-labelledby="method-title">
         <div className="shell">
           <SectionHeader
             id="method-title"
-            eyebrow="Methodology"
-            title="Six rules behind every return Orbit360 reports."
+            title="Six rules behind every return"
             lede="Performance numbers are only useful if everyone reading them knows how they were made. These are the rules the platform applies."
-            dark
           />
-          <Stagger className="mt-14 grid gap-px overflow-hidden rounded-[16px] border border-white/10 bg-white/10 md:grid-cols-2 lg:grid-cols-3">
-            {METHOD.map((m, i) => (
-              <StaggerItem key={m.t} className="bg-navy-900 p-7">
-                <span className="num font-display text-sm font-extrabold text-emerald-bright">{String(i + 1).padStart(2, '0')}</span>
-                <h3 className="mt-5 text-lg font-bold text-white">{m.t}</h3>
-                <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted-dark">{m.d}</p>
-              </StaggerItem>
-            ))}
-          </Stagger>
+          <div className="mt-14 lg:mt-20">
+            <CapabilityGrid items={METHOD.map((m) => ({ title: m.t, body: m.d }))} />
+          </div>
         </div>
       </Section>
 
       <Section tone="white" aria-labelledby="val-title">
         <div className="shell">
-          <SectionHeader id="val-title" eyebrow="Valuation and return" title="What it’s worth, and how well it did." />
+          <SectionHeader id="val-title" title="What it is worth, and how well it did" />
           <Reveal className="mt-12">
             <ValuationVsReturn />
           </Reveal>
@@ -102,7 +93,6 @@ export default function PerformanceAnalyticsPage() {
       <Section tone="paper" aria-label="Household performance">
         <div className="shell">
           <FeatureBlock
-            eyebrow="Household performance"
             title="One family, one return."
             body={
               <p>
@@ -117,16 +107,16 @@ export default function PerformanceAnalyticsPage() {
 
       <Section tone="white" aria-labelledby="more-title">
         <div className="shell">
-          <SectionHeader id="more-title" eyebrow="Beyond returns" title="Snapshots, history and exposure." />
+          <SectionHeader id="more-title" title="Snapshots, history and exposure" />
           <div className="mt-12">
             <CapabilityGrid
               items={[
-                { icon: CalendarRange, title: 'Daily snapshots', body: 'Portfolio values are captured each day, building a valuation history for charts and period returns.' },
-                { icon: History, title: 'Historical reconstruction', body: 'Rebuild a portfolio for a past date from the ledger and historical prices, adjusted correctly for splits.' },
-                { icon: Landmark, title: 'Benchmark comparison', body: 'Portfolio against the market’s benchmark over the same window, with the difference in percentage points.' },
-                { icon: PieChart, title: 'Asset allocation', body: 'Asset classes as shares of the total; positions as shares of their own sleeve, so each table adds to 100%.' },
-                { icon: Scale, title: 'Sector & market cap', body: 'Equity-only sector and market-cap tables, with crore-based bands for India and dollar bands for the US.' },
-                { icon: Users, title: 'Client & household views', body: 'Every measure is available for a single mandate or for a combined household.' },
+                { title: 'Daily snapshots', body: 'Portfolio values are captured each day, building a valuation history for charts and period returns.' },
+                { title: 'Historical reconstruction', body: 'Rebuild a portfolio for a past date from the ledger and historical prices, adjusted correctly for splits.' },
+                { title: 'Benchmark comparison', body: 'Portfolio against the market’s benchmark over the same window, with the difference in percentage points.' },
+                { title: 'Asset allocation', body: 'Asset classes as shares of the total; positions as shares of their own sleeve, so each table adds to 100%.' },
+                { title: 'Sector & market cap', body: 'Equity-only sector and market-cap tables, with crore-based bands for India and dollar bands for the US.' },
+                { title: 'Client & household views', body: 'Every measure is available for a single mandate or for a combined household.' },
               ]}
             />
           </div>

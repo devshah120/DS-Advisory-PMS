@@ -21,7 +21,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Does Orbit360 support family portfolio consolidation?',
-    a: 'Yes. Client mandates can be grouped into a family or household. The household view merges members’ positions, and household performance is calculated as one money-weighted return over the combined cash flows of every member — not as an average of individual returns.',
+    a: 'Yes. Client mandates can be grouped into a family or household. The household view merges members’ positions, and household performance is calculated as one money-weighted return over the combined cash flows of every member, not as an average of individual returns.',
   },
   {
     q: 'How is portfolio performance calculated?',

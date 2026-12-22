@@ -46,7 +46,7 @@ export function PerformanceChart({ className, compact = false }: { className?: s
   const p = toPoints(data.map((d) => d.p), box, domain);
   const b = toPoints(data.map((d) => d.b), box, domain);
   const yTicks = ticks(domain, 4);
-  const yOf = (v: number) => pad.top + (height - pad.top - pad.bottom) * (1 - (v - domain[0]) / (domain[1] - domain[0]));
+  const yOf = (v: number) => Math.round((pad.top + (height - pad.top - pad.bottom) * (1 - (v - domain[0]) / (domain[1] - domain[0]))) * 10) / 10;
   const xCount = narrow ? 3 : 5;
   const xIdx = Array.from({ length: xCount }, (_, i) => Math.round((i / (xCount - 1)) * (data.length - 1)));
   const dateFmt = range === '1M' || range === '3M' ? fmtShort : fmtMonth;
@@ -92,7 +92,7 @@ export function PerformanceChart({ className, compact = false }: { className?: s
     <div className={cn('site-card overflow-hidden shadow-card', className)}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
         <div className="flex items-center gap-3">
-          <p className="font-display text-sm font-bold text-navy-900">Portfolio vs benchmark</p>
+          <p className="font-display text-sm font-semibold text-deep-900">Portfolio vs benchmark</p>
           <SampleTag />
         </div>
         <div className="flex items-center gap-2">
@@ -108,13 +108,13 @@ export function PerformanceChart({ className, compact = false }: { className?: s
                 }}
                 className={cn(
                   'num relative h-8 min-w-[2.5rem] cursor-pointer rounded-md px-2 text-xs font-semibold transition-colors duration-200',
-                  range === r ? 'text-white' : 'text-muted hover:text-navy-900',
+                  range === r ? 'text-white' : 'text-muted hover:text-deep-900',
                 )}
               >
                 {range === r && (
                   <motion.span
                     layoutId={compact ? 'range-pill-c' : 'range-pill'}
-                    className="absolute inset-0 rounded-md bg-navy-900"
+                    className="absolute inset-0 rounded-md bg-deep-900"
                     transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
                   />
                 )}
@@ -125,7 +125,7 @@ export function PerformanceChart({ className, compact = false }: { className?: s
           <button
             type="button"
             onClick={() => setView(view === 'chart' ? 'table' : 'chart')}
-            className="grid h-9 w-9 cursor-pointer place-items-center rounded-lg border border-line text-muted transition-colors hover:border-line-strong hover:text-navy-900"
+            className="grid h-9 w-9 cursor-pointer place-items-center rounded-lg border border-line text-muted transition-colors hover:border-line-strong hover:text-deep-900"
             aria-label={view === 'chart' ? 'Show data as a table' : 'Show chart'}
           >
             {view === 'chart' ? <Table2 className="h-4 w-4" aria-hidden="true" /> : <LineIcon className="h-4 w-4" aria-hidden="true" />}
@@ -143,7 +143,7 @@ export function PerformanceChart({ className, compact = false }: { className?: s
             <dt className="text-[0.6875rem] font-medium uppercase tracking-[0.1em] text-muted">
               {s.k} <span className="normal-case tracking-normal">({basis})</span>
             </dt>
-            <dd className={cn('num mt-1 whitespace-nowrap font-display text-base font-bold sm:text-xl', s.strong ? 'text-navy-900' : 'text-copy/80')}>
+            <dd className={cn('num mt-1 whitespace-nowrap font-display text-base font-semibold sm:text-xl', s.strong ? 'text-deep-900' : 'text-copy/80')}>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
                   key={`${range}-${s.k}`}
@@ -166,7 +166,7 @@ export function PerformanceChart({ className, compact = false }: { className?: s
         <div className="px-2 pb-3 pt-4 sm:px-3">
           <div className="mb-2 flex flex-wrap items-center gap-4 px-2 text-[0.6875rem] text-muted">
             <span className="flex items-center gap-1.5">
-              <span className="h-[2px] w-4 rounded bg-navy-800" aria-hidden="true" /> Sample portfolio
+              <span className="h-[2px] w-4 rounded bg-deep-800" aria-hidden="true" /> Sample portfolio
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-4 border-t-[1.5px] border-dashed border-chart-ctx" aria-hidden="true" /> Benchmark index
@@ -188,7 +188,7 @@ export function PerformanceChart({ className, compact = false }: { className?: s
             <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block max-w-full" aria-hidden="true">
               {yTicks.map((t) => (
                 <g key={t}>
-                  <line x1={pad.left} x2={width - pad.right} y1={yOf(t)} y2={yOf(t)} stroke="#EEEDE7" />
+                  <line x1={pad.left} x2={width - pad.right} y1={yOf(t)} y2={yOf(t)} stroke="#E9EEF5" />
                   <text x={pad.left - 8} y={yOf(t)} dy="0.32em" textAnchor="end" className="num fill-muted text-[10px]">
                     {t.toFixed(0)}
                   </text>
@@ -221,7 +221,7 @@ export function PerformanceChart({ className, compact = false }: { className?: s
                   <motion.path
                     d={linePath(p)}
                     fill="none"
-                    stroke="#192A40"
+                    stroke="#12284C"
                     strokeWidth="2"
                     strokeLinejoin="round"
                     initial={{ pathLength: 0 }}
@@ -230,7 +230,7 @@ export function PerformanceChart({ className, compact = false }: { className?: s
                   />
                   {!narrow && (
                     <>
-                      <text x={p[p.length - 1][0] + 8} y={p[p.length - 1][1]} dy="0.32em" className="fill-navy-900 text-[10.5px] font-semibold">
+                      <text x={p[p.length - 1][0] + 8} y={p[p.length - 1][1]} dy="0.32em" className="fill-deep-900 text-[10.5px] font-semibold">
                         Portfolio
                       </text>
                       <text x={b[b.length - 1][0] + 8} y={b[b.length - 1][1]} dy={Math.abs(b[b.length - 1][1] - p[p.length - 1][1]) < 14 ? (b[b.length - 1][1] > p[p.length - 1][1] ? '1.2em' : '-0.6em') : '0.32em'} className="fill-muted text-[10.5px]">
@@ -242,15 +242,15 @@ export function PerformanceChart({ className, compact = false }: { className?: s
               </AnimatePresence>
               <defs>
                 <linearGradient id="perf-fill" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stopColor="#16866A" stopOpacity="0.12" />
-                  <stop offset="1" stopColor="#16866A" stopOpacity="0" />
+                  <stop offset="0" stopColor="#1F5FBF" stopOpacity="0.12" />
+                  <stop offset="1" stopColor="#1F5FBF" stopOpacity="0" />
                 </linearGradient>
               </defs>
               {hp && hi !== null && (
                 <g>
-                  <line x1={hp[0]} x2={hp[0]} y1={pad.top} y2={height - pad.bottom} stroke="#192A40" strokeOpacity="0.25" />
+                  <line x1={hp[0]} x2={hp[0]} y1={pad.top} y2={height - pad.bottom} stroke="#12284C" strokeOpacity="0.25" />
                   <circle cx={b[hi][0]} cy={b[hi][1]} r="4" fill="#fff" stroke="#A8ADB5" strokeWidth="2" />
-                  <circle cx={hp[0]} cy={hp[1]} r="4.5" fill="#192A40" stroke="#fff" strokeWidth="2" />
+                  <circle cx={hp[0]} cy={hp[1]} r="4.5" fill="#12284C" stroke="#fff" strokeWidth="2" />
                 </g>
               )}
             </svg>
@@ -260,10 +260,10 @@ export function PerformanceChart({ className, compact = false }: { className?: s
                 style={{ left: tooltipLeft }}
                 aria-hidden="true"
               >
-                <p className="num font-semibold text-navy-900">{fmtDay.format(hd.t)}</p>
+                <p className="num font-semibold text-deep-900">{fmtDay.format(hd.t)}</p>
                 <div className="mt-1.5 flex justify-between gap-2 text-copy/80">
                   <span>Portfolio</span>
-                  <span className="num font-semibold text-navy-900">{hd.p.toFixed(1)}</span>
+                  <span className="num font-semibold text-deep-900">{hd.p.toFixed(1)}</span>
                 </div>
                 <div className="flex justify-between gap-2 text-copy/80">
                   <span>Benchmark</span>
@@ -291,7 +291,7 @@ export function PerformanceChart({ className, compact = false }: { className?: s
               {tableRows.map((r) => (
                 <tr key={r.t} className="border-b border-line/70 last:border-0">
                   <th scope="row" className="num py-2.5 font-medium text-copy">{fmtDay.format(r.t)}</th>
-                  <td className="num py-2.5 text-right font-semibold text-navy-900">{r.p.toFixed(1)}</td>
+                  <td className="num py-2.5 text-right font-semibold text-deep-900">{r.p.toFixed(1)}</td>
                   <td className="num py-2.5 text-right text-copy/80">{r.b.toFixed(1)}</td>
                 </tr>
               ))}

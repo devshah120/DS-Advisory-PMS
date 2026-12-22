@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/site/cn';
 import { SITE_URL } from '@/lib/site/config';
 import { jsonLd } from '@/lib/site/seo';
-import { Reveal } from './Motion';
+import { Rosette, type SealName } from './Rosette';
 
 type Crumb = { label: string; href: string };
 
@@ -20,7 +20,7 @@ export function Breadcrumbs({ items, dark = false }: { items: Crumb[]; dark?: bo
                 {c.label}
               </span>
             ) : (
-              <Link href={c.href} className={cn('transition-colors', dark ? 'hover:text-white' : 'hover:text-navy-900')}>
+              <Link href={c.href} className={cn('transition-colors', dark ? 'hover:text-white' : 'hover:text-deep-900')}>
                 {c.label}
               </Link>
             )}
@@ -39,44 +39,39 @@ export function Breadcrumbs({ items, dark = false }: { items: Crumb[]; dark?: bo
   );
 }
 
-/** Sub-page hero. `visual` sits to the right on desktop, below on mobile. */
+/** Sub-page hero. Each page carries its own engraving behind the product visual. */
 export function PageHero({
   crumbs,
-  eyebrow,
   title,
   lede,
   actions,
   visual,
-  dark = false,
-  meta,
+  seal = 'ledger',
 }: {
   crumbs: Crumb[];
-  eyebrow: string;
   title: React.ReactNode;
   lede: React.ReactNode;
   actions?: React.ReactNode;
   visual?: React.ReactNode;
-  dark?: boolean;
-  meta?: React.ReactNode;
+  seal?: SealName;
 }) {
   return (
-    <header className={cn('relative overflow-hidden pb-16 pt-[calc(var(--nav-h)+3rem)] sm:pb-20 lg:pb-24', dark ? 'bg-navy-900 text-white' : 'bg-paper')}>
-      {dark ? (
-        <div className="dot-grid-dark pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" aria-hidden="true" />
-      ) : (
-        <div className="rule-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_70%)]" aria-hidden="true" />
-      )}
+    <header className="relative overflow-hidden bg-mist pb-20 pt-[calc(var(--nav-h)+2.5rem)] lg:pb-28">
+      <Rosette seal={seal} className="absolute -right-80 -top-52 w-[52rem] text-azure/45 max-lg:[mask-image:linear-gradient(to_bottom,black_10%,transparent_45%)] lg:-right-40 lg:-top-24 lg:w-[68rem] lg:[mask-image:linear-gradient(to_right,transparent_16%,black_46%)]" />
+      <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-mist from-30% to-transparent" aria-hidden="true" />
       <div className="shell relative">
-        <Breadcrumbs items={crumbs} dark={dark} />
-        <div className={cn('grid items-center gap-12 lg:gap-16', visual && 'lg:grid-cols-[1.02fr_1fr]')}>
-          <Reveal>
-            <p className={cn('eyebrow', dark && 'eyebrow-dark')}>{eyebrow}</p>
-            <h1 className={cn('mt-5 text-display-lg font-extrabold text-balance', dark && 'text-white')}>{title}</h1>
-            <p className={cn('lede mt-6 max-w-[36rem]', dark && 'text-muted-dark')}>{lede}</p>
+        <Breadcrumbs items={crumbs} />
+        <h1 className="rise mt-6 max-w-5xl text-display-xl font-semibold text-balance lg:mt-10">{title}</h1>
+        <div className={cn('mt-10 grid gap-14 lg:mt-14', visual && 'lg:grid-cols-[1fr_1.35fr] lg:gap-16')}>
+          <div className="rise" style={{ animationDelay: '90ms' }}>
+            <p className="max-w-[34rem] text-lg leading-[1.6] text-copy/90">{lede}</p>
             {actions && <div className="mt-9 flex flex-wrap gap-3">{actions}</div>}
-            {meta && <div className="mt-10">{meta}</div>}
-          </Reveal>
-          {visual && <Reveal delay={0.12}>{visual}</Reveal>}
+          </div>
+          {visual && (
+            <div className="rise" style={{ animationDelay: '180ms' }}>
+              {visual}
+            </div>
+          )}
         </div>
       </div>
     </header>

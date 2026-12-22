@@ -1,13 +1,13 @@
 import { ButtonLink } from './Button';
 import { Reveal } from './Motion';
-import { CtaLine } from '@/components/site/charts/CtaLine';
+import { Rosette } from './Rosette';
 
 /** Closing call to action, shared by every page; copy can be tailored per page. */
 export function CtaBand({
-  title = 'Bring Clarity to Every Portfolio.',
-  body = 'Discover a more connected way to manage investments, understand performance and deliver meaningful client reporting.',
-  primary = 'Schedule Your Private Demo',
-  secondary = 'Talk to Our Team',
+  title = 'See it with a book like yours.',
+  body = 'A private walkthrough using sample data, shaped around the markets and reports you deal with.',
+  primary = 'Request a demo',
+  secondary = 'Ask a question first',
 }: {
   title?: string;
   body?: string;
@@ -15,25 +15,23 @@ export function CtaBand({
   secondary?: string;
 }) {
   return (
-    <section aria-labelledby="cta-title" className="relative overflow-hidden bg-navy-900 py-24 text-white sm:py-28 lg:py-32">
-      <div className="dot-grid-dark pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" aria-hidden="true" />
-      <CtaLine className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] w-full" />
+    <section aria-labelledby="cta-title" className="relative overflow-hidden bg-azure-soft py-24 sm:py-32 lg:py-40">
+      <Rosette seal="rupee" still className="absolute -right-[24rem] top-1/2 w-[44rem] -translate-y-1/2 text-aqua/50 max-lg:[mask-image:linear-gradient(to_right,transparent_18%,black_45%)] sm:-right-64 lg:-right-32 lg:w-[54rem] lg:[mask-image:linear-gradient(to_right,transparent_4%,black_34%)]" />
+      <Rosette seal="dollar" still className="absolute -right-[30rem] top-1/2 hidden w-[46rem] -translate-y-1/2 text-azure/45 lg:block" />
       <div className="shell relative">
-        <Reveal className="max-w-4xl">
-          <p className="eyebrow eyebrow-dark">Clarity. Control. Confidence.</p>
-          <h2 id="cta-title" className="mt-6 text-display-xl font-extrabold text-white text-balance">
+        <Reveal className="max-w-3xl">
+          <h2 id="cta-title" className="text-display-lg font-semibold text-balance">
             {title}
           </h2>
-          <p className="lede mt-7 max-w-2xl text-muted-dark">{body}</p>
-          <div className="mt-10 flex flex-wrap gap-3">
-            <ButtonLink href="/contact" variant="accent" size="lg" arrow>
+          <p className="mt-6 max-w-xl text-lg leading-[1.6] text-copy/85">{body}</p>
+          <div className="mt-10 flex flex-wrap items-center gap-3">
+            <ButtonLink href="/contact" size="lg">
               {primary}
             </ButtonLink>
-            <ButtonLink href="/contact#talk" variant="outline-light" size="lg">
+            <ButtonLink href="/contact#talk" variant="ghost" size="lg">
               {secondary}
             </ButtonLink>
           </div>
-          <p className="mt-8 text-xs text-white/50">A walkthrough of the platform, shaped around the books you manage.</p>
         </Reveal>
       </div>
     </section>

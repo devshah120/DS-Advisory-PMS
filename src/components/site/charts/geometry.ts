@@ -18,7 +18,9 @@ export function toPoints(values: number[], box: Box, domain?: [number, number]) 
   const iw = w - left - right;
   const ih = h - top - bottom;
   const n = Math.max(values.length - 1, 1);
-  return values.map((v, i) => [left + (i / n) * iw, top + ih - ((v - min) / (max - min || 1)) * ih] as const);
+  // Rounded so the server and browser agree on every digit.
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  return values.map((v, i) => [r1(left + (i / n) * iw), r1(top + ih - ((v - min) / (max - min || 1)) * ih)] as const);
 }
 
 export function linePath(pts: readonly (readonly [number, number])[]) {

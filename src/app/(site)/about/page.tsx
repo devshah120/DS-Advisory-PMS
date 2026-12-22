@@ -1,4 +1,3 @@
-import { Compass, Eye, Globe2, ScrollText } from 'lucide-react';
 import { pageMetadata } from '@/lib/site/seo';
 import { PageHero } from '@/components/site/ui/PageHero';
 import { ButtonLink } from '@/components/site/ui/Button';
@@ -17,20 +16,20 @@ export default function AboutPage() {
   return (
     <>
       <PageHero
+        seal="dollar"
         crumbs={[{ label: 'About us', href: '/about' }]}
-        eyebrow="About us"
         title="Built by people who manage portfolios."
-        lede="Orbit360 is built around the day-to-day work of running client mandates across an Indian book in rupees and a US book in dollars — and the need for one record that could be trusted across both."
+        lede="Orbit360 is built around the day-to-day work of running client mandates across an Indian book in rupees and a US book in dollars, and the need for one record that could be trusted across both."
         actions={
-          <ButtonLink href="/contact" size="lg" arrow>
-            Request a Private Demo
+          <ButtonLink href="/contact" size="lg">
+            Request a demo
           </ButtonLink>
         }
       />
 
       <Section tone="white" bordered aria-labelledby="story-title">
         <div className="shell grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
-          <SectionHeader id="story-title" eyebrow="Why Orbit360 exists" title="Portfolio software should be as careful as the people using it." />
+          <SectionHeader id="story-title" title="Software should be as careful as the people using it" />
           <Reveal delay={0.1} className="space-y-5 text-[1.0625rem] leading-[1.8] text-copy/85">
             <p>
               Managing other people’s money is detailed work. Corporate actions change quantities overnight. Contributions arrive mid-quarter and distort simple returns. Families hold accounts in more than one name and more than one country.
@@ -45,15 +44,15 @@ export default function AboutPage() {
 
       <Section tone="paper" aria-labelledby="values-title">
         <div className="shell">
-          <SectionHeader id="values-title" eyebrow="How we build" title="Four principles behind the product." />
+          <SectionHeader id="values-title" title="Four principles we build to" />
           <div className="mt-12">
             <CapabilityGrid
               columns={4}
               items={[
-                { icon: ScrollText, title: 'The ledger is the truth', body: 'Holdings, values and reports are derived from recorded transactions, never edited around them.' },
-                { icon: Compass, title: 'Methods are stated', body: 'How a return is calculated is documented and consistent, so a figure can always be explained.' },
-                { icon: Globe2, title: 'Two markets, properly', body: 'Indian and US books keep their own currency, prices and benchmarks rather than being forced into one.' },
-                { icon: Eye, title: 'Claims we can stand behind', body: 'We describe what the product does today. Previews use labelled sample data, never client results.' },
+                { title: 'The ledger is the truth', body: 'Holdings, values and reports are derived from recorded transactions, never edited around them.' },
+                { title: 'Methods are stated', body: 'How a return is calculated is documented and consistent, so a figure can always be explained.' },
+                { title: 'Two markets, properly', body: 'Indian and US books keep their own currency, prices and benchmarks rather than being forced into one.' },
+                { title: 'Claims we can stand behind', body: 'We describe what the product does today. Previews use labelled sample data, never client results.' },
               ]}
             />
           </div>
@@ -62,11 +61,11 @@ export default function AboutPage() {
 
       <Section tone="white" aria-label="Principle">
         <div className="shell">
-          <Principle attribution="Clarity. Control. Confidence.">“Every portfolio. One clear perspective.”</Principle>
+          <Principle attribution="Clarity. Control. Confidence.">Every portfolio. One clear perspective.</Principle>
         </div>
       </Section>
 
-      <CtaBand title="Let’s talk about your portfolios." primary="Request a Private Demo" />
+      <CtaBand title="Let’s talk about your portfolios." primary="Request a demo" />
     </>
   );
 }

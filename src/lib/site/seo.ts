@@ -24,7 +24,7 @@ export function pageMetadata({ title, description, path, keywords }: PageMeta): 
       title: fullTitle,
       description,
       locale: 'en_IN',
-      images: [{ url: `${SITE_URL}/og.png`, width: 1200, height: 630, alt: `${BRAND.name} — ${BRAND.tagline}` }],
+      images: [{ url: `${SITE_URL}/og.png`, width: 1200, height: 630, alt: `${BRAND.name}: ${BRAND.tagline}` }],
     },
     twitter: {
       card: 'summary_large_image',

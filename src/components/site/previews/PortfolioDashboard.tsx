@@ -10,10 +10,10 @@ import { StaticLine } from '@/components/site/charts/StaticLine';
 import { Delta, Frame, Panel, Pill } from './Frame';
 
 const ALLOC = [
-  { label: 'Indian equity', value: 48.6, color: '#2F64A8' },
-  { label: 'US equity', value: 29.4, color: '#16866A' },
+  { label: 'Indian equity', value: 48.6, color: '#0B7285' },
+  { label: 'US equity', value: 29.4, color: '#1F5FBF' },
   { label: 'Mutual funds', value: 11.2, color: '#D08A2E' },
-  { label: 'ETFs', value: 7.9, color: '#A0559A' },
+  { label: 'ETFs', value: 7.9, color: '#7C8798' },
   { label: 'Cash', value: 2.9, color: '#C9CCD1' },
 ];
 
@@ -30,7 +30,7 @@ const ACTIVITY = [
   { icon: Coins, kind: 'Dividend', text: 'HDFC Bank · ₹41,580 credited', meta: 'R. Kapoor', tone: 'green' as const },
   { icon: GitBranch, kind: 'Corp. action', text: 'Split booked · 2 lots adjusted', meta: '3 portfolios', tone: 'amber' as const },
   { icon: ArrowUpRight, kind: 'Sell', text: 'Costco Wholesale · 40 sh', meta: 'S. Iyer (US)', tone: 'neutral' as const },
-  { icon: RefreshCw, kind: 'Valuation', text: 'Daily snapshot completed', meta: '42 portfolios', tone: 'navy' as const },
+  { icon: RefreshCw, kind: 'Valuation', text: 'Daily snapshot completed', meta: '42 portfolios', tone: 'mist' as const },
 ];
 
 const MOVERS = [
@@ -45,8 +45,8 @@ const perf = seriesFor('ALL', 90);
 export function PortfolioDashboard() {
   const c = consolidated();
   const item = (i: number) => ({
-    initial: { opacity: 0, y: 14 },
-    animate: { opacity: 1, y: 0 },
+    initial: { y: 14 },
+    animate: { y: 0 },
     transition: { duration: 0.6, delay: 0.35 + i * 0.08, ease: [0.16, 1, 0.3, 1] as const },
   });
 
@@ -55,18 +55,18 @@ export function PortfolioDashboard() {
       <motion.div {...item(0)} className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="text-[0.6875rem] text-muted">Consolidated value · as of 18 Dec 2026 close</p>
-          <p className="num mt-0.5 font-display text-[1.75rem] font-extrabold leading-none tracking-tight text-navy-900 sm:text-[2rem]">
+          <p className="num mt-0.5 font-display text-[1.75rem] font-semibold leading-none tracking-tight text-deep-900 sm:text-[2rem]">
             <CountUp value={c.value} format={(v) => crore(v)} />
           </p>
         </div>
         <div className="flex gap-5 text-right">
           <div>
             <p className="text-[0.625rem] uppercase tracking-[0.1em] text-muted">Invested</p>
-            <p className="num text-sm font-bold text-navy-900">{crore(c.invested)}</p>
+            <p className="num text-sm font-semibold text-deep-900">{crore(c.invested)}</p>
           </div>
           <div>
             <p className="text-[0.625rem] uppercase tracking-[0.1em] text-muted">Unrealised gain</p>
-            <p className="num text-sm font-bold text-emerald-deep">
+            <p className="num text-sm font-semibold text-emerald-deep">
               {crore(c.gain)} <span className="font-semibold">({pct(c.gainPct, 1)})</span>
             </p>
           </div>
@@ -80,12 +80,12 @@ export function PortfolioDashboard() {
           { k: 'XIRR · India', cur: 'p.a.', v: `${SAMPLE_BOOK.india.xirr.toFixed(1)}%`, sub: 'Since inception' },
           { k: 'XIRR · US', cur: 'p.a.', v: `${SAMPLE_BOOK.us.xirr.toFixed(1)}%`, sub: 'In USD' },
         ].map((t, i) => (
-          <motion.div key={t.k} {...item(i + 1)} className="rounded-xl border border-line bg-[#FBFAF8] p-2.5">
+          <motion.div key={t.k} {...item(i + 1)} className="rounded-lg border border-line bg-[#F8FAFD] p-2.5">
             <div className="flex items-center justify-between">
               <p className="text-[0.6875rem] font-medium text-muted">{t.k}</p>
-              <span className="rounded bg-white px-1 text-[0.5625rem] font-bold tracking-wide text-muted ring-1 ring-line">{t.cur}</span>
+              <span className="rounded bg-white px-1 text-[0.5625rem] font-semibold tracking-wide text-muted ring-1 ring-line">{t.cur}</span>
             </div>
-            <p className="num mt-1 font-display text-base font-bold text-navy-900">{t.v}</p>
+            <p className="num mt-1 font-display text-base font-semibold text-deep-900">{t.v}</p>
             <p className="mt-0.5 text-[0.625rem] text-muted">{t.d !== undefined ? <Delta v={t.d} /> : t.sub}</p>
           </motion.div>
         ))}
@@ -98,7 +98,7 @@ export function PortfolioDashboard() {
             aside={
               <span className="flex items-center gap-3 text-[0.625rem] text-muted">
                 <span className="flex items-center gap-1">
-                  <span className="h-[2px] w-3 bg-navy-800" aria-hidden="true" />
+                  <span className="h-[2px] w-3 bg-deep-800" aria-hidden="true" />
                   Portfolio
                 </span>
                 <span className="flex items-center gap-1">
@@ -141,9 +141,9 @@ export function PortfolioDashboard() {
                 <li key={s.label}>
                   <div className="flex justify-between text-[0.6875rem]">
                     <span className="text-copy/80">{s.label}</span>
-                    <span className="num font-semibold text-navy-900">{s.v.toFixed(1)}%</span>
+                    <span className="num font-semibold text-deep-900">{s.v.toFixed(1)}%</span>
                   </div>
-                  <div className="mt-1 h-1.5 rounded-full bg-[#F1F0EB]">
+                  <div className="mt-1 h-1.5 rounded-full bg-[#E9EEF5]">
                     <motion.div
                       className="h-full origin-left rounded-full bg-chart-1"
                       style={{ width: `${(s.v / 30) * 100}%` }}
@@ -162,7 +162,7 @@ export function PortfolioDashboard() {
             <ul className="divide-y divide-line/80">
               {ACTIVITY.map((a) => (
                 <li key={a.text} className="flex items-center gap-2.5 py-1.5 first:pt-0 last:pb-0">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-paper text-navy-800" aria-hidden="true">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-paper text-deep-800" aria-hidden="true">
                     <a.icon className="h-3.5 w-3.5" strokeWidth={1.75} />
                   </span>
                   <div className="min-w-0 flex-1">

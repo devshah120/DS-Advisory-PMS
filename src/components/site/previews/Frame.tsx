@@ -51,17 +51,17 @@ export function Frame({
 }) {
   return (
     <figure
-      className={cn('overflow-hidden rounded-[16px] border border-navy-900/10 bg-white text-left shadow-float', className)}
+      className={cn('overflow-hidden rounded-card border border-deep-900/10 bg-white text-left shadow-float', className)}
       aria-label={label}
     >
       <div className="flex">
         {rail && (
-          <div className="hidden w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-[#FBFAF8] py-3 sm:flex" aria-hidden="true">
+          <div className="hidden w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-[#F8FAFD] py-3 sm:flex" aria-hidden="true">
             <Monogram className="mb-3 h-6 w-6" />
             {RAIL.map(({ icon: Icon, key }) => (
               <span
                 key={key}
-                className={cn('grid h-8 w-8 place-items-center rounded-md', key === active ? 'bg-navy-900 text-white' : 'text-muted-soft')}
+                className={cn('grid h-8 w-8 place-items-center rounded-md', key === active ? 'bg-deep-900 text-white' : 'text-muted-soft')}
               >
                 <Icon className="h-[15px] w-[15px]" strokeWidth={1.75} />
               </span>
@@ -73,7 +73,7 @@ export function Frame({
             <div className="flex min-w-0 items-center gap-2 text-[0.6875rem]">
               {!rail && <Monogram className="h-5 w-5" />}
               {path && <span className="hidden truncate text-muted sm:inline">{path} /</span>}
-              <span className="truncate font-display text-[0.8125rem] font-bold text-navy-900">{title}</span>
+              <span className="truncate font-display text-[0.8125rem] font-semibold text-deep-900">{title}</span>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <span className="hidden rounded-md border border-line px-1.5 py-0.5 text-[0.625rem] font-semibold tracking-wide text-muted md:inline">{market}</span>
@@ -89,7 +89,7 @@ export function Frame({
 
 export function Panel({ title, aside, children, className }: { title?: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('rounded-xl border border-line bg-white p-3', className)}>
+    <div className={cn('rounded-lg border border-line bg-white p-3', className)}>
       {(title || aside) && (
         <div className="mb-2.5 flex items-center justify-between gap-2">
           {title && <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-muted">{title}</p>}
@@ -115,13 +115,13 @@ export function Delta({ v, suffix = '%', className }: { v: number; suffix?: stri
   );
 }
 
-export function Pill({ children, tone = 'neutral' }: { children: React.ReactNode; tone?: 'neutral' | 'green' | 'blue' | 'amber' | 'navy' | 'red' }) {
+export function Pill({ children, tone = 'neutral' }: { children: React.ReactNode; tone?: 'neutral' | 'green' | 'blue' | 'amber' | 'mist' | 'red' }) {
   const tones = {
     neutral: 'bg-sand text-copy/75',
     green: 'bg-emerald-soft text-emerald-deep',
-    blue: 'bg-[#E6EEF8] text-[#24508A]',
+    blue: 'bg-[#E6EEF8] text-[#1F5FBF]',
     amber: 'bg-[#F8EEDF] text-[#8A5A16]',
-    navy: 'bg-navy-900 text-white',
+    mist: 'bg-deep-900 text-white',
     red: 'bg-loss-soft text-loss',
   } as const;
   return <span className={cn('inline-flex items-center rounded px-1.5 py-0.5 text-[0.625rem] font-semibold', tones[tone])}>{children}</span>;
