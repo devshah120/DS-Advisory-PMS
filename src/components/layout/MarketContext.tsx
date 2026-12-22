@@ -12,11 +12,16 @@ import {
 import { useSession } from './SessionContext';
 import {
   ALL_MARKETS,
+  BASE_CURRENCY_STORAGE_KEY,
+  DEFAULT_BASE_CURRENCY,
   DEFAULT_MARKET,
   MARKET_META,
   MARKET_STORAGE_KEY,
+  VIEW_STORAGE_KEY,
+  type BaseCurrency,
   type Market,
   type MarketMeta,
+  parseBaseCurrency,
   parseMarket,
 } from '@/lib/market-scope';
 
@@ -35,6 +40,17 @@ interface MarketContextValue {
   ready: boolean;
   /** The books this login may open (Portfolio Managers > Books). Usually both. */
   allowedMarkets: Market[];
+  /**
+   * The Global Consolidated view: both books in one base currency. While it
+   * is on, `market` still holds the last book chosen, so switching back lands
+   * where the user was; pages that support Global read `isGlobal` first.
+   */
+  isGlobal: boolean;
+  /** The Global view's reporting currency. */
+  baseCurrency: BaseCurrency;
+  /** Only a login that may open both books, and not a client login, can consolidate. */
+  canUseGlobal: boolean;
+  setGlobal: (base: BaseCurrency) => void;
 }
 
 const MarketContext = createContext<MarketContextValue | null>(null);
@@ -56,7 +72,9 @@ const MarketContext = createContext<MarketContextValue | null>(null);
 export function MarketProvider({ children }: { children: ReactNode }) {
   const [chosen, setMarketState] = useState<Market>(DEFAULT_MARKET);
   const [storedRead, setReady] = useState(false);
-  const { profile, ready: sessionReady } = useSession();
+  const { profile, role, ready: sessionReady } = useSession();
+  const [view, setView] = useState<'book' | 'global'>('book');
+  const [baseCurrency, setBaseCurrency] = useState<BaseCurrency>(DEFAULT_BASE_CURRENCY);
 
   // A login limited to one book is held in it, whatever the browser last saved.
   // Waiting for the profile keeps pages from fetching the wrong book first.
@@ -66,11 +84,15 @@ export function MarketProvider({ children }: { children: ReactNode }) {
   }, [profile?.markets]);
   const market: Market = allowedMarkets.includes(chosen) ? chosen : allowedMarkets[0];
   const ready = storedRead && sessionReady;
+  const canUseGlobal = allowedMarkets.length > 1 && role !== 'viewer';
+  const isGlobal = view === 'global' && canUseGlobal;
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(MARKET_STORAGE_KEY);
       if (saved) setMarketState(parseMarket(saved));
+      if (window.localStorage.getItem(VIEW_STORAGE_KEY) === 'global') setView('global');
+      setBaseCurrency(parseBaseCurrency(window.localStorage.getItem(BASE_CURRENCY_STORAGE_KEY)));
     } catch {
       // A blocked/full localStorage just means the default book — not an error
       // worth surfacing, since the selector still works for this session.
@@ -81,16 +103,41 @@ export function MarketProvider({ children }: { children: ReactNode }) {
   const setMarket = useCallback((next: Market) => {
     if (!allowedMarkets.includes(next)) return;
     setMarketState(next);
+    // Choosing a book leaves the Global view.
+    setView('book');
     try {
       window.localStorage.setItem(MARKET_STORAGE_KEY, next);
+      window.localStorage.setItem(VIEW_STORAGE_KEY, 'book');
     } catch {
       // Selection still applies in-memory for this session.
     }
   }, [allowedMarkets]);
 
+  const setGlobal = useCallback((base: BaseCurrency) => {
+    if (!canUseGlobal) return;
+    setView('global');
+    setBaseCurrency(base);
+    try {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, 'global');
+      window.localStorage.setItem(BASE_CURRENCY_STORAGE_KEY, base);
+    } catch {
+      // Selection still applies in-memory for this session.
+    }
+  }, [canUseGlobal]);
+
   const value = useMemo<MarketContextValue>(
-    () => ({ market, meta: MARKET_META[market], setMarket, ready, allowedMarkets }),
-    [market, setMarket, ready, allowedMarkets],
+    () => ({
+      market,
+      meta: MARKET_META[market],
+      setMarket,
+      ready,
+      allowedMarkets,
+      isGlobal,
+      baseCurrency,
+      canUseGlobal,
+      setGlobal,
+    }),
+    [market, setMarket, ready, allowedMarkets, isGlobal, baseCurrency, canUseGlobal, setGlobal],
   );
 
   return <MarketContext.Provider value={value}>{children}</MarketContext.Provider>;
@@ -117,5 +164,8 @@ export function useMarket(): MarketContextValue {
  * still be rendered in isolation (a test, a storybook) without being wrapped.
  */
 export function useCurrency(): string {
-  return useContext(MarketContext)?.meta.currency ?? 'USD';
+  const ctx = useContext(MarketContext);
+  if (!ctx) return 'USD';
+  // In the Global view every figure is in the base currency.
+  return ctx.isGlobal ? ctx.baseCurrency : ctx.meta.currency;
 }

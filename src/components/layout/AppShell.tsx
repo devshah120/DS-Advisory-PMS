@@ -8,7 +8,9 @@ import Sidebar from './Sidebar';
 import Header from './Header';
 import { CommandPalette } from './CommandPalette';
 import { PageHeaderProvider, usePageHeader } from './PageHeaderContext';
-import { MarketProvider } from './MarketContext';
+import { MarketProvider, useMarket } from './MarketContext';
+import { GlobalBookPrompt } from './GlobalBookPrompt';
+import { isBookOnlyRoute } from '@/lib/market-scope';
 import { SessionProvider, useSession } from './SessionContext';
 import { SeatLockedScreen } from './SeatLockedScreen';
 import { SeatEndingBanner } from './SeatEndingBanner';
@@ -66,6 +68,9 @@ function AppShellInner({
   // A lapsed seat sees the renewal screen in place of every page except its
   // own account settings. The API refuses those pages' data anyway.
   const seatLocked = !!seat?.locked && !pathname.startsWith('/settings');
+  // A one-book page while Global is on asks for a book rather than loading one.
+  const { isGlobal } = useMarket();
+  const globalBlocked = isGlobal && isBookOnlyRoute(pathname);
   const [ready, setReady] = useState(!requireAuth);
   const [collapsed, setCollapsed] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -179,6 +184,8 @@ function AppShellInner({
               </div>
             ) : seatLocked && seat ? (
               <SeatLockedScreen seat={seat} />
+            ) : globalBlocked ? (
+              <GlobalBookPrompt />
             ) : (
             <>
             {(title || actions) && (

@@ -20,7 +20,7 @@ import { usersApi } from '@/lib/users.api';
 import { useSession } from '@/components/layout/SessionContext';
 import { AssignableManager, Family, RiskProfile } from '@/types';
 import { useMarket } from '@/components/layout/MarketContext';
-import { DEFAULT_BENCHMARK, MARKET_BENCHMARKS } from '@/lib/market-scope';
+import { DEFAULT_BENCHMARK, MARKET_BENCHMARKS, MARKET_META } from '@/lib/market-scope';
 import { Card, CardHeader, Input, Select, Textarea, Button, Badge, useToast } from '@/components/ui';
 
 /**
@@ -96,9 +96,9 @@ export default function ClientForm({
   onCancel,
 }: ClientFormProps) {
   const { toast } = useToast();
-  // Households are per book, so only the selected book's families are offered —
-  // the API rejects a cross-book member anyway, and offering one would be a
-  // dead end the manager only discovers on submit.
+  // Households from BOTH books are offered: an NRI's US account may join the
+  // household that holds their Indian ones. The household's own book still
+  // counts only its own members; the other book's count in the Global view.
   const { market, meta, ready: marketReady } = useMarket();
   const [form, setForm] = useState<ClientFormValues>(initial);
   const [loading, setLoading] = useState(false);
@@ -127,7 +127,7 @@ export default function ClientForm({
     if (!marketReady) return;
     let mounted = true;
     familiesApi
-      .list(market)
+      .list()
       .then((rows) => mounted && setFamilies(rows))
       // A failed load leaves the dropdown with just "None" and "Create new" —
       // the manager can still onboard the client and group it later.
@@ -421,17 +421,34 @@ export default function ClientForm({
             value={form.familyId}
             onChange={(e) => set('familyId', e.target.value)}
             error={errors.familyId}
-            helper={`Group accounts that belong to one household. The family appears alongside individual clients on Holdings, showing their combined positions. ${meta.label} book only.`}
+            helper={
+              families.some((f) => f.id === form.familyId && f.market !== market)
+                ? `That household is in the ${MARKET_META[families.find((f) => f.id === form.familyId)!.market].label} book. This account joins it in the Global Consolidated view (converted at USD/INR); the household's own book keeps counting only its own accounts.`
+                : 'Group accounts that belong to one household. The family appears alongside individual clients on Holdings, showing their combined positions. A household may also hold accounts from the other book, consolidated in the Global view.'
+            }
           >
             <option value="">None — standalone account</option>
-            {families.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-                {f.memberCount > 0
-                  ? ` · ${f.memberCount} account${f.memberCount === 1 ? '' : 's'}`
-                  : ''}
-              </option>
-            ))}
+            {(['same', 'other'] as const).map((which) => {
+              const rows = families.filter((f) => (which === 'same' ? f.market === market : f.market !== market));
+              if (!rows.length) return null;
+              return (
+                <optgroup
+                  key={which}
+                  label={which === 'same' ? `${meta.label} households` : 'Other book: joins in the Global view'}
+                >
+                  {rows.map((f) => {
+                    const total = f.totalMemberCount ?? f.memberCount;
+                    return (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                        {total > 0 ? ` · ${total} account${total === 1 ? '' : 's'}` : ''}
+                        {which === 'other' ? ` (${MARKET_META[f.market].label})` : ''}
+                      </option>
+                    );
+                  })}
+                </optgroup>
+              );
+            })}
             <option value={NEW_FAMILY}>+ Create a new family…</option>
           </Select>
           {form.familyId === NEW_FAMILY && (

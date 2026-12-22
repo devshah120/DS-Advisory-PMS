@@ -122,3 +122,55 @@ export function displayTicker(symbol: string): string {
   }
   return s;
 }
+
+// ── Global Consolidated view ──────────────────────────────────────────────
+
+/**
+ * The header's third option: both books at once, converted into one base
+ * currency at the USD/INR spot rate. It is a VIEW, not a third Market: the
+ * API turns an unknown `?market=` into US, so a page that sent "GLOBAL" as a
+ * market would silently show the US book. Pages that support Global call the
+ * /consolidated endpoints instead; every other book-scoped page asks for a book.
+ */
+export type BaseCurrency = 'INR' | 'USD';
+export const BASE_CURRENCIES: BaseCurrency[] = ['INR', 'USD'];
+export const DEFAULT_BASE_CURRENCY: BaseCurrency = 'INR';
+
+/** localStorage: 'book' or 'global', and the Global view's base currency. */
+export const VIEW_STORAGE_KEY = 'atlas:view';
+export const BASE_CURRENCY_STORAGE_KEY = 'atlas:base-currency';
+
+export function parseBaseCurrency(value: unknown): BaseCurrency {
+  return value === 'USD' || value === 'INR' ? value : DEFAULT_BASE_CURRENCY;
+}
+
+/** The book whose calendar and benchmarks a base-currency figure is reported on. */
+export function baseMarketFor(base: BaseCurrency): Market {
+  return base === 'INR' ? 'INDIA' : 'US';
+}
+
+/** Pages that show both books in the Global view. */
+export const GLOBAL_ROUTES = ['/dashboard', '/holdings', '/performance'];
+
+/**
+ * Pages about one book that have no Global form yet. While Global is
+ * selected they show a "choose a book" screen instead of quietly loading one
+ * book. Pages not listed (settings, users, subscription, fundamentals) are not
+ * about a book and are unaffected.
+ */
+export const BOOK_ONLY_ROUTES = [
+  '/clients',
+  '/events',
+  '/market-scanner',
+  '/news',
+  '/reconciliation',
+  '/reports',
+  '/symbols',
+  '/transactions',
+  '/watchlist',
+  '/zerodha',
+];
+
+export function isBookOnlyRoute(pathname: string): boolean {
+  return BOOK_ONLY_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+}

@@ -18,6 +18,7 @@ import {
   Settings,
   LogOut,
   Menu,
+  Globe2,
 } from 'lucide-react';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { FlagIcon } from '@/components/ui/FlagIcon';
@@ -26,7 +27,12 @@ import { useSession } from './SessionContext';
 import { useImpersonation } from './ImpersonationBar';
 import { cn } from '@/lib/utils';
 import { useMarket } from './MarketContext';
-import { MARKET_META } from '@/lib/market-scope';
+import { BASE_CURRENCIES, MARKET_META, type BaseCurrency } from '@/lib/market-scope';
+
+const BASE_LABEL: Record<BaseCurrency, string> = {
+  INR: 'Global · Base INR',
+  USD: 'Global · Base USD',
+};
 
 interface HeaderProps {
   onOpenCommand: () => void;
@@ -76,7 +82,7 @@ export default function Header({ onOpenCommand, onOpenMobileNav, onLogout }: Hea
   const pathname = usePathname();
   const router = useRouter();
   const impersonating = !!useImpersonation();
-  const { market, meta, setMarket, allowedMarkets } = useMarket();
+  const { market, meta, setMarket, allowedMarkets, isGlobal, baseCurrency, canUseGlobal, setGlobal } = useMarket();
   const [notifOpen, setNotifOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
 
@@ -180,32 +186,60 @@ export default function Header({ onOpenCommand, onOpenMobileNav, onLogout }: Hea
         </span>
       ) : (
       <Dropdown
-        width={220}
-        items={allowedMarkets.map((code) => {
-          const m = MARKET_META[code];
-          return {
-            label: (
-              <span className="flex items-center gap-2.5">
-                <FlagIcon market={code} />
-                {m.label}
-              </span>
-            ),
-            icon:
-              code === market ? (
-                <Check className="h-4 w-4 text-brand" />
-              ) : (
-                <span className="h-4 w-4" />
+        width={232}
+        items={[
+          ...allowedMarkets.map((code) => {
+            const m = MARKET_META[code];
+            return {
+              label: (
+                <span className="flex items-center gap-2.5">
+                  <FlagIcon market={code} />
+                  {m.label} ({m.currency})
+                </span>
               ),
-            onClick: () => setMarket(code),
-          };
-        })}
+              icon:
+                !isGlobal && code === market ? (
+                  <Check className="h-4 w-4 text-brand" />
+                ) : (
+                  <span className="h-4 w-4" />
+                ),
+              onClick: () => setMarket(code),
+            };
+          }),
+          // Both books at once, converted at the USD/INR spot rate. Dashboard,
+          // Holdings and Performance consolidate; other pages ask for a book.
+          ...(canUseGlobal
+            ? [
+                { label: '', divider: true },
+                ...BASE_CURRENCIES.map((base) => ({
+                  label: (
+                    <span className="flex items-center gap-2.5">
+                      <Globe2 className="h-4 w-4 text-brand" />
+                      {BASE_LABEL[base]}
+                    </span>
+                  ),
+                  icon:
+                    isGlobal && baseCurrency === base ? (
+                      <Check className="h-4 w-4 text-brand" />
+                    ) : (
+                      <span className="h-4 w-4" />
+                    ),
+                  onClick: () => setGlobal(base),
+                })),
+              ]
+            : []),
+        ]}
         trigger={
           <button
             className="flex h-9 items-center gap-1.5 rounded-[10px] border border-border bg-white px-2 text-[13px] font-medium text-ink transition-colors hover:bg-surface-2 sm:gap-2 sm:px-3"
-            title={`Showing the ${meta.label} book (${meta.currency})`}
+            title={
+              isGlobal
+                ? `Global Consolidated: both books in ${baseCurrency} at the USD/INR spot rate`
+                : `Showing the ${meta.label} book (${meta.currency})`
+            }
           >
-            <FlagIcon market={market} />
-            <span className="hidden sm:inline">{meta.shortLabel}</span>
+            {isGlobal ? <Globe2 className="h-4 w-4 text-brand" /> : <FlagIcon market={market} />}
+            <span className="hidden sm:inline">{isGlobal ? `Global (${baseCurrency})` : meta.shortLabel}</span>
             <ChevronDown className="hidden h-3.5 w-3.5 text-ink-tertiary sm:block" />
           </button>
         }

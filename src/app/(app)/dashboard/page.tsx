@@ -1,8 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Landmark, Users, TrendingUp, TrendingDown, Briefcase, PiggyBank } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Landmark, Users, TrendingUp, TrendingDown, Briefcase, PiggyBank, Globe2 } from 'lucide-react';
 import { dashboardApi } from '@/lib/dashboard.api';
+import {
+  consolidatedApi,
+  type ConsolidatedHoldings,
+  type ConsolidatedOverview,
+} from '@/lib/consolidated.api';
+import { assetClassOf, classValues } from '@/lib/allocation';
+import { AssetClassSummary } from '@/components/holdings/AssetClassSummary';
+import { FlagIcon } from '@/components/ui/FlagIcon';
+import { MARKET_META } from '@/lib/market-scope';
 import { formatCompactCurrency, formatCurrency, formatSignedPct, cn } from '@/lib/utils';
 import { DashboardOverview, MarketQuote, HoldingMover, ClientMover } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
@@ -12,19 +21,28 @@ import { Card, CardHeader, StatCard, Skeleton, useToast } from '@/components/ui'
 import { SectorPieChart, TopHoldingsList } from '@/components/charts';
 
 export default function DashboardPage() {
-  usePageHeading({ title: "Portfolio Overview", subtitle: "Consolidated performance across all managed accounts" });
 
   const { toast } = useToast();
   // `market` here is the SELECTED BOOK (US / India); `quotes` is the index and
   // commodity strip. They were both called "market" before the second book
   // existed, which is exactly the sort of collision worth naming away.
-  const { market, meta, ready: marketReady } = useMarket();
+  const { market, meta, ready: marketReady, isGlobal, baseCurrency } = useMarket();
+  usePageHeading({
+    title: 'Portfolio Overview',
+    subtitle: isGlobal
+      ? `Global Consolidated: India and US books in ${baseCurrency} at the USD/INR spot rate`
+      : 'Consolidated performance across all managed accounts',
+  });
   // Client-portal logins (role `viewer`) only ever see their own book, so a
   // firm-wide client count is meaningless to them — drop the card entirely
   // rather than show a number that doesn't describe their world.
   const { role } = useSession();
   const isClientLogin = role === 'viewer';
-  const [overview, setOverview] = useState<DashboardOverview | null>(null);
+  /** One book's rollup, or both books converted into the base currency (Global view). */
+  const [overview, setOverview] = useState<DashboardOverview | ConsolidatedOverview | null>(null);
+  /** Global view only: every position, for the Asset Class Summary in the base currency. */
+  const [globalHoldings, setGlobalHoldings] = useState<ConsolidatedHoldings | null>(null);
+  const consolidated = overview && 'books' in overview ? overview : null;
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [quotes, setQuotes] = useState<MarketQuote[]>([]);
   const [marketLoading, setMarketLoading] = useState(true);
@@ -40,8 +58,17 @@ export default function DashboardPage() {
     if (!marketReady) return;
     let mounted = true;
     setOverviewLoading(true);
-    dashboardApi
-      .overview(market)
+    setOverview(null);
+    setGlobalHoldings(null);
+    // The Global view's rollup is both books' own dashboards, converted on the
+    // server; its asset classes come from the consolidated positions.
+    if (isGlobal) {
+      consolidatedApi
+        .holdings(baseCurrency, 'book')
+        .then((h) => mounted && setGlobalHoldings(h))
+        .catch(() => undefined);
+    }
+    (isGlobal ? consolidatedApi.overview(baseCurrency) : dashboardApi.overview(market))
       .then((data) => mounted && setOverview(data))
       .catch(() => mounted && toast({ tone: 'error', title: 'Failed to load portfolio overview' }))
       .finally(() => mounted && setOverviewLoading(false));
@@ -49,14 +76,13 @@ export default function DashboardPage() {
       mounted = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [market, marketReady]);
+  }, [market, marketReady, isGlobal, baseCurrency]);
 
   useEffect(() => {
     if (!marketReady) return;
     let mounted = true;
     setMarketLoading(true);
-    dashboardApi
-      .marketOverview(market)
+    (isGlobal ? consolidatedApi.marketOverview() : dashboardApi.marketOverview(market))
       .then((data) => mounted && setQuotes(data))
       .catch(() => mounted && toast({ tone: 'error', title: 'Failed to load market overview' }))
       .finally(() => mounted && setMarketLoading(false));
@@ -64,7 +90,29 @@ export default function DashboardPage() {
       mounted = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [market, marketReady]);
+  }, [market, marketReady, isGlobal]);
+
+  /** Tier 1 allocation of both books, in the base currency (allocation.ts rules). */
+  const globalClasses = useMemo(
+    () =>
+      globalHoldings
+        ? classValues(
+            globalHoldings.positions,
+            (p) => ({
+              assetClass: assetClassOf({
+                symbol: p.ticker,
+                name: p.company,
+                sector: p.sector,
+                assetCategory: p.assetCategory,
+                instrumentType: p.instrumentType,
+              }),
+              value: p.marketValueBase,
+            }),
+            globalHoldings.totals.cash,
+          )
+        : null,
+    [globalHoldings],
+  );
 
   // The server returns this book's indices followed by the shared commodities,
   // so split on the count rather than a hardcoded 4 — the two books need not
@@ -132,6 +180,28 @@ export default function DashboardPage() {
             </>
           )}
         </div>
+
+        {/* ---- Global view: where the net worth sits, and in what ---- */}
+        {isGlobal && (
+          // Stacked, not side by side: the asset-class strip needs the full
+          // width to show four money figures without truncating them.
+          <div className="grid grid-cols-1 gap-6">
+            <NetWorthSplit overview={consolidated} loading={overviewLoading} />
+            {globalClasses ? (
+              <AssetClassSummary
+                values={globalClasses}
+                currency={currency}
+                title={`Asset Class Summary · Both books in ${currency}`}
+              />
+            ) : (
+              <div className="card p-5">
+                <Skeleton className="h-3 w-40" />
+                <Skeleton className="mt-4 h-2.5 w-full" />
+                <Skeleton className="mt-6 h-16 w-full" />
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ---- Gainers / losers ---- */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -236,6 +306,77 @@ export default function DashboardPage() {
   );
 }
 
+/**
+ * The Global view's headline split: each book in its own currency and in the
+ * base currency, its share of the whole, and the rate every figure on the page
+ * was converted at, so nobody has to wonder which rate that was.
+ */
+function NetWorthSplit({ overview, loading }: { overview: ConsolidatedOverview | null; loading: boolean }) {
+  if (loading || !overview) {
+    return (
+      <div className="card p-5">
+        <Skeleton className="h-3 w-48" />
+        <Skeleton className="mt-4 h-8 w-40" />
+        <Skeleton className="mt-5 h-14 w-full" />
+      </div>
+    );
+  }
+  const base = overview.currency;
+  const total = overview.totalAUM + overview.totalCash;
+  const fx = overview.fx;
+  return (
+    <Card padding="md">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-secondary">
+          <Globe2 className="h-3.5 w-3.5 text-brand" />
+          Consolidated Net Worth
+        </p>
+        <p className="text-xs text-ink-tertiary" title={fx.source}>
+          USD/INR <span className="font-semibold tabular-nums text-ink">{fx.rate.toFixed(2)}</span>
+          <span className="ml-1">
+            · {fx.status === 'live' ? 'live spot' : fx.status === 'stale' ? `stale, ${fx.rateDate}` : `close ${fx.rateDate}`}
+          </span>
+        </p>
+      </div>
+      <p className="value-display mt-2 text-[26px] font-semibold text-ink">{formatCurrency(total, base)}</p>
+      <p className="text-xs text-ink-tertiary">Holdings and cash, both books, in {base}</p>
+
+      <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-surface-3">
+        {overview.books.map((b, i) => (
+          <div
+            key={b.market}
+            style={{ width: `${b.weight * 100}%`, background: i === 0 ? '#1B365D' : '#83A2CB' }}
+            title={`${MARKET_META[b.market].label} ${(b.weight * 100).toFixed(2)}%`}
+          />
+        ))}
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {overview.books.map((b) => (
+          <div key={b.market} className="rounded-xl border border-border p-3">
+            <p className="flex items-center gap-2 text-[12px] font-medium text-ink-secondary">
+              <FlagIcon market={b.market} />
+              {MARKET_META[b.market].label} book
+              <span className="ml-auto tabular-nums text-ink-tertiary">{(b.weight * 100).toFixed(2)}%</span>
+            </p>
+            <p className="mt-1.5 text-[16px] font-semibold tabular-nums text-ink">
+              {formatCompactCurrency(b.portfolioValueBase, base)}
+            </p>
+            {b.currency !== base && (
+              <p className="text-[11px] tabular-nums text-ink-tertiary">
+                {formatCompactCurrency(b.portfolioValue, b.currency)} in {b.currency}
+              </p>
+            )}
+            <p className="text-[11px] text-ink-tertiary">
+              {b.accounts} {b.accounts === 1 ? 'account' : 'accounts'} · {b.holdings ?? 0} holdings
+            </p>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 function KpiSkeleton() {
   return (
     <div className="card p-5">
@@ -295,7 +436,8 @@ function MoverCard({
                   {formatSignedPct(row.changePercent)}
                 </p>
                 <p className="text-xs text-ink-tertiary tabular-nums">
-                  {formatCurrency(row.currentPrice, currency)}
+                  {/* In the Global view each price stays in its own currency. */}
+                  {formatCurrency(row.currentPrice, row.currency ?? currency)}
                 </p>
               </div>
             </div>
@@ -382,7 +524,12 @@ function ClientMoversTable({
         <tbody>
           {rows.map((r) => (
             <tr key={r.clientId} className="border-t border-border">
-              <td className="py-2.5 font-medium text-ink">{r.clientName}</td>
+              <td className="py-2.5 font-medium text-ink">
+                <span className="flex items-center gap-2">
+                  {r.market && <FlagIcon market={r.market} />}
+                  {r.clientName}
+                </span>
+              </td>
               <td className="py-2.5 text-right tabular-nums text-ink">
                 {formatCurrency(r.marketValue, currency)}
               </td>

@@ -131,26 +131,46 @@ interface Swatch {
 }
 
 /**
- * The sector table's label cells, graded navy to ice by rank: the largest
- * sector darkest. Ninth and below, and the unclassified line, take
+ * The tables' label tints: soft blues only, every one far lighter than the
+ * navy header band so no line reads as part of the header (the old navy-to-ice
+ * grade started at the header's own navy). Dark ink on all of them.
+ */
+const SOFT_BLUE = {
+  deep: 'B7CCE6',
+  strong: 'C4D6EC',
+  medium: 'D0DFF1',
+  soft: 'DAE5F4',
+  light: 'E2EBF7',
+  pale: 'E9F0F9',
+  faint: 'EEF4FB',
+  wash: 'F3F7FC',
+  /** Greyer blues for the fund and fixed-income lines, so they sit apart from the bands. */
+  steel: 'CBD6E6',
+  mist: 'DCE4EF',
+  haze: 'E5EAF2',
+  /** Unclassified: the palest tint, with muted text. */
+  ice: 'F4F7FB',
+} as const;
+const tint = (fill: string, text: string = INK): Swatch => ({ fill, text });
+
+/**
+ * The sector table's label cells, graded by rank on the soft blues: the
+ * largest sector deepest. Ninth and below, and the unclassified line, take
  * SECTOR_TAIL_SWATCH.
  */
 const SECTOR_GRADE: Swatch[] = [
-  { fill: '1B365D', text: WHITE },
-  { fill: '2B4C7E', text: WHITE },
-  { fill: '416598', text: WHITE },
-  { fill: '5D81B3', text: WHITE },
-  { fill: '83A2CB', text: INK },
-  { fill: 'AAC1DF', text: INK },
-  { fill: 'CDDCEF', text: INK },
-  { fill: 'E4EDF7', text: INK },
-];
-const SECTOR_TAIL_SWATCH: Swatch = { fill: 'F1F5F9', text: INK };
-/**
- * Cash in either table: a neutral slate, outside the rank grade, because an
- * uninvested balance is not a sector or a size band to rank against them.
- */
-const CASH_SWATCH: Swatch = { fill: 'E2E8F0', text: INK };
+  SOFT_BLUE.deep,
+  SOFT_BLUE.strong,
+  SOFT_BLUE.medium,
+  SOFT_BLUE.soft,
+  SOFT_BLUE.light,
+  SOFT_BLUE.pale,
+  SOFT_BLUE.faint,
+  SOFT_BLUE.wash,
+].map((fill) => tint(fill));
+const SECTOR_TAIL_SWATCH: Swatch = tint(SOFT_BLUE.ice);
+/** Cash in the Asset Class Summary: the palest class, an uninvested balance. */
+const CASH_SWATCH: Swatch = tint(SOFT_BLUE.faint);
 
 /** One line's share of the portfolio, as rendered in an allocation table. */
 interface SectorSlice {
@@ -244,25 +264,25 @@ const US_MID_CAP_MIN_BN = 10;
 const US_LARGE_CAP_MIN_BN = 50;
 
 /**
- * The size-band table's fixed institutional palette: the bands graded navy,
- * deepest for large; fund lines in slate; fixed income in soft slate; the
- * unclassified line light silver with muted text.
+ * The size-band table's fixed palette, soft blues throughout: the bands
+ * graded deepest for large; fund lines in greyer steel blues; the unclassified
+ * line the palest tint with muted text.
  */
-const UNCLASSIFIED_CAP_SWATCH: Swatch = { fill: 'F1F5F9', text: SLATE };
+const UNCLASSIFIED_CAP_SWATCH: Swatch = tint(SOFT_BLUE.ice, SLATE);
 const CAP_BANDS = [
-  { label: 'Large Cap', swatch: { fill: NAVY, text: WHITE } },
-  { label: 'Mid Cap', swatch: { fill: '416598', text: WHITE } },
-  { label: 'Small Cap', swatch: { fill: '83A2CB', text: INK } },
+  { label: 'Large Cap', swatch: tint(SOFT_BLUE.deep) },
+  { label: 'Mid Cap', swatch: tint(SOFT_BLUE.medium) },
+  { label: 'Small Cap', swatch: tint(SOFT_BLUE.light) },
 ] as const;
-const FIXED_INCOME_SWATCH: Swatch = { fill: 'CBD5E1', text: INK };
-const ETF_SWATCH: Swatch = { fill: '64748B', text: WHITE };
+const FIXED_INCOME_SWATCH: Swatch = tint(SOFT_BLUE.haze);
+const ETF_SWATCH: Swatch = tint(SOFT_BLUE.steel);
 /** The Sector column's fallback for a commodity fund nothing has classified yet. */
 const COMMODITIES = 'Commodities';
 const ETF = 'ETF';
 /** Gold, silver and other commodity funds on the Cap/Type side. */
 const COMMODITY_ETF = 'Commodity ETF';
 const BOND_ETF = 'Bond ETF';
-const COMMODITY_SLICE = { label: COMMODITY_ETF, swatch: { fill: '94A3B8', text: INK } };
+const COMMODITY_SLICE = { label: COMMODITY_ETF, swatch: tint(SOFT_BLUE.mist) };
 const BOND_SLICE = { label: BOND_ETF, swatch: FIXED_INCOME_SWATCH };
 /**
  * Lines the security master can pin that no market cap produces (see
@@ -275,7 +295,7 @@ const MASTER_SLICES = [
   { label: 'Delisted', swatch: UNCLASSIFIED_CAP_SWATCH },
 ];
 const MUTUAL_FUNDS = 'Mutual Funds';
-const MF_SLICE = { label: MUTUAL_FUNDS, swatch: { fill: SLATE, text: WHITE } };
+const MF_SLICE = { label: MUTUAL_FUNDS, swatch: tint(SOFT_BLUE.steel) };
 const FUND_SLICE = { label: ETF, swatch: ETF_SWATCH };
 const UNCLASSIFIED_SLICE = { label: 'Unclassified', swatch: UNCLASSIFIED_CAP_SWATCH };
 
@@ -544,8 +564,8 @@ interface ColumnSpec {
 }
 
 /**
- * The reference sheet's columns, with Sector, Market Cap and Asset Class
- * beside the name they describe, before the figures start.
+ * The reference sheet's columns: the holding and its figures, then Sector,
+ * Market Cap and Asset Class at the end, after % of Total.
  *
  * Quantity, average cost and price are the inputs; every other figure is a
  * formula over them, so the sheet reconciles in Excel rather than on trust.
@@ -559,9 +579,6 @@ const BASE_COLUMNS: ColumnSpec[] = [
   // The name leads, as on screen; the ticker follows, smaller, as its qualifier.
   { key: 'name', header: 'Name', width: 34, align: 'left' },
   { key: 'symbol', header: 'Symbol', width: 11, align: 'left', muted: true },
-  { key: 'sector', header: 'Sector', width: 22, align: 'left' },
-  { key: 'marketCap', header: 'Market Cap', width: 13, align: 'left' },
-  { key: 'assetClass', header: 'Asset Class', width: 20, align: 'left' },
   { key: 'quantity', header: 'Quantity', width: 11, align: 'right', numFmt: WHOLE_NUMBER },
   { key: 'averageCost', header: 'Average Cost Basis', width: 18, align: 'right', numFmt: WHOLE_NUMBER },
   { key: 'costTotal', header: 'Cost Basis Total', width: 16, align: 'right', numFmt: WHOLE_NUMBER },
@@ -571,6 +588,11 @@ const BASE_COLUMNS: ColumnSpec[] = [
   { key: 'plPercent', header: '%PL', width: 9, align: 'right', numFmt: WHOLE_PERCENT },
   { key: 'allocSleeve', header: '% of Sleeve', width: 12, align: 'right', numFmt: WEIGHT_FORMAT },
   { key: 'allocTotal', header: '% of Total', width: 11, align: 'right', numFmt: WEIGHT_FORMAT, muted: true },
+  // Classification last, after the figures: in the middle it split the name
+  // from its numbers and made the block hard to read.
+  { key: 'sector', header: 'Sector', width: 22, align: 'left' },
+  { key: 'marketCap', header: 'Market Cap', width: 13, align: 'left' },
+  { key: 'assetClass', header: 'Asset Class', width: 20, align: 'left' },
 ];
 
 /**
@@ -678,9 +700,10 @@ interface SectionLayout {
  * written: every weight divides by a row below it, so that row's address has
  * to be known first.
  *
- * Top to bottom: the Asset Class Summary (Tier 1), a blank row, the holdings
- * header, then one section per asset class (heading, positions, subtotal),
- * the TOTAL, and on a selection the full values every weight divides by.
+ * Top to bottom: the holdings header, then one section per asset class
+ * (heading, positions, subtotal), the TOTAL, and on a selection the full
+ * values every weight divides by. The Asset Class Summary and the equity
+ * tables print below all of it.
  */
 interface SheetLayout {
   columns: ColumnSpec[];
@@ -706,10 +729,6 @@ interface SheetLayout {
   lastRow: number;
 }
 
-/** The summary table at the top: heading, header band, one line per class, TOTAL. */
-const SUMMARY_TOP = 1;
-const SUMMARY_ROWS = 2 + SUMMARY_ORDER.length + 1;
-
 function layoutFor(
   columns: ColumnSpec[],
   byClass: Map<AssetClass, SheetRow[]>,
@@ -724,8 +743,7 @@ function layoutFor(
     return letter;
   };
 
-  // One blank row between the summary and the holdings header.
-  const headerRow = SUMMARY_TOP + SUMMARY_ROWS + 1;
+  const headerRow = 1;
   let r = headerRow + 1;
   const sections: SectionLayout[] = [];
   for (const assetClass of SECTION_ORDER) {
@@ -833,11 +851,11 @@ function rowAssetClass(row: HoldingsExportRow, quote: MarketCapQuote | undefined
   );
 }
 
-/** The Tier 1 table's label swatches: the equity book darkest, cash palest. */
+/** The Tier 1 table's label swatches: the equity book deepest, cash palest. */
 const CLASS_SWATCH: Record<AssetClass, Swatch> = {
-  EQUITY: { fill: NAVY, text: WHITE },
-  FIXED_INCOME: FIXED_INCOME_SWATCH,
-  COMMODITIES: COMMODITY_SLICE.swatch,
+  EQUITY: tint(SOFT_BLUE.deep),
+  FIXED_INCOME: tint(SOFT_BLUE.medium),
+  COMMODITIES: tint(SOFT_BLUE.light),
   CASH: CASH_SWATCH,
 };
 
@@ -848,16 +866,16 @@ const SUBTOTAL_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor
 /**
  * A client's positions laid out as the firm's reference sheet, in two tiers:
  *
- *   Tier 1, at the top: the Asset Class Summary (Cash, Commodities, Fixed
- *   Income, Equity), each class a share of the whole portfolio, summing to
- *   100%.
+ *   Tier 1, in the panel below the holdings: the Asset Class Summary (Cash,
+ *   Commodities, Fixed Income, Equity), each class a share of the whole
+ *   portfolio, summing to 100%.
  *
  *   Tier 2, the holdings: one section per asset class with its own subtotal.
  *   % of Sleeve, the primary weight, is each position's share of its own
  *   class, so every subtotal reads 100%; % of Total, muted beside it, is its
  *   share of the whole portfolio.
  *
- * Below the holdings, the Equity Sector and Equity Market Cap tables cover
+ * Beside the summary, the Equity Sector and Equity Market Cap tables cover
  * equities only and weigh against the Equity sleeve.
  *
  * Every derived figure is a live formula — cost, value, P&L, %PL and both
@@ -999,10 +1017,14 @@ export function buildClientHoldingsWorkbook(
     filter,
   });
 
-  // Tier 1 at the top: every class, in the statement's order, against the
-  // whole portfolio. A SUMIF over the Asset Class column, so it foots to the
-  // TOTAL below line for line.
-  writeAllocationTable(sheet, SUMMARY_TOP, NAME_COLUMN_INDEX, block('assetClass', layout.denominatorRef), {
+  // The allocation panel, one blank row below the holdings and notes: the
+  // Asset Class Summary (Tier 1), then the Equity Sector and Equity Market Cap
+  // tables, side by side on the same rows.
+  const blocksTop = layout.lastRow + notes.length + 2;
+
+  // Every class, in the statement's order, against the whole portfolio. A
+  // SUMIF over the Asset Class column, so it foots to the TOTAL line for line.
+  writeAllocationTable(sheet, blocksTop, SUMMARY_FIRST_COL, block('assetClass', layout.denominatorRef), {
     title: 'Asset Class Summary',
     labelHeader: 'Asset Class',
     weightHeader: 'Allocation (%)',
@@ -1010,15 +1032,13 @@ export function buildClientHoldingsWorkbook(
       const value = sheetSleeve(ac);
       return { label: ASSET_CLASS_LABEL[ac], value, weight: share(value, denominator.value), swatch: CLASS_SWATCH[ac] };
     }),
-    minWidths: [14, 13, 15],
+    minWidths: [22, 13, 15],
   });
 
-  // The equity tables, one blank row below the holdings and notes, side by
-  // side. Each line is a SUMIFS over the equity rows only, against the Equity
-  // sleeve, so both tables sum to 100% of equity.
+  // Each equity line is a SUMIFS over the equity rows only, against the
+  // Equity sleeve, so both tables sum to 100% of equity.
   const equityRows = byClass.get('EQUITY') ?? [];
   if (equityRows.length > 0) {
-    const blocksTop = layout.lastRow + notes.length + 2;
     const equityValue = sleeveValue('EQUITY');
     const equityOnly = { column: c('assetClass'), value: ASSET_CLASS_LABEL.EQUITY };
     writeAllocationTable(sheet, blocksTop, SECTOR_FIRST_COL, block('sector', layout.sleeveRef('EQUITY'), equityOnly), {
@@ -1026,7 +1046,7 @@ export function buildClientHoldingsWorkbook(
       labelHeader: 'Sector',
       weightHeader: '% of Equity',
       slices: buildSectorSlices(equityRows, equityValue, caps),
-      minWidths: [14, 13, 15],
+      minWidths: [22, 13, 15],
     });
     if (caps) {
       writeAllocationTable(sheet, blocksTop, MARKET_CAP_FIRST_COL, block('marketCap', layout.sleeveRef('EQUITY'), equityOnly), {
@@ -1035,7 +1055,7 @@ export function buildClientHoldingsWorkbook(
         weightHeader: '% of Equity',
         slices: buildMarketCapSlices(equityRows, equityValue, caps),
         footnotes: marketCapFootnotes(equityRows, caps, options.asOf),
-        minWidths: [14, 13, 15],
+        minWidths: [16, 13, 15],
       });
     }
   }
@@ -1272,15 +1292,16 @@ function addStatementNotes(sheet: ExcelJS.Worksheet, firstRow: number, notes: st
 }
 
 /**
- * The equity allocation tables below the TOTAL. Deliberately table-only — a
- * pie beside them repeated the same numbers.
+ * The allocation panel below the TOTAL: Asset Class Summary, Equity Sector,
+ * Equity Market Cap, left to right on the same rows, one blank column between
+ * each. Deliberately table-only — a pie beside them repeated the same numbers.
  *
- * The sector table starts at the Name column rather than A: the narrow 'Sr No'
- * width clipped the sector names, whereas Name is wide and gives every label
- * room to read in full. The market-cap table sits to its right after one blank
- * column, on the same rows, so both read as one panel.
+ * The panel starts at the Name column rather than A: the narrow 'Sr No' width
+ * clipped the labels, whereas Name is wide. Tables further right widen the
+ * columns they borrow (minWidths) so their labels read in full.
  */
-const SECTOR_FIRST_COL = NAME_COLUMN_INDEX;
+const SUMMARY_FIRST_COL = NAME_COLUMN_INDEX;
+const SECTOR_FIRST_COL = SUMMARY_FIRST_COL + 4;
 const MARKET_CAP_FIRST_COL = SECTOR_FIRST_COL + 4;
 
 /**
@@ -1322,7 +1343,7 @@ interface AllocationTable {
 
 /**
  * Writes one allocation table — navy heading, navy header band, a row per
- * slice with its navy-grade swatch on the label, and a ruled light-navy TOTAL —
+ * slice with its soft-blue swatch on the label, and a ruled light-navy TOTAL —
  * with its top-left corner at (`topRow`, `firstCol`). Written cell by cell
  * rather than appended, so two tables can share the same rows.
  *
@@ -1427,7 +1448,7 @@ function writeAllocationTable(
       'body',
       i % 2 === 0 ? WHITE : ZEBRA
     );
-    // The label cell carries the line's navy grade; the figures stay on white.
+    // The label cell carries the line's soft-blue tint; the figures stay on white.
     const label = row.getCell(labelCol);
     label.fill = solid(slice.swatch.fill);
     label.font = { name: FONT_NAME, size: BODY_SIZE, color: { argb: `FF${slice.swatch.text}` } };

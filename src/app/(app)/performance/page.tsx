@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket, useCurrency } from '@/components/layout/MarketContext';
 import { AssetScopeSelect } from '@/components/layout/AssetScopeContext';
+import { ConsolidatedPerformancePage } from '@/components/performance/ConsolidatedPerformance';
 import {
   Button,
   Dropdown,
@@ -30,7 +31,16 @@ import {
   downloadPeriodPerformanceWorkbook,
 } from '@/lib/performanceExport';
 
+/**
+ * Performance: one book's client or household sheet, or, in the header's
+ * Global Consolidated view, both books measured as one in a base currency.
+ */
 export default function PerformancePage() {
+  const { isGlobal } = useMarket();
+  return isGlobal ? <ConsolidatedPerformancePage /> : <BookPerformancePage />;
+}
+
+function BookPerformancePage() {
   const { toast } = useToast();
   const { market, ready: marketReady } = useMarket();
   const currency = useCurrency();

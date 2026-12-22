@@ -129,13 +129,21 @@ export interface AssignableManager {
 export interface Family {
   id: string;
   name: string;
-  /** A family lives in ONE book: its members' figures share a single currency. */
+  /** The household's HOME book. Single-book views count its members in this book only. */
   market: Market;
   /** ISO 4217 for `market`, so the aggregate renders without re-deriving it. */
   currency: string;
   notes?: string | null;
+  /** Members in the household's home book, the ones every single-book view counts. */
   memberCount: number;
   members: Array<{ id: string; name: string }>;
+  /**
+   * Members from the OTHER book. A household may span both books (an NRI's
+   * US and Indian accounts); these count only in the Global Consolidated view.
+   */
+  otherBookMembers?: Array<{ id: string; name: string; market: Market }>;
+  /** Every member, both books. */
+  totalMemberCount?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -755,6 +763,9 @@ export interface HoldingMover {
   marketValue: number;
   currentPrice: number;
   changePercent: number;
+  /** Global view only: the security's book, and the currency currentPrice is in. */
+  market?: Market;
+  currency?: string;
 }
 
 export interface DashboardOverview {
@@ -786,6 +797,9 @@ export interface ClientMover {
   clientName: string;
   marketValue: number;
   changePercent: number;
+  /** Global view only: the account's book. marketValue is then in the base currency. */
+  market?: Market;
+  currency?: string;
 }
 
 export interface TopHolding {

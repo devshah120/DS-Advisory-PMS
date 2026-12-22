@@ -45,6 +45,7 @@ import {
   type GroupedHoldingRow,
 } from '@/components/holdings/GroupedHoldingsTable';
 import { AssetClassSummary } from '@/components/holdings/AssetClassSummary';
+import { ConsolidatedHoldings } from '@/components/holdings/ConsolidatedHoldings';
 import {
   assetClassOf,
   classValues,
@@ -475,7 +476,17 @@ function priceExceptionNotes(statement: HoldingsAsOf): string[] {
   );
 }
 
+/**
+ * Holdings: one book, or both books in a base currency when the header's
+ * Global Consolidated view is on. Two components rather than a branch inside
+ * one, so the book view's hooks and state are untouched by the Global view.
+ */
 export default function HoldingsPage() {
+  const { isGlobal } = useMarket();
+  return isGlobal ? <ConsolidatedHoldings /> : <BookHoldingsPage />;
+}
+
+function BookHoldingsPage() {
   const router = useRouter();
   const { toast } = useToast();
   // The selected book. `currency` drives every money column on this page, so an
