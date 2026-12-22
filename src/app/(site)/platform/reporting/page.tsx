@@ -27,7 +27,7 @@ export default function ReportingPage() {
         ]}
         eyebrow="Reporting & review packs"
         title="Reports your clients read, built from figures you trust."
-        lede="Every report in D-Profit is drawn from the same ledger, valuations and returns you see on screen — so the review pack, the fee report and the tax schedule agree with each other and with the portfolio."
+        lede="Every report in Orbit360 is drawn from the same ledger, valuations and returns you see on screen — so the review pack, the fee report and the tax schedule agree with each other and with the portfolio."
         actions={
           <>
             <ButtonLink href="/contact" size="lg" arrow>

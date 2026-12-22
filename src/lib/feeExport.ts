@@ -92,7 +92,7 @@ export async function buildClientFeeWorkbook(fee: ClientFeeRow): Promise<ExcelJS
   const money = currencyFormat(fee.currency);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Giriraj Global Consultants';
+  wb.creator = 'Orbit360';
   wb.created = new Date();
 
   const sheet = wb.addWorksheet('Fee Schedule', {
@@ -489,7 +489,7 @@ export async function buildFamilyInvoiceWorkbook(
   const money = currencyFormat(invoice.currency);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Giriraj Global Consultants';
+  wb.creator = 'Orbit360';
   wb.created = new Date();
 
   const sheet = wb.addWorksheet('Invoice', { views: [{ showGridLines: false }] });

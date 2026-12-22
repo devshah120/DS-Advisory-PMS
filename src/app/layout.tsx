@@ -10,9 +10,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Giriraj Global Consultants',
+  title: 'Orbit360',
   description:
-    'Giriraj Global Consultants Portfolio Management System. Equity and ETF analytics, holdings, and reporting across country, commodity, and sectoral opportunities.',
+    'Orbit360 Portfolio Management System. Equity and ETF analytics, holdings, and reporting across country, commodity, and sectoral opportunities.',
 };
 
 export default function RootLayout({

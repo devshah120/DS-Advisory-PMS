@@ -85,7 +85,7 @@ export function yearsSpanned(points: Point[]) {
 
 /**
  * Headline returns for a window. With no external flows in the sample, the
- * money-weighted return equals the simple period return. Following D-Profit's
+ * money-weighted return equals the simple period return. Following Orbit360's
  * reporting basis, windows under a year are reported as period returns and
  * windows of a year or more are annualised.
  */

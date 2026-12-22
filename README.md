@@ -1,6 +1,6 @@
-# D-Profit — Frontend
+# Orbit360 — Frontend
 
-**D-Profit** is the portfolio management system built by **Giriraj Global Consultants**. Advisors use it to run client mandates across an **Indian book (INR)** and a **US book (USD)**. It covers holdings, transactions, performance, reports, research and broker sync.
+**Orbit360** is a portfolio management system. Advisors use it to run client mandates across an **Indian book (INR)** and a **US book (USD)**. It covers holdings, transactions, performance, reports, research and broker sync.
 
 This repo holds two things: the public marketing website (served at `/`) and the signed-in web app (`/dashboard` and the other app routes). The app talks to the NestJS API in [DS-Advisory-PMS-API](https://github.com/devshah120/DS-Advisory-PMS-API), which owns the database, pricing, corporate actions and scheduled jobs.
 
@@ -134,7 +134,7 @@ Without `NEXT_PUBLIC_SITE_URL`, canonical and Open Graph URLs point at `http://l
   "interest": "Corporate Actions",
   "message": "",
   "consent": true,
-  "source": "d-profit-website",
+  "source": "orbit360-website",
   "page": "/contact",
   "submittedAt": "2026-12-21T10:00:00.000Z"
 }

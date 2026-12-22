@@ -173,7 +173,7 @@ export function DemoForm() {
           company: payload.company.trim(),
           designation: payload.designation.trim(),
           message: payload.message.trim(),
-          source: 'd-profit-website',
+          source: 'orbit360-website',
           page: typeof window !== 'undefined' ? window.location.pathname : '/contact',
           submittedAt: new Date().toISOString(),
         }),
@@ -216,7 +216,7 @@ export function DemoForm() {
         </span>
         <h2 className="mt-6 text-2xl font-bold">Request received</h2>
         <p className="mx-auto mt-3 max-w-md text-[0.9375rem] leading-relaxed text-muted">
-          Thank you, {values.fullName.trim().split(' ')[0]}. Our team will contact you at <span className="font-semibold text-copy">{values.workEmail.trim()}</span> to arrange a private demonstration of D-Profit.
+          Thank you, {values.fullName.trim().split(' ')[0]}. Our team will contact you at <span className="font-semibold text-copy">{values.workEmail.trim()}</span> to arrange a private demonstration of Orbit360.
         </p>
         <button
           type="button"
@@ -439,7 +439,7 @@ export function DemoForm() {
             className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-line-strong accent-[#101B2D]"
           />
           <span>
-            I agree that Giriraj Global Consultants may use these details to contact me about a D-Profit demonstration, as described in the{' '}
+            I agree that Orbit360 may use these details to contact me about an Orbit360 demonstration, as described in the{' '}
             <a href="/privacy" className="font-semibold text-emerald-deep underline underline-offset-2">
               privacy policy
             </a>

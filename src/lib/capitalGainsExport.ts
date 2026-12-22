@@ -319,7 +319,7 @@ function schedule112ASheet(wb: ExcelJS.Workbook, report: CapitalGainsReport): vo
       i,
     );
     if (r.fmvRequired) {
-      sheet.getCell(i + 2, 8).note = `Acquired ${fmtDay(r.acquiredOn)}: enter the 31-Jan-2018 FMV in D-Profit and re-export.`;
+      sheet.getCell(i + 2, 8).note = `Acquired ${fmtDay(r.acquiredOn)}: enter the 31-Jan-2018 FMV in Orbit360 and re-export.`;
     }
   });
 }
@@ -380,7 +380,7 @@ function openLotsSheet(wb: ExcelJS.Workbook, report: CapitalGainsReport): void {
 
 export function buildCapitalGainsWorkbook(report: CapitalGainsReport): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Giriraj Global Consultants';
+  wb.creator = 'Orbit360';
   wb.created = new Date();
   // Schedule_112A carries live formulas; recalculate them when the file opens.
   wb.calcProperties.fullCalcOnLoad = true;

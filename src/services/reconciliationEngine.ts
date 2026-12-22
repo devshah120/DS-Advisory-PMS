@@ -1,10 +1,10 @@
 import type { ReconciliationContext } from '@/lib/reconciliation.api';
 
 /**
- * Holdings reconciliation: GGC's book against a broker or depository statement.
+ * Holdings reconciliation: Orbit360's book against a broker or depository statement.
  *
  * Everything here is pure. The page reads the uploaded file into a grid of
- * cell text (statementFile.ts) and fetches the GGC side from the server
+ * cell text (statementFile.ts) and fetches the Orbit360 side from the server
  * (reconciliation.api.ts). This module turns the grid into holdings, matches
  * them to the book, and classifies every security into one of four statuses.
  * Keeping it free of I/O means the same arithmetic drives the screen, the PDF
@@ -21,7 +21,7 @@ export const QTY_TOLERANCE = 0.0001;
 export const STATUS_LABEL: Record<ReconciliationStatus, string> = {
   MATCHED: 'Matched',
   QTY_MISMATCH: 'Qty Mismatch',
-  MISSING_IN_GGC: 'Missing in GGC',
+  MISSING_IN_GGC: 'Missing in Orbit360',
   MISSING_IN_DEMAT: 'Missing in Demat',
 };
 
@@ -252,13 +252,13 @@ export function parseIsin(raw: string | null | undefined): string | null {
   return ISIN_RE.test(s) ? s : null;
 }
 
-/** NSE series a broker appends to a symbol. GGC's own Emerge symbols carry -SM/-ST too. */
+/** NSE series a broker appends to a symbol. Orbit360's own Emerge symbols carry -SM/-ST too. */
 const SERIES_SUFFIX = /-(EQ|BE|BZ|SM|ST)$/;
 
 /**
  * A ticker reduced to the form both sides share: exchange prefix and
  * suffix (.NS, .BO) gone, NSE series (-EQ, -BE, -SM…) gone, and a US share
- * class written the way GGC stores it (BRK.B, BRK/B and "BRK B" all become
+ * class written the way Orbit360 stores it (BRK.B, BRK/B and "BRK B" all become
  * BRK-B).
  */
 export function normalizeTicker(raw: string | null | undefined): string | null {
@@ -390,14 +390,14 @@ export interface ReconciliationRow {
   status: ReconciliationStatus;
   /** How the statement line was tied to the book; null when one side is missing. */
   matchedBy: MatchBasis | null;
-  /** The symbol GGC books under (RELIANCE.NS). Null when the statement's security could not be resolved. */
+  /** The symbol Orbit360 books under (RELIANCE.NS). Null when the statement's security could not be resolved. */
   symbol: string | null;
   displaySymbol: string;
   isin: string | null;
   company: string;
   ggcQty: number;
   dematQty: number;
-  /** Demat − GGC: positive means GGC is short of the statement. */
+  /** Demat − Orbit360: positive means Orbit360 is short of the statement. */
   diff: number;
   price: number | null;
   priceSource: PriceSource | null;
@@ -416,7 +416,7 @@ export interface ReconciliationSummary {
   matched: number;
   discrepancies: number;
   byStatus: Record<ReconciliationStatus, number>;
-  /** Σ value impact over discrepancies: what GGC would gain (+) or lose (−) by adopting the statement. */
+  /** Σ value impact over discrepancies: what Orbit360 would gain (+) or lose (−) by adopting the statement. */
   netUnreconciledValue: number;
   /** Σ |value impact|: the size of the gap regardless of direction. */
   grossUnreconciledValue: number;
@@ -449,14 +449,14 @@ export function classify(ggcQty: number, dematQty: number): ReconciliationStatus
 }
 
 /**
- * Compares the GGC book with the statement's holdings.
+ * Compares the Orbit360 book with the statement's holdings.
  *
  * Matching runs in three passes per statement line, strongest first:
- *   1. ISIN against the ISIN behind a GGC position (exact).
- *   2. ISIN resolved to a symbol by the server, against GGC's symbols.
+ *   1. ISIN against the ISIN behind an Orbit360 position (exact).
+ *   2. ISIN resolved to a symbol by the server, against Orbit360's symbols.
  *   3. Normalised ticker. Refused when both sides know an ISIN and the two
  *      differ, because a reused ticker is not the same security.
- * Several statement lines that land on one GGC position are summed. A
+ * Several statement lines that land on one Orbit360 position are summed. A
  * statement often lists one security under two exchanges or as several lots.
  */
 export function reconcile(ctx: ReconciliationContext, statement: StatementHolding[]): ReconciliationReport {
@@ -511,7 +511,7 @@ export function reconcile(ctx: ReconciliationContext, statement: StatementHoldin
     const dematQty = hit ? hit.holdings.reduce((s, h) => s + h.quantity, 0) : 0;
     const diff = dematQty - p.quantity;
     const statementPrice = hit?.holdings.find((h) => h.price !== null)?.price ?? null;
-    // GGC's close for the date. A position with no price history is carried
+    // Orbit360's close for the date. A position with no price history is carried
     // at cost by the replay ('missing'). The statement's own price beats that.
     const useStatement = p.priceStatus === 'missing' && statementPrice !== null;
     const price = useStatement ? statementPrice : p.closingPrice;
@@ -624,7 +624,7 @@ export function summarize(rows: ReconciliationRow[]): ReconciliationSummary {
 
 /**
  * A ratio between the two quantities that points to an unrecorded corporate
- * action rather than a missing trade, e.g. demat = 2 × GGC after a 1:1 bonus
+ * action rather than a missing trade, e.g. demat = 2 × Orbit360 after a 1:1 bonus
  * or a 2-for-1 split. Null when the gap looks like an ordinary trade.
  */
 export function corporateActionHint(ggcQty: number, dematQty: number): string | null {
@@ -633,18 +633,18 @@ export function corporateActionHint(ggcQty: number, dematQty: number): string | 
   const near = (x: number) => Math.abs(ratio - x) < 0.002;
   for (const k of [2, 3, 4, 5, 10]) {
     if (near(k)) {
-      return `The demat holds exactly ${k}× GGC's quantity. That fits an unrecorded ${k}-for-1 split or a ${k - 1}:1 bonus issue. Record a split in the Event Center. Book a bonus here as an adjustment.`;
+      return `The demat holds exactly ${k}× Orbit360's quantity. That fits an unrecorded ${k}-for-1 split or a ${k - 1}:1 bonus issue. Record a split in the Event Center. Book a bonus here as an adjustment.`;
     }
   }
   for (const [a, b] of [[1, 2], [1, 3], [1, 4], [1, 5], [2, 5], [3, 4]] as const) {
     if (near(1 + a / b)) {
-      return `The demat holds ${(ratio).toFixed(4)}× GGC's quantity. That fits an unrecorded ${a}:${b} bonus issue (${a} new share for every ${b} held).`;
+      return `The demat holds ${(ratio).toFixed(4)}× Orbit360's quantity. That fits an unrecorded ${a}:${b} bonus issue (${a} new share for every ${b} held).`;
     }
   }
   if (ratio < 1) {
     for (const k of [2, 5, 10]) {
       if (near(1 / k)) {
-        return `The demat holds 1/${k} of GGC's quantity. That fits an unrecorded 1-for-${k} reverse split. Record it in the Event Center rather than as a sale.`;
+        return `The demat holds 1/${k} of Orbit360's quantity. That fits an unrecorded 1-for-${k} reverse split. Record it in the Event Center rather than as a sale.`;
       }
     }
   }

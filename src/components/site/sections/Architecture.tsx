@@ -17,7 +17,7 @@ const LAYERS = [
 /** Ledger-first architecture: every downstream figure is derived, never typed in. */
 export function Architecture() {
   return (
-    <figure aria-label="D-Profit architecture: sources feed the ledger; holdings, valuation, analytics and reporting are derived from it">
+    <figure aria-label="Orbit360 architecture: sources feed the ledger; holdings, valuation, analytics and reporting are derived from it">
       <ol className="grid items-stretch gap-2 lg:grid-cols-[repeat(6,minmax(0,1fr))]">
         {LAYERS.map((l, i) => (
           <Fragment key={l.k}>

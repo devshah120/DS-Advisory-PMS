@@ -10,10 +10,10 @@ export function GET() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
           <svg width="56" height="56" viewBox="0 0 32 32">
             <rect width="32" height="32" rx="7" fill="#FFFFFF" />
-            <path d="M9 8h6.6c5.2 0 8.4 3.2 8.4 8s-3.2 8-8.4 8H9V8Z" fill="none" stroke="#101B2D" strokeWidth="2.6" strokeLinejoin="round" />
+            <circle cx="16" cy="16" r="8.5" fill="none" stroke="#101B2D" strokeWidth="2.6" strokeLinejoin="round" />
             <path d="M11.5 19.5 15 16l2.2 2.1 4.3-4.6" fill="none" stroke="#16866A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <div style={{ display: 'flex', fontSize: 30, fontWeight: 800, letterSpacing: 6 }}>D — PROFIT</div>
+          <div style={{ display: 'flex', fontSize: 30, fontWeight: 800, letterSpacing: 6 }}>ORBIT360</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ fontSize: 76, fontWeight: 800, lineHeight: 1.04, letterSpacing: -2 }}>Every Portfolio.</div>

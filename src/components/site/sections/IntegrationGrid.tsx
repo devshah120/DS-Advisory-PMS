@@ -4,7 +4,7 @@ export type Integration = { name: string; mono: string; role: string };
 export type IntegrationGroup = { key: string; title: string; summary: string; items: Integration[] };
 
 /**
- * Integrations D-Profit has code for. Typographic monograms, not logos: these
+ * Integrations Orbit360 has code for. Typographic monograms, not logos: these
  * are technical integrations with public or account-based APIs, not
  * partnerships or endorsements.
  */
@@ -34,7 +34,7 @@ export const INTEGRATIONS: IntegrationGroup[] = [
   {
     key: 'payments',
     title: 'Payments',
-    summary: 'Billing for D-Profit itself.',
+    summary: 'Billing for Orbit360 itself.',
     items: [{ name: 'Razorpay', mono: 'RZP', role: 'Subscription billing' }],
   },
 ];

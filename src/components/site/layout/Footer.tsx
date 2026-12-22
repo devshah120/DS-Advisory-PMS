@@ -35,7 +35,7 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5">
               <li>
                 <Link href={SIGN_IN_URL} className="text-sm text-white/75 transition-colors hover:text-white">
-                  Sign in to D-Profit
+                  Sign in to Orbit360
                 </Link>
               </li>
               <li>

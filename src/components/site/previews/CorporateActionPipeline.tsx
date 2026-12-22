@@ -10,7 +10,7 @@ type Stage = { key: string; label: string; icon: LucideIcon; date: string; title
 
 /**
  * NVIDIA's 10-for-1 split (announced 22 May 2024, record date 6 June,
- * split-adjusted trading from 10 June 2024) progressing through D-Profit's
+ * split-adjusted trading from 10 June 2024) progressing through Orbit360's
  * stages. The affected portfolios and quantities are illustrative.
  */
 const STAGES: Stage[] = [

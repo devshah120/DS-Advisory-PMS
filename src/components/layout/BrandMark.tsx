@@ -3,7 +3,7 @@
 import { cn } from '@/lib/utils';
 
 /**
- * The Giriraj Global Consultants mark.
+ * The Orbit360 mark.
  *
  * This replaces a generic cube glyph that shipped as scaffolding and was never
  * meant to survive to a client-facing build. It is drawn rather than served as
@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
  * collapsed rail, auth screens) and needs no extra network request on first
  * paint — the header is the first thing rendered after login.
  *
- * `/media/ggc-logo.mp4` remains the animated treatment for the auth panel; this
+ * AuthBrandPanel is the animated, full-size treatment for the sign-in screen; this
  * is the static equivalent for chrome, where a video would be absurd.
  */
 export function BrandMark({
@@ -36,24 +36,11 @@ export function BrandMark({
         height={size * 0.58}
         fill="none"
         role="img"
-        aria-label="Giriraj Global Consultants"
+        aria-label="Orbit360"
       >
-        {/* Outer G, drawn open at the right so the counter reads as a G rather
-            than an O at 20px — the notch is the whole difference at this size. */}
-        <path
-          d="M38 15.5A16 16 0 1 0 40 24"
-          stroke="#FFFFFF"
-          strokeWidth="4.6"
-          strokeLinecap="round"
-        />
-        {/* The G's crossbar, meeting the stem of the ascending mark. */}
-        <path
-          d="M40 24H27.5"
-          stroke="#FFFFFF"
-          strokeWidth="4.6"
-          strokeLinecap="round"
-        />
-        {/* Ascending chart step inside the counter — the advisory half of the
+        {/* The orbit ring: a closed O for Orbit360. */}
+        <circle cx="24" cy="24" r="16" stroke="#FFFFFF" strokeWidth="4.6" />
+        {/* Ascending chart step inside the ring — the advisory half of the
             identity. Kept to three points; more becomes noise below 24px. */}
         <path
           d="M17.5 29.5l6.5-7 4.5 4.5 6.5-8"

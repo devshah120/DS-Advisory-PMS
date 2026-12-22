@@ -86,7 +86,7 @@ export function buildWatchlistWorkbook(data: ClientPortfolioWatchlist, rows: Cli
   const firstContributionCol = firstReturnCol + RETURN_WINDOWS.length;
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Giriraj Global Consultants';
+  wb.creator = 'Orbit360';
   wb.created = new Date();
 
   const sheet = wb.addWorksheet('Watchlist', { views: [{ state: 'frozen', ySplit: 1 }] });

@@ -632,7 +632,7 @@ export function buildPeriodPerformancePdf(
   const doc = newDoc();
   doc.setProperties({
     title: `Performance Summary — ${clientName} — ${periodTimeFrameLabel(pr)}`,
-    author: 'Giriraj Global Consultants',
+    author: 'Orbit360',
     subject: 'Performance Summary',
   });
 
@@ -664,7 +664,7 @@ export function buildFamilyPerformancePdf(
   const doc = newDoc();
   doc.setProperties({
     title: `Performance Summary — ${fr.familyName} — ${familyTimeFrameLabel(fr)}`,
-    author: 'Giriraj Global Consultants',
+    author: 'Orbit360',
     subject: 'Household Performance Summary',
   });
 

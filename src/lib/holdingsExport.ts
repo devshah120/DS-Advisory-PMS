@@ -915,7 +915,7 @@ export function buildClientHoldingsWorkbook(
   const share = (v: number, whole: number) => (whole > 0 ? v / whole : 0);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Giriraj Global Consultants';
+  wb.creator = 'Orbit360';
   wb.created = new Date();
   // Have Excel recompute every formula on open rather than trust the cached
   // results written here.

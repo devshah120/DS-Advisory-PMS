@@ -16,7 +16,7 @@ export const metadata = pageMetadata({
   title: 'Platform Overview',
   path: '/platform',
   description:
-    'How D-Profit works: a ledger-first portfolio management system where holdings, valuations, XIRR analytics and client reports are all derived from one transaction ledger, across INR and USD books.',
+    'How Orbit360 works: a ledger-first portfolio management system where holdings, valuations, XIRR analytics and client reports are all derived from one transaction ledger, across INR and USD books.',
   keywords: ['Portfolio Management System', 'Portfolio Analytics Software', 'Investment Portfolio Tracking'],
 });
 
@@ -35,7 +35,7 @@ export default function PlatformPage() {
         crumbs={[{ label: 'Platform', href: '/platform' }]}
         eyebrow="Platform overview"
         title="One ledger. Every figure derived from it."
-        lede="D-Profit is built in layers. Investment activity is recorded once, in a dated transaction ledger; holdings, valuations, returns and reports are all computed from it — so every number can be traced back to the entries that produced it."
+        lede="Orbit360 is built in layers. Investment activity is recorded once, in a dated transaction ledger; holdings, valuations, returns and reports are all computed from it — so every number can be traced back to the entries that produced it."
         actions={
           <>
             <ButtonLink href="/contact" size="lg" arrow>
@@ -101,7 +101,7 @@ export default function PlatformPage() {
             index="04"
             eyebrow="Security & access"
             title="Controls that match the responsibility."
-            lede="Who can sign in, what they can see, and how stored settings are protected — stated plainly. D-Profit does not claim certifications or independent audits it has not undergone."
+            lede="Who can sign in, what they can see, and how stored settings are protected — stated plainly. Orbit360 does not claim certifications or independent audits it has not undergone."
           />
           <Stagger className="mt-12 grid gap-px overflow-hidden rounded-[16px] border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
             {SECURITY.map((s) => (

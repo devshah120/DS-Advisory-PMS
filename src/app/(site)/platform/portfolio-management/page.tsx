@@ -15,7 +15,7 @@ export const metadata = pageMetadata({
   title: 'Portfolio Management — Clients, Families & Transaction Ledger',
   path: '/platform/portfolio-management',
   description:
-    'Manage client mandates, families, cash and fee schedules on a transaction ledger. D-Profit derives holdings and FIFO cost from recorded activity, with contract-note import and demat reconciliation.',
+    'Manage client mandates, families, cash and fee schedules on a transaction ledger. Orbit360 derives holdings and FIFO cost from recorded activity, with contract-note import and demat reconciliation.',
   keywords: ['Portfolio Management Software', 'Wealth Manager Software', 'Investment Portfolio Tracking'],
 });
 
@@ -29,7 +29,7 @@ export default function PortfolioManagementPage() {
         ]}
         eyebrow="Portfolio management"
         title="Clients, families and mandates — on one reliable ledger."
-        lede="Every client in D-Profit has a mandate, a market, an owner and a ledger. Holdings, cost and cash follow from what is recorded, so the book you manage is always the book you can explain."
+        lede="Every client in Orbit360 has a mandate, a market, an owner and a ledger. Holdings, cost and cash follow from what is recorded, so the book you manage is always the book you can explain."
         actions={
           <>
             <ButtonLink href="/contact" size="lg" arrow>
@@ -69,7 +69,7 @@ export default function PortfolioManagementPage() {
             title="Holdings are replayed from the ledger, never typed in."
             body={
               <>
-                <p>Buys, sells, cash movements, fees, dividends and corporate actions are dated rows in the client’s ledger. D-Profit replays them in order to produce quantity per lot, FIFO cost basis and cash.</p>
+                <p>Buys, sells, cash movements, fees, dividends and corporate actions are dated rows in the client’s ledger. Orbit360 replays them in order to produce quantity per lot, FIFO cost basis and cash.</p>
                 <p>When something is wrong, you correct the transaction. The holding is recomputed from the ledger — there is no separate number to drift out of step.</p>
               </>
             }

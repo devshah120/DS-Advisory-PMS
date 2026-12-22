@@ -51,7 +51,7 @@ export function PortfolioDashboard() {
   });
 
   return (
-    <Frame title="Portfolio overview" path="Firm book" label="Sample D-Profit portfolio dashboard with illustrative data">
+    <Frame title="Portfolio overview" path="Firm book" label="Sample Orbit360 portfolio dashboard with illustrative data">
       <motion.div {...item(0)} className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="text-[0.6875rem] text-muted">Consolidated value · as of 18 Dec 2026 close</p>

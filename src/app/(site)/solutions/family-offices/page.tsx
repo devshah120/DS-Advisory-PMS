@@ -31,7 +31,7 @@ export default function FamilyOfficesPage() {
         ]}
         eyebrow="For family offices"
         title="See the family as one portfolio — without losing the individuals."
-        lede="Members, HUFs and trusts each keep their own mandate and ledger. D-Profit groups them into a household for a merged view, one combined return and one consolidated report."
+        lede="Members, HUFs and trusts each keep their own mandate and ledger. Orbit360 groups them into a household for a merged view, one combined return and one consolidated report."
         actions={
           <>
             <ButtonLink href="/contact" variant="accent" size="lg" arrow>
@@ -51,7 +51,7 @@ export default function FamilyOfficesPage() {
             id="hh-title"
             eyebrow="Household returns"
             title="Why a family’s return is not an average."
-            lede="Averaging member returns treats a member who invested ₹40 lakh last month the same as one who invested ₹6 crore five years ago. D-Profit instead combines every member’s dated cash flows and values into one XIRR — the return the family’s capital actually earned."
+            lede="Averaging member returns treats a member who invested ₹40 lakh last month the same as one who invested ₹6 crore five years ago. Orbit360 instead combines every member’s dated cash flows and values into one XIRR — the return the family’s capital actually earned."
           />
           <Reveal delay={0.1}>
             <div className="rounded-[16px] border border-line bg-paper p-7">

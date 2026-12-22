@@ -92,7 +92,7 @@ export function TwoFactorSetupModal({
 
   const downloadCodes = () => {
     const body = [
-      'Giriraj Global Consultants — two-factor recovery codes',
+      'Orbit360 — two-factor recovery codes',
       'Each code can be used once if you lose access to your authenticator app.',
       '',
       ...recoveryCodes,

@@ -123,7 +123,7 @@ const fileName = (x: ScanExport, ext: string) =>
 export function buildScanWorkbook(x: ScanExport): ExcelJS.Workbook {
   const columns = columnsFor(lookbackFor(x.tab, x.filters), marketOf(x));
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Giriraj Global Consultants';
+  wb.creator = 'Orbit360';
   wb.created = new Date();
   const sheet = wb.addWorksheet(TAB_LABEL[x.tab], {
     pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 },

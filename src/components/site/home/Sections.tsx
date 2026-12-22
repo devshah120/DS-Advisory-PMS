@@ -83,7 +83,7 @@ export function BrandIntro() {
           />
           <Reveal delay={0.1}>
             <p className="mt-6 max-w-measure text-[0.9375rem] leading-relaxed text-copy/80">
-              D-Profit brings those pieces into one system of record for portfolio operations — so the number in a client report, the position on screen and the transaction that created it always agree.
+              Orbit360 brings those pieces into one system of record for portfolio operations — so the number in a client report, the position on screen and the transaction that created it always agree.
             </p>
             <TextLink href="/platform" className="mt-8">
               Explore the platform
@@ -222,7 +222,7 @@ export function TransactionLedger() {
             <div className="rounded-[16px] border border-line bg-white p-7">
               <p className="font-display text-base font-bold text-navy-900">Holdings are an output, not an input.</p>
               <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">
-                A position is the sum of its fills and corporate actions. Correct the transaction and D-Profit recomputes the holding — quantity, FIFO cost and value stay traceable to the entries that produced them.
+                A position is the sum of its fills and corporate actions. Correct the transaction and Orbit360 recomputes the holding — quantity, FIFO cost and value stay traceable to the entries that produced them.
               </p>
               <Checklist items={LEDGER_POINTS} columns={2} className="mt-7 border-t border-line pt-7" />
             </div>
@@ -455,7 +455,7 @@ export function Security() {
             index="11"
             eyebrow="Security & access"
             title="Professional Portfolio Management Requires Professional Controls."
-            lede="Plainly stated: how D-Profit authenticates people, limits what they can see and protects the settings it stores."
+            lede="Plainly stated: how Orbit360 authenticates people, limits what they can see and protects the settings it stores."
             dark
           />
         </div>
@@ -568,7 +568,7 @@ export function Audiences() {
   return (
     <Section tone="paper" id="audiences" aria-labelledby="audiences-title">
       <div className="shell">
-        <SectionHeader id="audiences-title" index="12" eyebrow="Who uses D-Profit" title="Designed for Professionals Who Manage Wealth." />
+        <SectionHeader id="audiences-title" index="12" eyebrow="Who uses Orbit360" title="Designed for Professionals Who Manage Wealth." />
         <Stagger className="mt-14 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {AUDIENCES.map((a, i) => {
             const dark = a.tone.includes('navy');
@@ -602,7 +602,7 @@ export function Audiences() {
   );
 }
 
-/* 14 ─ Why D-Profit ──────────────────────────────────────────────────── */
+/* 14 ─ Why Orbit360 ──────────────────────────────────────────────────── */
 
 const WHY = [
   { q: 'Where do holdings come from?', a: 'Ledger-first architecture', d: 'Holdings are replayed from dated transactions and corporate actions, so every position can be traced to the entries that produced it.' },
@@ -616,21 +616,21 @@ const WHY = [
   { q: 'Where does market data come from?', a: 'Market and research integrations', d: 'Exchange, AMFI and public market-data sources, identifier resolution and fundamentals providers.' },
 ];
 
-export function WhyDProfit() {
+export function WhyOrbit360() {
   return (
     <Section tone="white" aria-labelledby="why-title">
       <div className="shell">
         <SectionHeader
           id="why-title"
           index="13"
-          eyebrow="Why D-Profit"
+          eyebrow="Why Orbit360"
           title="Built Around the Way Professional Portfolios Actually Work."
-          lede="Nine questions every portfolio professional has to answer — and how D-Profit answers each of them."
+          lede="Nine questions every portfolio professional has to answer — and how Orbit360 answers each of them."
         />
         <div className="mt-14 border-t border-navy-900">
           <div className="hidden grid-cols-[1fr_1fr_1.4fr] gap-8 border-b border-line py-3 text-2xs font-semibold uppercase tracking-[0.16em] text-muted md:grid">
             <span>The question</span>
-            <span>D-Profit’s answer</span>
+            <span>Orbit360’s answer</span>
             <span>In practice</span>
           </div>
           <Stagger gap={0.04}>

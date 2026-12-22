@@ -49,7 +49,7 @@ import {
 
 /**
  * The reconciliation report as a PDF and a workbook, on the firm's chrome:
- * Perpetua, the navy banner reading GIRIRAJ GLOBAL CONSULTANTS, one amounts
+ * Perpetua, the navy banner reading ORBIT360, one amounts
  * caption instead of a currency prefix on every figure, navy headers, zebra
  * rows and light-navy totals. No colour on figures. A status is a word, not a
  * red or green cell.
@@ -192,7 +192,7 @@ export async function downloadReconciliationPdf(
     doc,
     report.clientName,
     new Date(`${report.asOfDate}T00:00:00`),
-    `GGC holdings at the ${fmtDay(report.asOfDate)} close against ${meta.statementName}${
+    `Orbit360 holdings at the ${fmtDay(report.asOfDate)} close against ${meta.statementName}${
       meta.sheetName ? ` (${meta.sheetName})` : ''
     }`,
     y,
@@ -205,7 +205,7 @@ export async function downloadReconciliationPdf(
     {
       label: 'Discrepancies',
       value: String(s.discrepancies),
-      sub: `${s.byStatus.QTY_MISMATCH} mismatched · ${s.byStatus.MISSING_IN_GGC} missing in GGC · ${s.byStatus.MISSING_IN_DEMAT} missing in demat`,
+      sub: `${s.byStatus.QTY_MISMATCH} mismatched · ${s.byStatus.MISSING_IN_GGC} missing in Orbit360 · ${s.byStatus.MISSING_IN_DEMAT} missing in demat`,
     },
     {
       label: 'Net Unreconciled Value',
@@ -215,7 +215,7 @@ export async function downloadReconciliationPdf(
   ]);
 
   // The security leads with its ticker set small beneath it, as on screen.
-  const head = ['Security', 'ISIN', 'GGC Qty', 'Demat Qty', 'Difference', 'Price', 'Value Impact', 'Status'];
+  const head = ['Security', 'ISIN', 'Orbit360 Qty', 'Demat Qty', 'Difference', 'Price', 'Value Impact', 'Status'];
   const numeric = [2, 3, 4, 5, 6];
   const widths = { 0: 150, 1: 78, 2: 60, 3: 60, 4: 60, 5: 62, 6: 72, 7: 78 };
   const line = (r: ReconciliationRow): RowInput => [
@@ -237,7 +237,7 @@ export async function downloadReconciliationPdf(
     doc.setFont(PDF_FONT, 'normal');
     doc.setFontSize(10);
     doc.setTextColor(...INK);
-    doc.text('Every security on the statement agrees with the GGC book.', MARGIN, y + 4);
+    doc.text('Every security on the statement agrees with the Orbit360 book.', MARGIN, y + 4);
     y += 26;
   } else {
     y = houseTable(doc, y, head, open.map(line), {
@@ -264,7 +264,7 @@ const COLUMNS: Array<{ header: string; width: number; numeric: boolean }> = [
   { header: 'Security', width: 38, numeric: false },
   { header: 'Symbol', width: 16, numeric: false },
   { header: 'ISIN', width: 16, numeric: false },
-  { header: 'GGC Qty', width: 13, numeric: true },
+  { header: 'Orbit360 Qty', width: 13, numeric: true },
   { header: 'Demat Qty', width: 13, numeric: true },
   { header: 'Difference', width: 13, numeric: true },
   { header: 'Price', width: 13, numeric: true },
@@ -285,7 +285,7 @@ export function buildReconciliationWorkbook(
   const s = report.summary;
   const width = COLUMNS.length;
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Giriraj Global Consultants';
+  wb.creator = 'Orbit360';
   wb.created = new Date();
   // exceljs drops a cached result of 0, so the matched rows' formulas would
   // open blank in a viewer that does not recalculate. Excel recalculates on load.
@@ -387,7 +387,7 @@ export function buildReconciliationWorkbook(
   const open = report.rows.filter((r) => r.status !== 'MATCHED');
   const matched = report.rows.filter((r) => r.status === 'MATCHED');
   if (open.length > 0) writeTable('Discrepancies', open, true);
-  else row = writeNote(sheet, row, width, 'Every security on the statement agrees with the GGC book.') + 1;
+  else row = writeNote(sheet, row, width, 'Every security on the statement agrees with the Orbit360 book.') + 1;
   if (matched.length > 0) writeTable('Matched', matched, false);
 
   if (s.unpriced > 0) {

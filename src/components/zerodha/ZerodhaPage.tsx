@@ -562,7 +562,7 @@ function Holdings({
 }) {
   const gaps = report.rows.filter((r) => r.status !== 'MATCHED');
   const figures: Array<[string, string]> = [
-    ['Value in GGC', formatCurrency(report.ggcValue, 'INR')],
+    ['Value in Orbit360', formatCurrency(report.ggcValue, 'INR')],
     ['Value at Zerodha’s quantities', formatCurrency(report.zerodhaValue, 'INR')],
     ['Difference', formatSignedCurrency(report.zerodhaValue - report.ggcValue, 'INR')],
     ...(cash !== null ? ([['Cash at Zerodha', formatCurrency(cash, 'INR')]] as Array<[string, string]>) : []),
@@ -572,7 +572,7 @@ function Holdings({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
         <CardHeader
           title="Holdings check"
-          subtitle={`Both books at the close of ${formatDate(report.asOf)}, valued at GGC’s closing prices.`}
+          subtitle={`Both books at the close of ${formatDate(report.asOf)}, valued at Orbit360’s closing prices.`}
         />
         <div className="flex flex-wrap gap-2">
           <Button
@@ -610,7 +610,7 @@ function Holdings({
             <thead>
               <tr className={HEAD}>
                 <th className={cn(TH, 'text-left')}>Security</th>
-                <th className={cn(TH, 'text-right')}>GGC</th>
+                <th className={cn(TH, 'text-right')}>Orbit360</th>
                 <th className={cn(TH, 'text-right')}>Zerodha</th>
                 <th className={cn(TH, 'text-right')}>Difference</th>
                 <th className={cn(TH, 'text-right')}>Value</th>
@@ -640,7 +640,7 @@ function Holdings({
                       <Badge tone="warning">Trades above not booked</Badge>
                     ) : (
                       <Badge tone="danger">
-                        {r.status === 'ONLY_GGC' ? 'Not at Zerodha' : r.status === 'ONLY_ZERODHA' ? 'Not in GGC' : 'Unexplained'}
+                        {r.status === 'ONLY_GGC' ? 'Not at Zerodha' : r.status === 'ONLY_ZERODHA' ? 'Not in Orbit360' : 'Unexplained'}
                       </Badge>
                     )}
                   </td>
@@ -654,7 +654,7 @@ function Holdings({
         {report.unexplained > 0 &&
           'An unexplained gap is usually a trade from a day nobody logged in, which a tradebook upload brings in, or a bonus or split not booked yet. '}
         {report.fundsElsewhere > 0 &&
-          `${report.fundsElsewhere} mutual fund${report.fundsElsewhere === 1 ? ' is' : 's are'} in GGC but not held through Zerodha, and left out. `}
+          `${report.fundsElsewhere} mutual fund${report.fundsElsewhere === 1 ? ' is' : 's are'} in Orbit360 but not held through Zerodha, and left out. `}
         Compared {formatDatetime(report.checkedAt)}.
       </p>
     </Card>

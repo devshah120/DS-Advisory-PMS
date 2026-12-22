@@ -1,7 +1,7 @@
 {
   "name": "ggc-pms-frontend",
   "version": "1.0.0",
-  "description": "Giriraj Global Consultants - Portfolio Management System Frontend",
+  "description": "Orbit360 - Portfolio Management System Frontend",
   "private": true,
   "scripts": {
     "dev": "next dev",

@@ -108,7 +108,7 @@ export function Nav() {
         )}
       >
         <nav aria-label="Main" className="shell flex h-[var(--nav-h)] items-center justify-between gap-6">
-          <Link href="/" aria-label="D-Profit home" className="rounded-md">
+          <Link href="/" aria-label="Orbit360 home" className="rounded-md">
             <Wordmark />
           </Link>
 
@@ -301,7 +301,7 @@ function MobileMenu({ open, onClose, pathname, account }: { open: boolean; onClo
             transition={{ duration: 0.32, ease }}
           >
             <div className="flex h-[var(--nav-h)] items-center justify-between border-b border-line px-5">
-              <Link href="/" onClick={onClose} aria-label="D-Profit home">
+              <Link href="/" onClick={onClose} aria-label="Orbit360 home">
                 <Wordmark />
               </Link>
               <button type="button" onClick={onClose} className="grid h-11 w-11 cursor-pointer place-items-center rounded-lg hover:bg-navy-900/5" aria-label="Close menu">

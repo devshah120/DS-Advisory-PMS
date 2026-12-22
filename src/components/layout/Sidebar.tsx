@@ -152,7 +152,7 @@ function SidebarBody({
               exit={{ opacity: 0 }}
               className="min-w-0"
             >
-              <p className="truncate text-[15px] font-semibold tracking-tight text-ink">Giriraj Global Consultants</p>
+              <p className="truncate text-[15px] font-semibold tracking-tight text-ink">Orbit360</p>
               <p className="truncate text-[11px] text-ink-tertiary">Portfolio Analytics &amp; Reporting</p>
             </motion.div>
           )}

@@ -25,7 +25,7 @@ export function ReviewPackPreview({ className }: { className?: string }) {
             <p className="mt-1 text-[0.4rem] text-navy-900/60 sm:text-[0.5rem]">Q3 FY2026–27 · Oct–Dec 2026</p>
             <div className="mt-auto space-y-1">
               <div className="h-px bg-navy-900/15" />
-              <p className="text-[0.38rem] text-navy-900/50 sm:text-[0.45rem]">Prepared with D-Profit</p>
+              <p className="text-[0.38rem] text-navy-900/50 sm:text-[0.45rem]">Prepared with Orbit360</p>
             </div>
           </div>
         </Page>

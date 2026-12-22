@@ -14,9 +14,9 @@ export const DASHBOARD_URL = '/dashboard';
 export const DEMO_ENDPOINT = (process.env.NEXT_PUBLIC_DEMO_REQUEST_ENDPOINT || '').trim();
 
 export const BRAND = {
-  name: 'D-Profit',
-  wordmark: 'D-PROFIT',
-  company: 'Giriraj Global Consultants',
+  name: 'Orbit360',
+  wordmark: 'ORBIT360',
+  company: 'Orbit360',
   tagline: 'Clarity. Control. Confidence.',
   headline: 'Every Portfolio. One Clear Perspective.',
 } as const;
@@ -45,7 +45,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Wealth managers', href: '/solutions/wealth-managers', description: 'Run many client books with consistent reporting' },
       { label: 'Family offices', href: '/solutions/family-offices', description: 'Household consolidation across members and markets' },
-      { label: 'Who uses D-Profit', href: '/#audiences', description: 'Portfolio managers and advisory firms' },
+      { label: 'Who uses Orbit360', href: '/#audiences', description: 'Portfolio managers and advisory firms' },
     ],
   },
   {
@@ -62,14 +62,14 @@ export const NAV: NavGroup[] = [
     label: 'Resources',
     items: [
       { label: 'Frequently asked questions', href: '/#faq', description: 'Markets, returns, imports and reporting' },
-      { label: 'Performance methodology', href: '/platform/performance-analytics#methodology', description: 'How D-Profit calculates returns' },
+      { label: 'Performance methodology', href: '/platform/performance-analytics#methodology', description: 'How Orbit360 calculates returns' },
       { label: 'Security overview', href: '/platform#security', description: 'Authentication, roles and isolation' },
     ],
   },
   {
     label: 'Company',
     items: [
-      { label: 'About us', href: '/about', description: 'Giriraj Global Consultants and D-Profit' },
+      { label: 'About us', href: '/about', description: 'The team behind Orbit360' },
       { label: 'Contact & demo', href: '/contact', description: 'Request a private product demonstration' },
       { label: 'Privacy policy', href: '/privacy' },
       { label: 'Terms & conditions', href: '/terms' },

@@ -221,7 +221,7 @@ export function buildPerformanceWorkbook(
 
 function newWorkbook(): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Giriraj Global Consultants';
+  wb.creator = 'Orbit360';
   wb.created = new Date();
   return wb;
 }
@@ -239,7 +239,7 @@ function summarySheet(wb: ExcelJS.Workbook, name: string): ExcelJS.Worksheet {
 function writeBanner(sheet: ExcelJS.Worksheet): void {
   sheet.mergeCells('A1:E1');
   const title = sheet.getCell('A1');
-  title.value = 'GIRIRAJ GLOBAL CONSULTANTS';
+  title.value = 'ORBIT360';
   title.font = { name: FONT, size: EXCEL_TITLE_SIZE, bold: true, color: { argb: WHITE } };
   title.fill = solid(NAVY);
   title.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };

@@ -197,7 +197,7 @@ function workingsSheet(wb: ExcelJS.Workbook, report: ScheduleFaReport): void {
 
 export function buildScheduleFaWorkbook(report: ScheduleFaReport): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Giriraj Global Consultants';
+  wb.creator = 'Orbit360';
   wb.created = new Date();
   tableSheet(wb, report);
   workingsSheet(wb, report);

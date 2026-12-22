@@ -24,7 +24,7 @@ const fmtQty = (n: number) =>
 
 /**
  * One-click resolution of a reconciliation row: a pre-filled entry that would
- * bring GGC to the statement's quantity.
+ * bring Orbit360 to the statement's quantity.
  *
  * Two kinds of entry, matching how the gap arose:
  *   - a missing BUY or SELL, booked through the Add Position path, so the
@@ -68,7 +68,7 @@ export function FixDiscrepancyModal({
   useEffect(() => {
     if (!row) return;
     const qty = Math.abs(row.diff);
-    // A security GGC has never held is best costed at the statement's average
+    // A security Orbit360 has never held is best costed at the statement's average
     // (the broker's own cost for exactly these shares). Anything else uses the
     // close, because the statement's average covers every share, not the gap.
     const unit = row.status === 'MISSING_IN_GGC' ? row.statementAvgPrice ?? row.price : row.price;
@@ -144,7 +144,7 @@ export function FixDiscrepancyModal({
       onClose={() => !saving && onClose()}
       size="lg"
       title={`Resolve ${row.displaySymbol}`}
-      description={`${STATUS_LABEL[row.status]}: GGC ${fmtQty(row.ggcQty)} · Demat ${fmtQty(row.dematQty)} · Difference ${
+      description={`${STATUS_LABEL[row.status]}: Orbit360 ${fmtQty(row.ggcQty)} · Demat ${fmtQty(row.dematQty)} · Difference ${
         row.diff > 0 ? '+' : ''
       }${fmtQty(row.diff)}`}
       footer={
@@ -190,7 +190,7 @@ export function FixDiscrepancyModal({
           <div className="flex gap-2 rounded-[10px] border border-warning/40 bg-warning-soft p-3 text-[13px] text-ink">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
             <p>
-              GGC holds more shares than the demat. No ledger entry removes shares at no cost in a way that
+              Orbit360 holds more shares than the demat. No ledger entry removes shares at no cost in a way that
               performance, tax lots and the Holdings page all read the same way. Book the shortfall as a sale at
               the consideration actually received (enter the market value for an off-market transfer or gift). A
               reverse split or a demerger belongs in the Event Center.
@@ -205,8 +205,8 @@ export function FixDiscrepancyModal({
               helper={
                 row.symbol
                   ? row.status === 'MISSING_IN_GGC'
-                    ? 'Resolved from the statement. Edit if GGC books it under another listing.'
-                    : 'As GGC books it.'
+                    ? 'Resolved from the statement. Edit if Orbit360 books it under another listing.'
+                    : 'As Orbit360 books it.'
                   : 'Could not be resolved from the statement. Enter the symbol, e.g. RELIANCE.NS.'
               }
               disabled={row.status !== 'MISSING_IN_GGC'}
@@ -219,7 +219,7 @@ export function FixDiscrepancyModal({
               step="any"
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
-              error={sellTooLarge ? `GGC holds only ${fmtQty(row.ggcQty)}` : undefined}
+              error={sellTooLarge ? `Orbit360 holds only ${fmtQty(row.ggcQty)}` : undefined}
               required
             />
             <Input

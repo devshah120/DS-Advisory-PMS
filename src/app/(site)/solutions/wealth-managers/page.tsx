@@ -28,7 +28,7 @@ export default function WealthManagersPage() {
         ]}
         eyebrow="For wealth managers"
         title="Run every client book to the same standard."
-        lede="As a practice grows, the hard part is consistency: the same method for every client’s returns, every corporate action booked everywhere it applies, every report built the same way. D-Profit makes that the default."
+        lede="As a practice grows, the hard part is consistency: the same method for every client’s returns, every corporate action booked everywhere it applies, every report built the same way. Orbit360 makes that the default."
         actions={
           <ButtonLink href="/contact" size="lg" arrow>
             Request a Private Demo
@@ -75,7 +75,7 @@ export default function WealthManagersPage() {
           <FeatureBlock
             eyebrow="Corporate actions"
             title="Booked once, everywhere it applies."
-            body={<p>When a security in several client books splits or demerges, D-Profit books it into each affected ledger after its automated checks — no spreadsheet of who held what on the record date.</p>}
+            body={<p>When a security in several client books splits or demerges, Orbit360 books it into each affected ledger after its automated checks — no spreadsheet of who held what on the record date.</p>}
             points={['Matched to every holding portfolio', 'Gated before booking', 'Audit history per action']}
             visual={<CorporateActionPipeline />}
             flip
@@ -92,7 +92,7 @@ export default function WealthManagersPage() {
 
       <Section tone="white" aria-label="Principle">
         <div className="shell">
-          <Principle attribution="The idea D-Profit is built around">“Every figure a client sees should trace back to a transaction you can point to.”</Principle>
+          <Principle attribution="The idea Orbit360 is built around">“Every figure a client sees should trace back to a transaction you can point to.”</Principle>
         </div>
       </Section>
 

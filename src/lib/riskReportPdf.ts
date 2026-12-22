@@ -798,7 +798,7 @@ export function buildRiskReportPdf(input: RiskReportInput): jsPDF {
   const doc = newDoc();
   doc.setProperties({
     title: `Risk & Exposure Report — ${input.subject}`,
-    author: 'Giriraj Global Consultants',
+    author: 'Orbit360',
     subject: 'Risk & Exposure Report',
   });
 

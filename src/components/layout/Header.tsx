@@ -129,8 +129,7 @@ export default function Header({ onOpenCommand, onOpenMobileNav, onLogout }: Hea
       {/* Breadcrumbs */}
       <nav className="hidden min-w-0 items-center gap-1.5 text-[13px] md:flex">
         <Link href="/dashboard" className="font-medium text-ink-tertiary hover:text-ink">
-          <span className="hidden lg:inline">Giriraj Global Consultants</span>
-          <span className="lg:hidden">GGC</span>
+          Orbit360
         </Link>
         {segments.map((seg, i) => {
           const last = i === segments.length - 1;

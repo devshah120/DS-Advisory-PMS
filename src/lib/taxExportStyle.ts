@@ -93,7 +93,7 @@ export function writeSheetHead(
 ): number {
   sheet.mergeCells(1, 1, 1, width);
   const banner = sheet.getCell(1, 1);
-  banner.value = 'GIRIRAJ GLOBAL CONSULTANTS';
+  banner.value = 'ORBIT360';
   banner.font = { name: EXCEL_FONT, size: EXCEL_TITLE_SIZE, bold: true, color: { argb: WHITE } };
   banner.fill = solid(NAVY);
   banner.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };

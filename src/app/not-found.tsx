@@ -7,7 +7,7 @@ import { ButtonLink } from '@/components/site/ui/Button';
 
 const display = Manrope({ subsets: ['latin'], variable: '--font-display', display: 'swap', weight: ['700', '800'] });
 
-export const metadata: Metadata = { title: 'Page not found | D-Profit', robots: { index: false } };
+export const metadata: Metadata = { title: 'Page not found | Orbit360', robots: { index: false } };
 
 export default function NotFound() {
   return (
@@ -18,7 +18,7 @@ export default function NotFound() {
           <div className="shell max-w-3xl">
             <p className="eyebrow">404</p>
             <h1 className="mt-5 text-display-lg font-extrabold">This page isn’t in the ledger.</h1>
-            <p className="lede mt-5">The address may have changed. Start from the homepage, sign in to D-Profit, or request a demo.</p>
+            <p className="lede mt-5">The address may have changed. Start from the homepage, sign in to Orbit360, or request a demo.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/" arrow>
                 Back to home

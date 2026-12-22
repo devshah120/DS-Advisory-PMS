@@ -1,16 +1,18 @@
 import { cn } from '@/lib/site/cn';
 
 /**
- * The D-PROFIT mark: a square monogram whose counter is cut by a rising
+ * The ORBIT360 mark: a square monogram whose orbit ring is cut by a rising
  * emerald stroke (the "clear perspective" line), set beside a tracked
- * Manrope wordmark. The hyphen is drawn as a short emerald rule.
+ * Manrope wordmark with "360" in emerald.
  */
 export function Monogram({ className, inverted = false }: { className?: string; inverted?: boolean }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={cn('shrink-0', className)}>
       <rect width="32" height="32" rx="7" fill={inverted ? '#FFFFFF' : '#101B2D'} />
-      <path
-        d="M9 8h6.6c5.2 0 8.4 3.2 8.4 8s-3.2 8-8.4 8H9V8Z"
+      <circle
+        cx="16"
+        cy="16"
+        r="8.5"
         fill="none"
         stroke={inverted ? '#101B2D' : '#FFFFFF'}
         strokeWidth="2.6"
@@ -31,10 +33,8 @@ export function Wordmark({ className, inverted = false }: { className?: string; 
           inverted ? 'text-white' : 'text-navy-900',
         )}
       >
-        D
-        <span aria-hidden="true" className={cn('mx-[0.28em] inline-block h-[2.5px] w-[0.62em] rounded-full', inverted ? 'bg-emerald-bright' : 'bg-emerald')} />
-        <span className="sr-only">-</span>
-        PROFIT
+        ORBIT
+        <span className={cn(inverted ? 'text-emerald-bright' : 'text-emerald')}>360</span>
       </span>
     </span>
   );

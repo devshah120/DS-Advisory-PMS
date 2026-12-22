@@ -14,7 +14,7 @@ export const metadata = pageMetadata({
   title: 'Corporate Actions — Splits, Bonuses, Dividends & Demergers',
   path: '/platform/corporate-actions',
   description:
-    'D-Profit detects corporate actions, checks them through automated gates and books them into each affected ledger lot by lot, with cost basis carried and an audit history kept.',
+    'Orbit360 detects corporate actions, checks them through automated gates and books them into each affected ledger lot by lot, with cost basis carried and an audit history kept.',
   keywords: ['Corporate Action Processing', 'Portfolio Management System India', 'Stock Split Accounting'],
 });
 
@@ -29,7 +29,7 @@ export default function CorporateActionsPage() {
         ]}
         eyebrow="Corporate actions"
         title="Every split, bonus and demerger — booked where it belongs."
-        lede="Corporate actions change quantities, cost and cash across many portfolios at once. D-Profit detects them, checks them through automated gates, and writes them into each affected ledger with a history you can audit."
+        lede="Corporate actions change quantities, cost and cash across many portfolios at once. Orbit360 detects them, checks them through automated gates, and writes them into each affected ledger with a history you can audit."
         actions={
           <>
             <ButtonLink href="/contact" variant="accent" size="lg" arrow>
@@ -90,7 +90,7 @@ export default function CorporateActionsPage() {
             title="A bonus and a split, the same day, handled in order."
             body={
               <p>
-                When Bajaj Finance issued a 4:1 bonus and a 1:2 split with the same record date in June 2025, a holding of 80 shares became 800. D-Profit records each as its own dated row, so the quantity, the FIFO cost per lot and every later sale stay correct.
+                When Bajaj Finance issued a 4:1 bonus and a 1:2 split with the same record date in June 2025, a holding of 80 shares became 800. Orbit360 records each as its own dated row, so the quantity, the FIFO cost per lot and every later sale stay correct.
               </p>
             }
             points={['Each action is its own ledger row', 'Cost basis carried per lot', 'Later sales relieve the right cost']}

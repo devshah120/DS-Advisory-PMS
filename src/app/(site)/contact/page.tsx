@@ -9,14 +9,14 @@ import { SIGN_IN_URL } from '@/lib/site/config';
 export const metadata = pageMetadata({
   title: 'Request a Demo',
   path: '/contact',
-  description: 'Request a private demonstration of D-Profit, portfolio management software for wealth managers, portfolio managers and family offices in India and the US.',
+  description: 'Request a private demonstration of Orbit360, portfolio management software for wealth managers, portfolio managers and family offices in India and the US.',
   keywords: ['Wealth Management Software Demo', 'Portfolio Management Software'],
 });
 
 const EXPECT = [
   { icon: MessagesSquare, title: 'A short conversation', body: 'We learn how your practice runs today: markets, number of portfolios and how you report.' },
   { icon: MonitorPlay, title: 'A private walkthrough', body: 'A live demonstration focused on the modules you selected, using sample data.' },
-  { icon: CalendarCheck2, title: 'Next steps, if it fits', body: 'Questions answered, and a plan for bringing your books onto D-Profit.' },
+  { icon: CalendarCheck2, title: 'Next steps, if it fits', body: 'Questions answered, and a plan for bringing your books onto Orbit360.' },
 ];
 
 export default function ContactPage() {
@@ -29,7 +29,7 @@ export default function ContactPage() {
           <Reveal className="lg:sticky lg:top-28 lg:self-start">
             <p className="eyebrow">Request a demo</p>
             <h1 id="contact-title" className="mt-5 text-display-lg font-extrabold text-balance">
-              See D-Profit on the books you manage.
+              See Orbit360 on the books you manage.
             </h1>
             <p className="lede mt-6">Tell us a little about your firm and what you’d like to see. Our team will arrange a private demonstration.</p>
             <ol className="mt-10 space-y-6">
@@ -53,7 +53,7 @@ export default function ContactPage() {
               <p className="mt-2 text-sm leading-relaxed text-muted">
                 Prefer a conversation before a demo? Use the form and say so in your message — choose “Complete Platform” if you’re not sure yet. Existing users can{' '}
                 <Link href={SIGN_IN_URL} className="font-semibold text-emerald-deep underline underline-offset-2">
-                  sign in to D-Profit
+                  sign in to Orbit360
                 </Link>
                 .
               </p>

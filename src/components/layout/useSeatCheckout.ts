@@ -73,7 +73,7 @@ export function useSeatCheckout() {
             order_id: order.orderId,
             amount: order.amount,
             currency: order.currency,
-            name: 'Giriraj Global Consultants',
+            name: 'Orbit360',
             description: order.description,
             prefill: order.prefill,
             theme: { color: '#2563eb' },

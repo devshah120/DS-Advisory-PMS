@@ -424,7 +424,7 @@ export function buildReviewPackPdf(input: ReviewPackInput): jsPDF {
     title: `Client Review Pack — ${input.subject}${
       input.periodReturn ? ` — ${input.periodReturn.label}` : ''
     }`,
-    author: 'Giriraj Global Consultants',
+    author: 'Orbit360',
     subject: 'Client Review Pack',
   });
 

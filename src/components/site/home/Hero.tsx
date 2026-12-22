@@ -40,7 +40,7 @@ export function Hero() {
           </div>
           <motion.div className="lg:pb-3" {...rise(0.22)}>
             <p className="lede max-w-md">
-              Bring investments, transactions and performance into one intelligent platform. D-Profit gives wealth managers and portfolio professionals complete visibility across Indian and US markets.
+              Bring investments, transactions and performance into one intelligent platform. Orbit360 gives wealth managers and portfolio professionals complete visibility across Indian and US markets.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/contact" size="lg" arrow>

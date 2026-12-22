@@ -25,7 +25,7 @@ const METHOD = [
   },
   {
     t: 'Annualise only what deserves it',
-    d: 'For a window of a year or longer, D-Profit reports annualised XIRR. For anything shorter it reports the period’s money-weighted return as-is — a strong month is never extrapolated into an annual rate.',
+    d: 'For a window of a year or longer, Orbit360 reports annualised XIRR. For anything shorter it reports the period’s money-weighted return as-is — a strong month is never extrapolated into an annual rate.',
   },
   {
     t: 'Windows open on the prior close',
@@ -55,7 +55,7 @@ export default function PerformanceAnalyticsPage() {
         ]}
         eyebrow="Performance analytics"
         title="Returns you can defend, on a method you can explain."
-        lede="D-Profit measures what the invested capital actually earned — client by client and household by household — and compares it fairly with the right benchmark for each market."
+        lede="Orbit360 measures what the invested capital actually earned — client by client and household by household — and compares it fairly with the right benchmark for each market."
         actions={
           <>
             <ButtonLink href="/contact" size="lg" arrow>
@@ -74,7 +74,7 @@ export default function PerformanceAnalyticsPage() {
           <SectionHeader
             id="method-title"
             eyebrow="Methodology"
-            title="Six rules behind every return D-Profit reports."
+            title="Six rules behind every return Orbit360 reports."
             lede="Performance numbers are only useful if everyone reading them knows how they were made. These are the rules the platform applies."
             dark
           />
@@ -106,7 +106,7 @@ export default function PerformanceAnalyticsPage() {
             title="One family, one return."
             body={
               <p>
-                Group a family’s mandates and D-Profit treats them as a single portfolio for measurement: positions merged, cash flows combined, one XIRR. Member-level returns remain available beside it.
+                Group a family’s mandates and Orbit360 treats them as a single portfolio for measurement: positions merged, cash flows combined, one XIRR. Member-level returns remain available beside it.
               </p>
             }
             points={['Combined cash flows across members', 'Merged, de-duplicated holdings', 'Member and household figures side by side']}

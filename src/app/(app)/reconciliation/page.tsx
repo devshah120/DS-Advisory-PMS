@@ -201,7 +201,7 @@ export default function ReconciliationPage() {
 
   usePageHeading({
     title: 'Reconcile Holdings',
-    subtitle: 'GGC holdings against a broker or demat statement',
+    subtitle: 'Orbit360 holdings against a broker or demat statement',
     actions: (
       <>
         <Button
@@ -467,7 +467,7 @@ export default function ReconciliationPage() {
               format={(n) => Math.round(n).toLocaleString('en-IN')}
               icon={<AlertTriangle className="h-4 w-4" />}
               accent={s.discrepancies ? 'warning' : 'neutral'}
-              sublabel={`${s.byStatus.QTY_MISMATCH} qty · ${s.byStatus.MISSING_IN_GGC} not in GGC · ${s.byStatus.MISSING_IN_DEMAT} not in demat`}
+              sublabel={`${s.byStatus.QTY_MISMATCH} qty · ${s.byStatus.MISSING_IN_GGC} not in Orbit360 · ${s.byStatus.MISSING_IN_DEMAT} not in demat`}
             />
             <StatCard
               index={3}
@@ -531,7 +531,7 @@ export default function ReconciliationPage() {
                 <thead>
                   <tr className="border-b border-border bg-surface-2 text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
                     <th className="whitespace-nowrap px-4 py-3 text-left">Symbol / ISIN</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right">GGC Qty</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right">Orbit360 Qty</th>
                     <th className="whitespace-nowrap px-4 py-3 text-right">Demat Qty</th>
                     <th className="whitespace-nowrap px-4 py-3 text-right">Difference</th>
                     <th className="whitespace-nowrap px-4 py-3 text-right">Market Value Impact</th>
@@ -567,8 +567,8 @@ export default function ReconciliationPage() {
 
           <p className="flex items-start gap-1.5 text-xs text-ink-tertiary">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            GGC quantities are the transaction ledger replayed to the close of {report.asOfDate}. Value impact is
-            the difference times GGC&apos;s close for that date, or the live quote for a security GGC does not
+            Orbit360 quantities are the transaction ledger replayed to the close of {report.asOfDate}. Value impact is
+            the difference times Orbit360&apos;s close for that date, or the live quote for a security Orbit360 does not
             hold. Matching is by ISIN first, then by symbol with .NS, .BO and -EQ style suffixes removed.
           </p>
         </>
@@ -604,7 +604,7 @@ function ResultRow({
     r.price === null
       ? 'No price available'
       : `${formatCurrency(r.price, currency)} per share: ${
-          r.priceSource === 'LIVE' ? 'live quote' : r.priceSource === 'STATEMENT' ? 'statement price' : 'GGC close'
+          r.priceSource === 'LIVE' ? 'live quote' : r.priceSource === 'STATEMENT' ? 'statement price' : 'Orbit360 close'
         }`;
 
   return (

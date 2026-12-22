@@ -6,7 +6,7 @@ import { LegalDoc } from '@/components/site/sections/Blocks';
 export const metadata = pageMetadata({
   title: 'Terms & Conditions',
   path: '/terms',
-  description: 'Terms governing use of the D-Profit website by Giriraj Global Consultants.',
+  description: 'Terms governing use of the Orbit360 website.',
 });
 
 const UPDATED = '21 December 2026';
@@ -39,11 +39,11 @@ export default function TermsPage() {
         <LegalDoc sections={SECTIONS}>
           <h2 id="about" className="!mt-0">About these terms</h2>
           <p>
-            These terms apply to your use of this website, operated by Giriraj Global Consultants (“we”, “us”) to provide information about D-Profit. By using the website you agree to them. Access to the D-Profit platform itself is governed by a separate agreement with each subscribing firm.
+            These terms apply to your use of this website, operated by Orbit360 (“we”, “us”) to provide information about the Orbit360 platform. By using the website you agree to them. Access to the Orbit360 platform itself is governed by a separate agreement with each subscribing firm.
           </p>
 
           <h2 id="site">Use of this website</h2>
-          <p>You may use this website to learn about D-Profit and to request a demonstration. You must not misuse it — for example by attempting to interfere with its operation, gain unauthorised access, or submit false or automated requests.</p>
+          <p>You may use this website to learn about Orbit360 and to request a demonstration. You must not misuse it — for example by attempting to interfere with its operation, gain unauthorised access, or submit false or automated requests.</p>
 
           <h2 id="previews">Product previews and sample data</h2>
           <p>
@@ -52,21 +52,21 @@ export default function TermsPage() {
 
           <h2 id="advice">No investment advice</h2>
           <p>
-            Nothing on this website is investment, legal or tax advice, or a recommendation to buy or sell any security. D-Profit is software for managing and reporting on portfolios; investment decisions remain the responsibility of its users and their clients. Tax reports produced by the platform are aids for preparation and should be reviewed by a qualified adviser.
+            Nothing on this website is investment, legal or tax advice, or a recommendation to buy or sell any security. Orbit360 is software for managing and reporting on portfolios; investment decisions remain the responsibility of its users and their clients. Tax reports produced by the platform are aids for preparation and should be reviewed by a qualified adviser.
           </p>
 
           <h2 id="data">Third-party data</h2>
           <p>
-            D-Profit uses market, reference and fundamentals data from third parties and public sources. Such data may be delayed, incomplete or corrected after the fact, and its availability depends on the provider. Third-party names are trademarks of their owners; their mention indicates a technical integration, not a partnership or endorsement.
+            Orbit360 uses market, reference and fundamentals data from third parties and public sources. Such data may be delayed, incomplete or corrected after the fact, and its availability depends on the provider. Third-party names are trademarks of their owners; their mention indicates a technical integration, not a partnership or endorsement.
           </p>
 
           <h2 id="platform">Use of the platform</h2>
           <p>
-            Use of the D-Profit platform requires an account and is subject to the subscription terms agreed with your firm. Users are responsible for the accuracy of the information they record and for keeping their sign-in credentials secure.
+            Use of the Orbit360 platform requires an account and is subject to the subscription terms agreed with your firm. Users are responsible for the accuracy of the information they record and for keeping their sign-in credentials secure.
           </p>
 
           <h2 id="ip">Intellectual property</h2>
-          <p>The D-Profit name, wordmark, website content and software are owned by or licensed to Giriraj Global Consultants. You may not copy or reuse them except as the law allows or with our written permission.</p>
+          <p>The Orbit360 name, wordmark, website content and software are owned by or licensed to us. You may not copy or reuse them except as the law allows or with our written permission.</p>
 
           <h2 id="liability">Limitation of liability</h2>
           <p>

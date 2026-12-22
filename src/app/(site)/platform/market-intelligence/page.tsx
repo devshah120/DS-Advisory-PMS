@@ -82,7 +82,7 @@ export default function MarketIntelligencePage() {
           </div>
           <Reveal>
             <p className="mt-10 max-w-3xl text-sm leading-relaxed text-muted">
-              Market data comes from third-party and public sources. Timeliness and coverage depend on the provider and exchange, and quotes may be delayed. D-Profit does not provide investment advice or recommendations.
+              Market data comes from third-party and public sources. Timeliness and coverage depend on the provider and exchange, and quotes may be delayed. Orbit360 does not provide investment advice or recommendations.
             </p>
           </Reveal>
         </div>

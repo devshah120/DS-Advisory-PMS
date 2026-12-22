@@ -137,7 +137,7 @@ export function ConnectModal({
         />
       </div>
       <p className="mt-3 text-xs text-ink-tertiary">
-        The secret is stored encrypted and is never shown again. GGC only reads the account. It has no code to place an
+        The secret is stored encrypted and is never shown again. Orbit360 only reads the account. It has no code to place an
         order.
       </p>
     </Modal>

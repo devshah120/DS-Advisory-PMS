@@ -1,7 +1,7 @@
 import { apiClient } from './api';
 import type { Market } from './market-scope';
 
-/** One open position in the GGC book, replayed to the reconciliation date. */
+/** One open position in the Orbit360 book, replayed to the reconciliation date. */
 export interface ReconciliationBookPosition {
   ticker: string;
   displayTicker: string;
@@ -60,7 +60,7 @@ export interface ReconciliationAdjustmentInput {
 
 export const reconciliationApi = {
   /**
-   * The GGC book at the close of `date`, plus the server's mapping of the
+   * The Orbit360 book at the close of `date`, plus the server's mapping of the
    * statement's ISINs and tickers. Only the identifiers are sent; the
    * statement itself stays in the browser.
    */

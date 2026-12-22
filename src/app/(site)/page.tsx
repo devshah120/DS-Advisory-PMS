@@ -14,7 +14,7 @@ import {
   Security,
   TransactionLedger,
   TwoMarkets,
-  WhyDProfit,
+  WhyOrbit360,
 } from '@/components/site/home/Sections';
 import { CtaBand } from '@/components/site/ui/CtaBand';
 
@@ -22,7 +22,7 @@ export const metadata = pageMetadata({
   title: 'Portfolio Management Software for Wealth Managers',
   path: '/',
   description:
-    'D-Profit is portfolio management software for wealth managers, portfolio managers and family offices: a transaction ledger, money-weighted XIRR, corporate actions and client reporting across Indian and US markets.',
+    'Orbit360 is portfolio management software for wealth managers, portfolio managers and family offices: a transaction ledger, money-weighted XIRR, corporate actions and client reporting across Indian and US markets.',
   keywords: ['Portfolio Management Software', 'Portfolio Management System India', 'Wealth Management Software', 'XIRR Portfolio Management', 'Multi-Currency Portfolio Management'],
 });
 
@@ -42,7 +42,7 @@ export default function HomePage() {
       <Integrations />
       <Security />
       <Audiences />
-      <WhyDProfit />
+      <WhyOrbit360 />
       <Faq />
       <CtaBand />
     </>
