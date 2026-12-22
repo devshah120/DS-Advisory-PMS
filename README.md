@@ -67,7 +67,7 @@ ESLint isn't configured yet, so `npm run lint` starts an interactive setup. Jest
 | Reconcile Holdings | `/reconciliation` | Diff a broker or demat file against the ledger replay |
 | Broker API Sync | `/zerodha` | Zerodha Kite login and trade import (Indian book) |
 | Event Center | `/events` | Corporate actions: splits, bonuses, dividends, demergers |
-| Watchlist, Fundamentals, News, Market Scanner | various | Research tools for both books |
+| Watchlist, News, Market Scanner | various | Research tools for both books |
 | Portfolio Managers, Subscription | `/users`, `/subscription` | Super Admin only: users, impersonation, seats, Razorpay |
 
 **Roles:** `super_admin`, `admin`, `portfolio_manager`, `research_analyst` and `viewer` (a client portal login, which sees only its own book). A manager sees only the clients they own.

@@ -6,7 +6,6 @@ import {
   ClientFamily,
   CorporateActions,
   Faq,
-  Integrations,
   MarketResearch,
   PerformanceAnalytics,
   PortfolioIntelligence,
@@ -39,7 +38,6 @@ export default function HomePage() {
       <PerformanceAnalytics />
       <Reporting />
       <MarketResearch />
-      <Integrations />
       <Security />
       <Audiences />
       <WhyOrbit360 />

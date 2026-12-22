@@ -10,7 +10,6 @@ import {
   CalendarClock,
   FileText,
   Settings,
-  Gauge,
   Newspaper,
   Radar,
   CreditCard,
@@ -88,8 +87,6 @@ export const navSections: NavSection[] = [
       { label: 'Event Center', href: '/events', icon: CalendarClock, visible: isNotClientLogin },
       { label: 'News Center', href: '/news', icon: Newspaper, visible: isNotClientLogin },
       { label: 'Market Scanner', href: '/market-scanner', icon: Radar, visible: isNotClientLogin },
-      // Super Admin only (user decision 2026-12-22), matching the API.
-      { label: 'Fundamentals', href: '/fundamentals', icon: Gauge, visible: isSuperAdmin },
       { label: 'Performance', href: '/performance', icon: LineChart },
       { label: 'Reports', href: '/reports', icon: FileText },
     ],

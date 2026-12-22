@@ -55,7 +55,7 @@ export const NAV: NavGroup[] = [
       { label: 'Performance analytics', href: '/platform/performance-analytics', description: 'XIRR, benchmarks, snapshots and attribution' },
       { label: 'Corporate actions', href: '/platform/corporate-actions', description: 'Splits, bonuses, dividends and demergers' },
       { label: 'Reporting & review packs', href: '/platform/reporting', description: 'Statements, fee and tax reports, quarterly packs' },
-      { label: 'Market intelligence', href: '/platform/market-intelligence', description: 'Security master, fundamentals, news and scanner' },
+      { label: 'Market intelligence', href: '/platform/market-intelligence', description: 'Security master, news and scanner' },
     ],
   },
   {

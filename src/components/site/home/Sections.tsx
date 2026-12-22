@@ -34,7 +34,6 @@ import { ReportsPreview } from '@/components/site/previews/ReportsPreview';
 import { ResearchPreview } from '@/components/site/previews/ResearchPreview';
 import { PerformanceChart } from '@/components/site/charts/PerformanceChart';
 import { ValuationVsReturn } from '@/components/site/sections/ValuationVsReturn';
-import { IntegrationGrid } from '@/components/site/sections/IntegrationGrid';
 
 /* 02 ─ Brand introduction ─────────────────────────────────────────────── */
 
@@ -63,7 +62,7 @@ const CAPABILITIES = [
   {
     n: '04',
     title: 'Research & Market Intelligence',
-    body: 'Access market prices, fundamentals, corporate actions and research information.',
+    body: 'Access market prices, corporate actions and research information.',
     href: '/platform/market-intelligence',
     icon: Network,
   },
@@ -399,7 +398,7 @@ export function MarketResearch() {
               items={[
                 'Market prices from public data providers, refreshed through the day where supported',
                 'Security master with identifier resolution (ISIN, exchange codes, FIGI)',
-                'Company fundamentals and market capitalisation bands',
+                'Market capitalisation bands for India and the US',
                 'Sector classification with manual overrides',
                 'Exchange filings and news feeds',
                 'Watchlists and a market scanner for India and the US',
@@ -408,26 +407,6 @@ export function MarketResearch() {
             <p className="mt-6 text-xs leading-relaxed text-muted">Price timeliness depends on the provider and exchange; quotes may be delayed.</p>
           </Reveal>
         </div>
-      </div>
-    </Section>
-  );
-}
-
-/* 11 ─ Integrations ──────────────────────────────────────────────────── */
-
-export function Integrations() {
-  return (
-    <Section tone="white" aria-labelledby="integrations-title">
-      <div className="shell">
-        <div className="grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
-          <SectionHeader id="integrations-title" index="10" eyebrow="Integrations" title="Connected to the Financial Ecosystem." />
-          <Reveal>
-            <p className="lede lg:pb-2">Market data, reference data, a broker connection and payments — each kept to the job it does.</p>
-          </Reveal>
-        </div>
-        <Reveal className="mt-14">
-          <IntegrationGrid />
-        </Reveal>
       </div>
     </Section>
   );
@@ -452,7 +431,7 @@ export function Security() {
         <div className="lg:sticky lg:top-32 lg:self-start">
           <SectionHeader
             id="security-title"
-            index="11"
+            index="10"
             eyebrow="Security & access"
             title="Professional Portfolio Management Requires Professional Controls."
             lede="Plainly stated: how Orbit360 authenticates people, limits what they can see and protects the settings it stores."
@@ -568,7 +547,7 @@ export function Audiences() {
   return (
     <Section tone="paper" id="audiences" aria-labelledby="audiences-title">
       <div className="shell">
-        <SectionHeader id="audiences-title" index="12" eyebrow="Who uses Orbit360" title="Designed for Professionals Who Manage Wealth." />
+        <SectionHeader id="audiences-title" index="11" eyebrow="Who uses Orbit360" title="Designed for Professionals Who Manage Wealth." />
         <Stagger className="mt-14 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {AUDIENCES.map((a, i) => {
             const dark = a.tone.includes('navy');
@@ -613,7 +592,7 @@ const WHY = [
   { q: 'What did the portfolio look like then?', a: 'Historical reconstruction', d: 'Positions and values can be rebuilt for past dates from the ledger and historical prices.' },
   { q: 'What does the client receive?', a: 'Professional reporting', d: 'Review packs, performance summaries, fee and tax reports, in PDF and Excel.' },
   { q: 'How do broker trades arrive?', a: 'Broker synchronisation', d: 'A Zerodha Kite connection, contract-note import for supported formats and demat reconciliation.' },
-  { q: 'Where does market data come from?', a: 'Market and research integrations', d: 'Exchange, AMFI and public market-data sources, identifier resolution and fundamentals providers.' },
+  { q: 'Where does market data come from?', a: 'Market and research integrations', d: 'Exchange, AMFI and public market-data sources, identifier resolution and corporate-action providers.' },
 ];
 
 export function WhyOrbit360() {
@@ -622,7 +601,7 @@ export function WhyOrbit360() {
       <div className="shell">
         <SectionHeader
           id="why-title"
-          index="13"
+          index="12"
           eyebrow="Why Orbit360"
           title="Built Around the Way Professional Portfolios Actually Work."
           lede="Nine questions every portfolio professional has to answer — and how Orbit360 answers each of them."
@@ -666,7 +645,7 @@ export function Faq() {
       />
       <div className="shell grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-20">
         <div className="lg:sticky lg:top-32 lg:self-start">
-          <SectionHeader id="faq-title" index="14" eyebrow="Questions" title="Frequently Asked Questions" />
+          <SectionHeader id="faq-title" index="13" eyebrow="Questions" title="Frequently Asked Questions" />
           <Reveal delay={0.1}>
             <p className="mt-5 max-w-sm text-[0.9375rem] leading-relaxed text-muted">Something we haven’t covered? Our team can walk you through it on a private demo.</p>
             <ButtonLink href="/contact" variant="secondary" className="mt-7" arrow>

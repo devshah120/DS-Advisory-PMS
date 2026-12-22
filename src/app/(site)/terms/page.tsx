@@ -57,7 +57,7 @@ export default function TermsPage() {
 
           <h2 id="data">Third-party data</h2>
           <p>
-            Orbit360 uses market, reference and fundamentals data from third parties and public sources. Such data may be delayed, incomplete or corrected after the fact, and its availability depends on the provider. Third-party names are trademarks of their owners; their mention indicates a technical integration, not a partnership or endorsement.
+            Orbit360 uses market and reference data from third parties and public sources. Such data may be delayed, incomplete or corrected after the fact, and its availability depends on the provider. Third-party names are trademarks of their owners; their mention indicates a technical integration, not a partnership or endorsement.
           </p>
 
           <h2 id="platform">Use of the platform</h2>

@@ -155,7 +155,7 @@ export const GLOBAL_ROUTES = ['/dashboard', '/holdings', '/performance'];
 /**
  * Pages about one book that have no Global form yet. While Global is
  * selected they show a "choose a book" screen instead of quietly loading one
- * book. Pages not listed (settings, users, subscription, fundamentals) are not
+ * book. Pages not listed (settings, users, subscription) are not
  * about a book and are unaffected.
  */
 export const BOOK_ONLY_ROUTES = [

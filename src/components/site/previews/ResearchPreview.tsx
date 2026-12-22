@@ -17,10 +17,10 @@ const FILINGS = [
   { d: '02 Dec', k: 'News', t: 'Sector coverage · Google News feed' },
 ];
 
-/** Identifiers and classification are factual; price, fundamentals and dates are illustrative. */
+/** Identifiers and classification are factual; price and dates are illustrative. */
 export function ResearchPreview({ className }: { className?: string }) {
   return (
-    <Frame title="Infosys Ltd" path="Research" active="research" market="IN" label="Sample research view with security master, fundamentals, filings and a watchlist" className={className}>
+    <Frame title="Infosys Ltd" path="Research" active="research" market="IN" label="Sample research view with security master, filings and a watchlist" className={className}>
       <div className="grid gap-2 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-2">
           <Panel>
@@ -44,8 +44,8 @@ export function ResearchPreview({ className }: { className?: string }) {
             {[
               ['Sector', 'Information technology'],
               ['ISIN', 'INE009A01021'],
-              ['P/E (sample)', '24.6×'],
-              ['ROE (sample)', '29.8%'],
+              ['Market cap', 'Large cap'],
+              ['Listed on', 'NSE · BSE'],
             ].map(([k, v]) => (
               <div key={k} className="rounded-lg border border-line p-2">
                 <p className="text-[0.5625rem] font-semibold uppercase tracking-[0.1em] text-muted">{k}</p>

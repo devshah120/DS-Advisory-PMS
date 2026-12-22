@@ -1,4 +1,4 @@
-import { Database, Fingerprint, Newspaper, PieChart, Radar, Ruler, Star, Tags } from 'lucide-react';
+import { CalendarClock, Database, Fingerprint, Newspaper, PieChart, Radar, Star, Tags } from 'lucide-react';
 import { pageMetadata } from '@/lib/site/seo';
 import { PageHero } from '@/components/site/ui/PageHero';
 import { ButtonLink } from '@/components/site/ui/Button';
@@ -11,10 +11,10 @@ import { ResearchPreview } from '@/components/site/previews/ResearchPreview';
 import { HoldingsPreview } from '@/components/site/previews/HoldingsPreview';
 
 export const metadata = pageMetadata({
-  title: 'Market Intelligence — Security Master, Fundamentals & Scanner',
+  title: 'Market Intelligence — Security Master, News & Scanner',
   path: '/platform/market-intelligence',
   description:
-    'A security master with identifier resolution, company fundamentals, sector and market-cap classification, exchange filings and news, watchlists and a market scanner for India and the US.',
+    'A security master with identifier resolution, sector and market-cap classification, exchange filings and news, watchlists and a market scanner for India and the US.',
   keywords: ['Portfolio Analytics Software', 'Market Scanner India', 'Security Master'],
 });
 
@@ -28,7 +28,7 @@ export default function MarketIntelligencePage() {
         ]}
         eyebrow="Market intelligence"
         title="Research that knows what’s in the portfolio."
-        lede="Prices, identifiers, fundamentals, filings and scans — organised around the securities your clients actually hold, in both markets."
+        lede="Prices, identifiers, filings and scans — organised around the securities your clients actually hold, in both markets."
         actions={
           <>
             <ButtonLink href="/contact" size="lg" arrow>
@@ -70,7 +70,7 @@ export default function MarketIntelligencePage() {
               columns={4}
               items={[
                 { icon: Database, title: 'Market prices', body: 'Latest and closing prices from public sources for NSE, BSE and US listings; mutual funds at AMFI NAV.' },
-                { icon: Ruler, title: 'Fundamentals', body: 'Company fundamentals from financial data providers, shown beside the position.' },
+                { icon: CalendarClock, title: 'Corporate actions', body: 'Splits, bonuses, dividends and demergers detected from providers and booked to the ledger.' },
                 { icon: PieChart, title: 'Market capitalisation', body: 'Crore-based bands for Indian listings and dollar bands for US listings, by listing currency.' },
                 { icon: Tags, title: 'Sector classification', body: 'Fund rules, then provider and exchange data; manual sectors can be set per security.' },
                 { icon: Newspaper, title: 'Filings & news', body: 'BSE corporate filings and news feeds for Indian names; provider news for US names.' },

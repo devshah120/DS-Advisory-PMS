@@ -27,7 +27,7 @@ const MARKETS = [
     venues: ['NYSE', 'Nasdaq'],
     value: usdM(SAMPLE_BOOK.us.value),
     xirr: SAMPLE_BOOK.us.xirr,
-    points: ['USD portfolio accounting', 'US-listed securities', 'US market prices', 'Company fundamentals', 'Portfolio valuation', 'Investment performance'],
+    points: ['USD portfolio accounting', 'US-listed securities', 'US market prices', 'Corporate actions', 'Portfolio valuation', 'Investment performance'],
     accent: 'text-emerald',
     ring: 'ring-emerald/25',
     seed: 32,

@@ -25,7 +25,7 @@ const MODULES = [
   { icon: BarChart3, title: 'Performance analytics', body: 'Money-weighted returns, benchmarks, contribution, allocation and daily snapshots.', href: '/platform/performance-analytics' },
   { icon: CalendarClock, title: 'Corporate actions', body: 'Splits, bonuses, dividends and demergers detected, gated and booked with an audit trail.', href: '/platform/corporate-actions' },
   { icon: FileText, title: 'Reporting & review packs', body: 'Quarterly review packs, performance summaries, fee and tax reports in PDF and Excel.', href: '/platform/reporting' },
-  { icon: Network, title: 'Market intelligence', body: 'Security master, fundamentals, sector classification, filings, watchlists and scanner.', href: '/platform/market-intelligence' },
+  { icon: Network, title: 'Market intelligence', body: 'Security master, sector classification, filings, watchlists and scanner.', href: '/platform/market-intelligence' },
 ];
 
 export default function PlatformPage() {
