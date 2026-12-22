@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Download, FileWarning, Info, Sparkles } from 'lucide-react';
 import { useMarket } from '@/components/layout/MarketContext';
+import { useSession } from '@/components/layout/SessionContext';
 import { AssetScopeSelect, useAssetScope } from '@/components/layout/AssetScopeContext';
 import { Badge, Button, EmptyState, HoldingLabel, Modal, Select, Skeleton, Textarea, useToast } from '@/components/ui';
 import { cn } from '@/lib/utils';
@@ -17,7 +18,13 @@ import {
   type SubjectValue,
 } from '@/lib/reportSubject';
 import { analyseRisk, downloadRiskReportPdf, type RiskAnalysis } from '@/lib/riskReportPdf';
-import { downloadClientHoldingsWorkbook, downloadFamilyHoldingsWorkbook, type HoldingsExportRow } from '@/lib/holdingsExport';
+import {
+  downloadClientHoldingsWorkbook,
+  downloadFamilyHoldingsWorkbook,
+  equityMarketCapAllocation,
+  fetchMarketCaps,
+  type HoldingsExportRow,
+} from '@/lib/holdingsExport';
 import type { MarketCapQuote } from '@/lib/market.api';
 import { useExportHygiene } from '@/components/holdings/ExportHygieneGate';
 import { portfolioHistoryApi, type PeriodOption, type PeriodReturn } from '@/lib/portfolio-history.api';
@@ -159,6 +166,11 @@ export function ReportGeneratorModal({
 }) {
   const { toast } = useToast();
   const { market, ready: marketReady } = useMarket();
+  // An RM drafts and edits a review pack; signing it off is the Advisor's. A
+  // client login downloads reports and writes nothing, commentary included.
+  const { role, can } = useSession();
+  const canApprove = can('approvals');
+  const isClientLogin = role === 'viewer';
 
   const [options, setOptions] = useState<SubjectOption[] | null>(null);
   const [subjectValue, setSubjectValue] = useState<SubjectValue>('');
@@ -461,6 +473,9 @@ export function ReportGeneratorModal({
           await downloadClientHoldingsWorkbook(data.name, rows, data.cashBalance, { marketCaps });
         }
       } else {
+        // A client login skips the pre-export check, which is what normally
+        // reads the caps; without them the cap table would be left out.
+        const caps = marketCaps ?? (await fetchMarketCaps(rows));
         await downloadRiskReportPdf({
           subject: data.name,
           subjectKind: data.kind,
@@ -469,6 +484,9 @@ export function ReportGeneratorModal({
           positions: data.positions,
           cashBalance: data.cashBalance,
           memberCount: data.memberCount,
+          // The same equity cap table the holdings workbook prints, from the
+          // same rows and market caps the pre-export check just read.
+          capAllocation: caps ? equityMarketCapAllocation(rows, caps) : undefined,
         });
       }
 
@@ -715,14 +733,18 @@ export function ReportGeneratorModal({
                         Generates a professional commentary from this portfolio's verified return, benchmark,
                         contributors and allocation — no numbers are invented, only written up.
                       </p>
-                      <Button
-                        variant="outline"
-                        onClick={handleGenerateCommentary}
-                        disabled={aiBusy || !period}
-                        leftIcon={<Sparkles className="h-4 w-4" />}
-                      >
-                        Generate Commentary
-                      </Button>
+                      {isClientLogin ? (
+                        <p className="text-[12px] text-ink-tertiary">Your advisor prepares and approves the commentary.</p>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          onClick={handleGenerateCommentary}
+                          disabled={aiBusy || !period}
+                          leftIcon={<Sparkles className="h-4 w-4" />}
+                        >
+                          Generate Commentary
+                        </Button>
+                      )}
                     </div>
                   )}
 
@@ -763,14 +785,20 @@ export function ReportGeneratorModal({
                         <Button variant="outline" size="sm" onClick={handleRegenerateCommentary} loading={aiBusy}>
                           Regenerate
                         </Button>
-                        <Button
-                          size="sm"
-                          onClick={handleApproveAndDownload}
-                          loading={aiBusy}
-                          leftIcon={<Download className="h-4 w-4" />}
-                        >
-                          Approve &amp; Download PDF
-                        </Button>
+                        {canApprove ? (
+                          <Button
+                            size="sm"
+                            onClick={handleApproveAndDownload}
+                            loading={aiBusy}
+                            leftIcon={<Download className="h-4 w-4" />}
+                          >
+                            Approve &amp; Download PDF
+                          </Button>
+                        ) : (
+                          <Button size="sm" disabled title="Only an Advisor / Principal can approve a review pack">
+                            Awaiting Advisor approval
+                          </Button>
+                        )}
                       </div>
                     </div>
                   )}

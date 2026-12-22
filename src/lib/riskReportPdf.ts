@@ -25,6 +25,7 @@ import {
   holdingCell,
 } from './pdfChrome';
 import { holdingName } from './asset-class';
+import { rankGrade, rgb } from './allocationPalette';
 import {
   ASSET_CLASS_LABEL,
   SECTION_ORDER,
@@ -99,6 +100,16 @@ export interface RiskReportInput {
   cashBalance: number;
   /** Member account count, for a household. Omitted for a single mandate. */
   memberCount?: number;
+  /**
+   * The Equity Market Cap Allocation, as holdingsExport's
+   * equityMarketCapAllocation builds it for the workbook. Absent when the
+   * market-cap source was down, in which case the table is left out rather
+   * than printed with every name Unclassified.
+   */
+  capAllocation?: {
+    lines: Array<{ label: string; value: number; weight: number; fill: string; muted: boolean }>;
+    footnotes: string[];
+  };
 }
 
 /** The concentration bands the report scores against. */
@@ -576,6 +587,9 @@ function drawSectors(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number) 
   let cursor = drawSectionTitle(doc, 'Equity sector allocation', y, 110);
 
   const rows = a.sectors.map((s) => [s.label, String(s.positions), money(s.value), weightText(s.weight)]);
+  // The label cells take the same rank grade as the workbook's sector table:
+  // the largest sector deepest, unclassified the ice tint.
+  const grade = rankGrade(a.sectors.map((s) => s.label));
 
   autoTable(doc, {
     startY: cursor,
@@ -615,7 +629,9 @@ function drawSectors(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number) 
       const sector = a.sectors[data.row.index];
       // Over-limit sectors tint, so the exposure driving a breach above is
       // identifiable in the table that explains it.
-      if (sector && sector.weight > CONCENTRATION_LIMITS.singleSector) {
+      if (data.column.index === 0) {
+        data.cell.styles.fillColor = rgb(grade[data.row.index]);
+      } else if (sector && sector.weight > CONCENTRATION_LIMITS.singleSector) {
         data.cell.styles.fillColor = SEVERITY_FILL.breach;
       } else if (data.row.index % 2 === 0) {
         data.cell.styles.fillColor = STONE;
@@ -629,6 +645,84 @@ function drawSectors(doc: jsPDF, y: number, a: RiskAnalysis, money: (n: number) 
   });
 
   return ((doc as any).lastAutoTable.finalY as number) + 14;
+}
+
+/**
+ * Equity market cap allocation: the workbook's table, line for line. Bands
+ * keep their fixed tints (Large deepest) and fund or master-pinned lines their
+ * steel blues, exactly as the workbook fills them; every weight is a share of
+ * the Equity sleeve, so the column foots to 100%.
+ */
+function drawMarketCaps(
+  doc: jsPDF,
+  y: number,
+  caps: RiskReportInput['capAllocation'],
+  money: (n: number) => string,
+): number {
+  if (!caps || caps.lines.length === 0) return y;
+  const cursor = drawSectionTitle(doc, 'Equity market cap allocation', y, 90);
+  const total = caps.lines.reduce((s, l) => s + l.value, 0);
+
+  autoTable(doc, {
+    startY: cursor,
+    margin: { left: MARGIN, right: MARGIN },
+    tableWidth: CONTENT_W,
+    theme: 'plain',
+    head: [['Market Cap', 'Value', '% of Equity']],
+    body: caps.lines.map((l) => [l.label, money(l.value), weightText(l.weight)]),
+    foot: [['Total Equity', money(total), weightText(total > 0 ? 1 : 0)]],
+    footStyles: { fillColor: STONE, textColor: INK, fontStyle: 'bold', fontSize: 8.5 },
+    headStyles: {
+      fillColor: NAVY,
+      textColor: WHITE,
+      fontStyle: 'bold',
+      fontSize: 8,
+      cellPadding: { top: 5, bottom: 5, left: 6, right: 6 },
+    },
+    styles: {
+      font: 'helvetica',
+      fontSize: 8.5,
+      cellPadding: { top: 4.5, bottom: 4.5, left: 6, right: 6 },
+      lineColor: HAIRLINE,
+      lineWidth: 0.4,
+      textColor: INK,
+    },
+    columnStyles: {
+      0: { cellWidth: CONTENT_W * 0.56 },
+      1: { cellWidth: CONTENT_W * 0.24, halign: 'right' },
+      2: { cellWidth: CONTENT_W * 0.2, halign: 'right', fontStyle: 'bold' },
+    },
+    didParseCell: (data) => {
+      if (data.section === 'foot' && data.column.index > 0) data.cell.styles.halign = 'right';
+      if (data.section !== 'body') return;
+      const line = caps.lines[data.row.index];
+      if (data.column.index === 0) {
+        data.cell.styles.fillColor = rgb(line.fill);
+        if (line.muted) {
+          data.cell.styles.textColor = GREY;
+          data.cell.styles.fontStyle = 'italic';
+        }
+      } else if (data.row.index % 2 === 0) {
+        data.cell.styles.fillColor = STONE;
+      }
+    },
+  });
+
+  let after = (doc as any).lastAutoTable.finalY as number;
+  if (caps.footnotes.length) {
+    after += 2;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...GREY);
+    for (const note of caps.footnotes) {
+      const lines = doc.splitTextToSize(note, CONTENT_W) as string[];
+      after += 10;
+      doc.text(lines, MARGIN, after);
+      after += (lines.length - 1) * 9;
+    }
+    after += 10;
+  }
+  return after + 14;
 }
 
 /**
@@ -728,6 +822,7 @@ export function buildRiskReportPdf(input: RiskReportInput): jsPDF {
   y = drawAssetClasses(doc, y, a, money);
   y = drawLimits(doc, y, a);
   y = drawSectors(doc, y, a, money);
+  y = drawMarketCaps(doc, y, input.capAllocation, money);
   y = drawPositions(doc, y, a, money);
 
   drawFooter(doc, y, input.currency, riskNotes(a), { legend: false });

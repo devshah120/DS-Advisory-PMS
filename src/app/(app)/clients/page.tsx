@@ -13,6 +13,7 @@ import {
 import { Client, RiskProfile, ClientStatus } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket } from '@/components/layout/MarketContext';
+import { useSession } from '@/components/layout/SessionContext';
 import {
   Card,
   Badge,
@@ -39,6 +40,11 @@ export default function ClientsPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { market, meta, ready: marketReady } = useMarket();
+  // Deleting a client and exporting the whole client list are an Advisor's
+  // (and Super Admin's) calls; an RM edits only the clients assigned to them.
+  const { can } = useSession();
+  const canDelete = can('clients.delete');
+  const canExportBook = can('exports.full');
   const currency = meta.currency;
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
@@ -79,6 +85,14 @@ export default function ClientsPage() {
     : 0;
 
   const handleDelete = async (client: Client) => {
+    // A delete is a hard cascade (holdings, ledger, valuations, the client's
+    // login) and the database has no backups, so it is never one click.
+    if (
+      !window.confirm(
+        `Permanently delete ${client.name}?\n\nThis removes the client with every holding, transaction and valuation, and their login. It cannot be undone.`,
+      )
+    )
+      return;
     const snapshot = clients;
     setClients((prev) => prev.filter((c) => c.id !== client.id));
     try {
@@ -197,17 +211,19 @@ export default function ClientsPage() {
           >
             Edit
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            leftIcon={<Trash2 className="h-3.5 w-3.5" />}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleDelete(r);
-            }}
-          >
-            Remove
-          </Button>
+          {canDelete && (
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleDelete(r);
+              }}
+            >
+              Remove
+            </Button>
+          )}
         </div>
       ),
     },
@@ -236,7 +252,7 @@ export default function ClientsPage() {
           rowKey={(r) => r.id}
           searchPlaceholder="Search clients, brokers, or accounts…"
           searchKeys={(r) => `${r.name} ${r.broker} ${r.accountNumber} ${r.benchmark}`}
-          onExport={(rows) => {
+          onExport={!canExportBook ? undefined : (rows) => {
             exportToCsv('clients.csv', columns, rows);
             toast({ tone: 'success', title: 'Exported', description: `${rows.length} rows downloaded` });
           }}

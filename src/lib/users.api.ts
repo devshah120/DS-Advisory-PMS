@@ -1,5 +1,5 @@
 import { apiClient } from './api';
-import { AssignableManager, UserRole } from '@/types';
+import { AssignableManager, Permission, UserRole } from '@/types';
 
 /** Shape returned by GET/PATCH /users/me. Never carries a password. */
 export interface UserProfile {
@@ -13,6 +13,10 @@ export interface UserProfile {
   avatar: string | null;
   /** The books this login may open: ['INDIA'], ['US'] or both. */
   markets?: Array<'INDIA' | 'US'>;
+  /** What this login may do; absent from an API older than RBAC. */
+  permissions?: Permission[];
+  /** RM / Analyst only: the Advisor / Principal they work under. */
+  principalId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,8 +48,18 @@ export interface StaffUser {
   isClientLogin: boolean;
   /** The books this login may open: ['INDIA'], ['US'] or both. */
   markets: Array<'INDIA' | 'US'>;
+  /** RM / Analyst only: the Advisor / Principal they work under. */
+  principalId?: string | null;
+  principalName?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** An RM / Analyst on an Advisor's team: the "Assigned RMs" options. */
+export interface TeamMember {
+  id: string;
+  name: string;
+  email: string;
 }
 
 export interface CreateUserInput {
@@ -54,11 +68,12 @@ export interface CreateUserInput {
   email: string;
   password: string;
   /**
-   * Optional and effectively ignored: POST /users creates Portfolio Managers
-   * only, and the API fixes the role server-side regardless of what is sent.
-   * Kept on the type so an older caller still passing it type-checks.
+   * 'portfolio_manager' (Advisor / Principal, the default) or
+   * 'research_analyst' (RM / Analyst, which needs `principalId`). Anything
+   * else becomes an Advisor on the API.
    */
   role?: UserRole;
+  principalId?: string | null;
   organization?: string;
   active?: boolean;
   /** Omitted means both books. */
@@ -76,6 +91,7 @@ export type AdminUpdateUserInput = Partial<{
   organization: string;
   active: boolean;
   markets: Array<'INDIA' | 'US'>;
+  principalId: string | null;
 }>;
 
 export interface UserPreferences {
@@ -111,6 +127,17 @@ export const usersApi = {
     const res = await apiClient
       .getClient()
       .get<AssignableManager[]>('/users/assignable');
+    return res.data;
+  },
+
+  /**
+   * RM / Analyst logins on an Advisor's team. An Advisor gets their own; a
+   * Super Admin passes the client's owner. Others get a 403.
+   */
+  async getTeam(principalId?: string | null) {
+    const res = await apiClient
+      .getClient()
+      .get<TeamMember[]>('/users/team', { params: principalId ? { principalId } : undefined });
     return res.data;
   },
 

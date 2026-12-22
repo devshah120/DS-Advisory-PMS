@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { CreateClientInput, parseApiError } from '@/lib/clients.api';
 import { familiesApi } from '@/lib/families.api';
-import { usersApi } from '@/lib/users.api';
+import { usersApi, type TeamMember } from '@/lib/users.api';
 import { useSession } from '@/components/layout/SessionContext';
 import { AssignableManager, Family, RiskProfile } from '@/types';
 import { useMarket } from '@/components/layout/MarketContext';
@@ -61,6 +61,11 @@ export interface ClientFormValues {
    * Empty means UNASSIGNED, which is visible to Super Admins only.
    */
   ownerId: string;
+  /**
+   * RM / Analyst logins who work this mandate. Shown to an Advisor (their own
+   * team) and a Super Admin (the owner's team); an RM never edits it.
+   */
+  assignedUserIds: string[];
   notes: string;
 }
 
@@ -79,6 +84,7 @@ export const emptyClientForm: ClientFormValues = {
   familyId: '',
   newFamilyName: '',
   ownerId: '',
+  assignedUserIds: [],
   notes: '',
 };
 
@@ -106,8 +112,33 @@ export default function ClientForm({
   const [families, setFamilies] = useState<Family[]>([]);
   // Only a Super Admin may assign a mandate to someone else, so the options are
   // fetched only for them — the endpoint 403s for anyone else by design.
-  const { isSuperAdmin, ready: sessionReady } = useSession();
+  const { isSuperAdmin, ready: sessionReady, can } = useSession();
   const [managers, setManagers] = useState<AssignableManager[]>([]);
+  // The RMs who could work this client: the Advisor's own team, or for a
+  // Super Admin the team of whichever Advisor the client is assigned to.
+  const canAssign = sessionReady && can('clients.assign');
+  const [team, setTeam] = useState<TeamMember[]>([]);
+  useEffect(() => {
+    if (!canAssign) return;
+    if (isSuperAdmin && !form.ownerId) {
+      setTeam([]);
+      return;
+    }
+    let mounted = true;
+    usersApi
+      .getTeam(isSuperAdmin ? form.ownerId : undefined)
+      .then((rows) => {
+        if (!mounted) return;
+        setTeam(rows);
+        // A Super Admin moving the client to another Advisor: the old team's
+        // RMs cannot follow it, so they drop out of the selection.
+        setForm((f) => ({ ...f, assignedUserIds: f.assignedUserIds.filter((id) => rows.some((r) => r.id === id)) }));
+      })
+      .catch(() => mounted && setTeam([]));
+    return () => {
+      mounted = false;
+    };
+  }, [canAssign, isSuperAdmin, form.ownerId]);
 
   useEffect(() => {
     if (!sessionReady || !isSuperAdmin) return;
@@ -235,6 +266,8 @@ export default function ClientForm({
       // from the session and ignores this field, so posting it would be noise
       // that reads as though a manager could choose.
       ...(isSuperAdmin ? { ownerId: form.ownerId || null } : {}),
+      // Only an Advisor or Super Admin may change who works the client.
+      ...(canAssign ? { assignedUserIds: form.assignedUserIds } : {}),
       name: form.name.trim(),
       broker: form.broker.trim(),
       accountNumber: form.accountNumber.trim(),
@@ -484,6 +517,46 @@ export default function ClientForm({
                 </option>
               ))}
             </Select>
+          )}
+          {canAssign && (
+            <fieldset className="md:col-span-2">
+              <legend className="mb-1.5 text-[13px] font-medium text-ink">Assigned RMs</legend>
+              {team.length === 0 ? (
+                <p className="text-xs text-ink-tertiary">
+                  {isSuperAdmin && !form.ownerId
+                    ? 'Assign the client to an Advisor first. RMs only work their own Advisor’s clients.'
+                    : 'No RM / Analyst logins on this Advisor’s team yet. A Super Admin adds them from Users & Roles.'}
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  {team.map((m) => {
+                    const checked = form.assignedUserIds.includes(m.id);
+                    return (
+                      <label key={m.id} className="inline-flex cursor-pointer items-center gap-2 text-[13.5px] text-ink">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-border text-brand focus:ring-brand/25"
+                          checked={checked}
+                          onChange={() =>
+                            setForm((f) => ({
+                              ...f,
+                              assignedUserIds: checked
+                                ? f.assignedUserIds.filter((id) => id !== m.id)
+                                : [...f.assignedUserIds, m.id],
+                            }))
+                          }
+                        />
+                        {m.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              {errors.assignedUserIds && <p className="mt-1 text-xs text-danger">{errors.assignedUserIds}</p>}
+              <p className="mt-1 text-xs text-ink-tertiary">
+                An RM sees only the clients ticked here. They cannot delete clients, approve, or export the full book.
+              </p>
+            </fieldset>
           )}
         </div>
         <div className="mt-5">

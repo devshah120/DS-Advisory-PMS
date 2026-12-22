@@ -8,6 +8,7 @@ import { transactionsApi } from '@/lib/transactions.api';
 import { formatCurrency, formatCompactCurrency, cn } from '@/lib/utils';
 import { Transaction, Client, TransactionType } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
+import { useSession } from '@/components/layout/SessionContext';
 import { useMarket } from '@/components/layout/MarketContext';
 import { CashFlowModal } from '@/components/transactions/CashFlowModal';
 import { DividendModal } from '@/components/transactions/DividendModal';
@@ -61,6 +62,8 @@ const isDemergerRow = (r: { type: string; corporateActionId?: string | null }) =
 const DEMERGER_LOCK = 'Written by a demerger. Amend or roll back the demerger in the Event Center.';
 
 export default function TransactionsPage() {
+  // The ledger across the whole book is an Advisor's export, not an RM's.
+  const canExportBook = useSession().can('exports.full');
   const router = useRouter();
   const { toast } = useToast();
   const { market, meta, ready: marketReady } = useMarket();
@@ -592,7 +595,7 @@ export default function TransactionsPage() {
                 </Button>
               </>
             )}
-            onExport={(rows) => {
+            onExport={!canExportBook ? undefined : (rows) => {
               // Export what is on screen — the flows view has its own column set.
               exportToCsv(
                 view === 'flows' ? 'cash-flows.csv' : 'transactions.csv',

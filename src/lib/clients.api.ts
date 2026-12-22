@@ -52,6 +52,8 @@ export interface CreateClientInput {
    * Null means UNASSIGNED (Super-Admin-visible only).
    */
   ownerId?: string | null;
+  /** RM / Analyst logins who work this mandate. Advisor / Super Admin only. */
+  assignedUserIds?: string[];
   status?: ClientStatus;
   cashBalance?: number;
   portfolioValue?: number;

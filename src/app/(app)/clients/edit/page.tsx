@@ -60,6 +60,7 @@ function EditClientPageInner() {
           // unrelated edit must not silently unassign the mandate from its
           // manager. Ignored by the API for non-admins.
           ownerId: client.ownerId ?? '',
+          assignedUserIds: client.assignedUserIds ?? [],
           notes: client.notes ?? '',
         });
       } catch {

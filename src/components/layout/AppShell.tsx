@@ -11,6 +11,7 @@ import { PageHeaderProvider, usePageHeader } from './PageHeaderContext';
 import { MarketProvider, useMarket } from './MarketContext';
 import { GlobalBookPrompt } from './GlobalBookPrompt';
 import { isBookOnlyRoute } from '@/lib/market-scope';
+import { isClientLoginPath } from '@/lib/navigation';
 import { SessionProvider, useSession } from './SessionContext';
 import { SeatLockedScreen } from './SeatLockedScreen';
 import { SeatEndingBanner } from './SeatEndingBanner';
@@ -64,7 +65,12 @@ function AppShellInner({
   // handlers rather than the ones captured when the heading last changed.
   const { title, subtitle, ref: headingRef } = usePageHeader();
   const actions = headingRef.current.actions;
-  const { seat, ready: sessionReady } = useSession();
+  const { seat, ready: sessionReady, role } = useSession();
+  // Client (Read-Only) logins see their household's dashboard and reports and
+  // nothing else; a typed or bookmarked staff URL lands them back home.
+  useEffect(() => {
+    if (sessionReady && role === 'viewer' && !isClientLoginPath(pathname)) router.replace('/dashboard');
+  }, [sessionReady, role, pathname, router]);
   // A lapsed seat sees the renewal screen in place of every page except its
   // own account settings. The API refuses those pages' data anyway.
   const seatLocked = !!seat?.locked && !pathname.startsWith('/settings');

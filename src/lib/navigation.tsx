@@ -16,14 +16,25 @@ import {
   CreditCard,
   ClipboardCheck,
   RefreshCw,
+  ScrollText,
   type LucideIcon,
 } from 'lucide-react';
-import { isSuperAdmin, type UserRole } from '@/types';
+import { ROLE_PERMISSIONS, isSuperAdmin, type Permission, type UserRole } from '@/types';
 
-// Client-portal logins are role `viewer` (see users/page.tsx). They land on
-// their own book already, so a screen for managing every client in the firm
-// has nothing for them to do there.
+// Client-portal logins are role `viewer`: Client (Read-Only). They see their
+// own household's dashboard and download its reports, nothing else, so every
+// screen beyond those is staff-only.
 const isNotClientLogin = (role: UserRole | null | undefined) => role !== 'viewer';
+const holds = (permission: Permission) => (role: UserRole | null | undefined) =>
+  !!role && ROLE_PERMISSIONS[role]?.includes(permission);
+
+/**
+ * Where a client login may go. Anything else redirects to the dashboard (see
+ * the app layout); the API refuses their writes regardless.
+ */
+export const CLIENT_LOGIN_PATHS = ['/dashboard', '/holdings', '/performance', '/reports', '/settings'];
+export const isClientLoginPath = (pathname: string) =>
+  CLIENT_LOGIN_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 export interface NavItem {
   label: string;
@@ -56,10 +67,13 @@ export const navSections: NavSection[] = [
     title: 'Manage',
     items: [
       { label: 'Clients', href: '/clients', icon: Users, visible: isNotClientLogin },
-      { label: 'Transactions', href: '/transactions', icon: ArrowLeftRight },
+      { label: 'Transactions', href: '/transactions', icon: ArrowLeftRight, visible: isNotClientLogin },
       // Route stays /users — renaming the path would break bookmarks and the
       // API's own /users endpoints for no gain. Only the label changed.
-      { label: 'Portfolio Managers', href: '/users', icon: UserCog, visible: isSuperAdmin },
+      { label: 'Users & Roles', href: '/users', icon: UserCog, visible: isSuperAdmin },
+      // Who changed a price, a trade or a client, and when. Advisors read their
+      // own book's trail; the Super Admin reads the firm's.
+      { label: 'Audit Trail', href: '/audit', icon: ScrollText, visible: holds('audit.read') },
       // What managers pay the firm for their seat — trial length, plan prices
       // and the Razorpay keys. Sits next to Portfolio Managers because it
       // governs those same logins. Super Admin only, matching the API.
@@ -69,14 +83,14 @@ export const navSections: NavSection[] = [
   {
     title: 'Insights',
     items: [
-      { label: 'Watchlist', href: '/watchlist', icon: Eye },
+      { label: 'Watchlist', href: '/watchlist', icon: Eye, visible: isNotClientLogin },
       // Generated from a client's book rather than typed in; a client login has
       // only its own book, which Holdings already shows.
       { label: 'Client Watchlist', href: '/watchlist/portfolio', icon: ListChecks, visible: isNotClientLogin },
-      { label: 'Event Center', href: '/events', icon: CalendarClock },
-      { label: 'News Center', href: '/news', icon: Newspaper },
-      { label: 'Market Scanner', href: '/market-scanner', icon: Radar },
-      { label: 'Fundamentals', href: '/fundamentals', icon: Gauge },
+      { label: 'Event Center', href: '/events', icon: CalendarClock, visible: isNotClientLogin },
+      { label: 'News Center', href: '/news', icon: Newspaper, visible: isNotClientLogin },
+      { label: 'Market Scanner', href: '/market-scanner', icon: Radar, visible: isNotClientLogin },
+      { label: 'Fundamentals', href: '/fundamentals', icon: Gauge, visible: isNotClientLogin },
       { label: 'Performance', href: '/performance', icon: LineChart },
       { label: 'Reports', href: '/reports', icon: FileText },
     ],

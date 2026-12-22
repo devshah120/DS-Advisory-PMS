@@ -12,7 +12,7 @@ import {
 import { usersApi, type UserProfile } from '@/lib/users.api';
 import { SEAT_LAPSED_EVENT, seatApi } from '@/lib/subscription.api';
 import type { MySeat } from '@/types/subscription';
-import { isSuperAdmin, type UserRole } from '@/types';
+import { ROLE_PERMISSIONS, isSuperAdmin, type Permission, type UserRole } from '@/types';
 
 /**
  * The signed-in user, fetched once for the whole shell.
@@ -35,6 +35,8 @@ interface SessionValue {
   seat: MySeat | null;
   /** True when the API refuses this login until its seat is renewed. */
   locked: boolean;
+  /** Whether this login holds a permission (see types ROLE_PERMISSIONS). False until loaded. */
+  can: (permission: Permission) => boolean;
   refresh: () => Promise<void>;
   refreshSeat: () => Promise<void>;
 }
@@ -46,6 +48,7 @@ const SessionContext = createContext<SessionValue>({
   isSuperAdmin: false,
   seat: null,
   locked: false,
+  can: () => false,
   refresh: async () => {},
   refreshSeat: async () => {},
 });
@@ -98,6 +101,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       isSuperAdmin: isSuperAdmin(profile?.role),
       seat,
       locked: !!seat?.locked,
+      can: (permission: Permission) => {
+        const list = profile?.permissions ?? (profile?.role ? ROLE_PERMISSIONS[profile.role] : []);
+        return !!list?.includes(permission);
+      },
       refresh,
       refreshSeat,
     }),

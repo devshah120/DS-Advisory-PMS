@@ -18,9 +18,41 @@ export type UserRole =
 export const ROLE_LABELS: Record<UserRole, string> = {
   super_admin: 'Super Admin',
   admin: 'Admin',
-  portfolio_manager: 'Portfolio Manager',
-  research_analyst: 'Research Analyst',
-  viewer: 'Viewer',
+  portfolio_manager: 'Advisor / Principal',
+  research_analyst: 'RM / Analyst',
+  viewer: 'Client (Read-Only)',
+};
+
+/**
+ * What a role may do. Mirrors common/auth/permissions.ts on the API, which is
+ * the boundary; the UI only hides what would be refused. /users/me returns the
+ * login's list, and this table is the fallback for an older API that does not.
+ */
+export type Permission =
+  | 'users.manage'
+  | 'billing.manage'
+  | 'clients.delete'
+  | 'clients.assign'
+  | 'approvals'
+  | 'exports.full'
+  | 'audit.read'
+  | 'book.write';
+
+const ADVISOR_PERMISSIONS: Permission[] = [
+  'clients.delete',
+  'clients.assign',
+  'approvals',
+  'exports.full',
+  'audit.read',
+  'book.write',
+];
+
+export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
+  super_admin: ['users.manage', 'billing.manage', ...ADVISOR_PERMISSIONS],
+  admin: ADVISOR_PERMISSIONS,
+  portfolio_manager: ADVISOR_PERMISSIONS,
+  research_analyst: ['book.write'],
+  viewer: [],
 };
 
 /**
@@ -102,6 +134,8 @@ export interface Client {
    * mandate is UNASSIGNED and visible to Super Admins only.
    */
   ownerId?: string | null;
+  /** RM / Analyst logins (on the owner's team) who work this mandate. */
+  assignedUserIds?: string[];
   notes?: string;
   createdAt: Date;
   updatedAt: Date;

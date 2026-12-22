@@ -35,8 +35,24 @@ const roleTone: Record<UserRole, 'brand' | 'info' | 'neutral'> = {
   viewer: 'neutral',
 };
 
-/** Blank new-user form. Portfolio Manager is the role this screen exists to create. */
+/** The two staff roles this screen hands out. Super Admin is provisioned by script. */
+const STAFF_ROLE_OPTIONS: Array<{ value: UserRole; label: string; helper: string }> = [
+  {
+    value: 'portfolio_manager',
+    label: ROLE_LABELS.portfolio_manager,
+    helper: 'Every client in their own book, approvals and full exports. Holds a paid seat.',
+  },
+  {
+    value: 'research_analyst',
+    label: ROLE_LABELS.research_analyst,
+    helper:
+      'Only the clients their Advisor assigns to them. Cannot delete clients, approve, or export the full book. No seat of their own.',
+  },
+];
+
+/** Blank new-user form. Advisor / Principal is the default role. */
 const EMPTY_FORM = {
+  principalId: '',
   firstName: '',
   lastName: '',
   email: '',
@@ -57,6 +73,10 @@ const BOOK_OPTIONS: Array<{ value: BookChoice; label: string }> = [
   { value: 'INDIA', label: 'India book only' },
   { value: 'US', label: 'US book only' },
 ];
+
+/** Only the two staff roles can be switched here; the Super Admin and client logins cannot. */
+const roleEditable = (u: StaffUser) =>
+  !u.isClientLogin && (u.role === 'portfolio_manager' || u.role === 'research_analyst');
 
 const toMarkets = (b: BookChoice): Array<'INDIA' | 'US'> => (b === 'BOTH' ? ['INDIA', 'US'] : [b]);
 const toChoice = (m: Array<'INDIA' | 'US'> | undefined): BookChoice =>
@@ -111,14 +131,20 @@ export default function UsersPage() {
   }, []);
 
   usePageHeading({
-    title: 'Portfolio Managers',
-    subtitle: 'Manager logins and the books they run',
+    title: 'Users & Roles',
+    subtitle: 'Advisors, their RMs, and the books they run',
     actions: allowed ? (
       <Button leftIcon={<Plus className="h-4 w-4" />} onClick={openCreate}>
-        Add Portfolio Manager
+        Add user
       </Button>
     ) : null,
   });
+
+  // The Advisors an RM can be put under: active Advisor logins.
+  const principals = useMemo(
+    () => users.filter((u) => u.role === 'portfolio_manager' && u.active),
+    [users],
+  );
 
   // The route is only linked in the sidebar for a Super Admin, but a URL can be
   // typed. The list request would 403 on its own; resolving the role first lets
@@ -174,6 +200,7 @@ export default function UsersPage() {
       role: user.role,
       active: user.active,
       books: toChoice(user.markets),
+      principalId: user.principalId ?? '',
     });
     setFormErrors({});
     setCreating(false);
@@ -204,6 +231,8 @@ export default function UsersPage() {
       errs.password = 'Password must be at least 8 characters';
     else if (!creating && form.password && form.password.length < 8)
       errs.password = 'Password must be at least 8 characters';
+    if (form.role === 'research_analyst' && !form.principalId)
+      errs.principalId = 'Choose the Advisor / Principal this RM works under';
 
     setFormErrors(errs);
     return Object.keys(errs).length === 0;
@@ -219,7 +248,8 @@ export default function UsersPage() {
           lastName: form.lastName.trim(),
           email: form.email.trim().toLowerCase(),
           password: form.password,
-          // `role` is not sent: the API creates a Portfolio Manager either way.
+          role: form.role,
+          ...(form.role === 'research_analyst' && { principalId: form.principalId }),
           active: form.active,
           markets: toMarkets(form.books),
           ...(form.organization.trim() && { organization: form.organization.trim() }),
@@ -242,9 +272,12 @@ export default function UsersPage() {
           patch.email = form.email.trim().toLowerCase();
         if (form.organization.trim() !== (editing.organization ?? ''))
           patch.organization = form.organization.trim();
-        // `role` is deliberately never patched: it is no longer editable here,
-        // and sending it would let an edit demote the Super Admin or flip a
-        // client-portal login into staff via a stale form value.
+        // Role moves only between the two staff roles, and never for the
+        // Super Admin or a client-portal login (their field is read-only), so
+        // a stale form value cannot demote one or promote the other.
+        if (roleEditable(editing) && form.role !== editing.role) patch.role = form.role;
+        if (form.role === 'research_analyst' && form.principalId !== (editing.principalId ?? ''))
+          patch.principalId = form.principalId;
         if (form.active !== editing.active) patch.active = form.active;
         if (form.books !== toChoice(editing.markets)) patch.markets = toMarkets(form.books);
         if (form.password) patch.password = form.password;
@@ -303,7 +336,16 @@ export default function UsersPage() {
         key: 'role',
         header: 'Role',
         accessor: (u) => u.roleLabel,
-        render: (u) => <Badge tone={roleTone[u.role] ?? 'neutral'}>{u.roleLabel}</Badge>,
+        render: (u) => (
+          <div className="min-w-0">
+            <Badge tone={roleTone[u.role] ?? 'neutral'}>{u.roleLabel}</Badge>
+            {u.role === 'research_analyst' && (
+              <p className="mt-1 truncate text-[12px] text-ink-tertiary">
+                {u.principalName ? `Under ${u.principalName}` : 'No Advisor set'}
+              </p>
+            )}
+          </div>
+        ),
       },
       {
         key: 'books',
@@ -439,10 +481,10 @@ export default function UsersPage() {
           columns={columns}
           data={users}
           rowKey={(u) => u.id}
-          searchPlaceholder="Search portfolio managers…"
-          searchKeys={(u) => `${u.firstName} ${u.lastName} ${u.email} ${u.roleLabel}`}
-          emptyTitle="No portfolio managers yet"
-          emptyDescription="Add a Portfolio Manager to get started."
+          searchPlaceholder="Search users…"
+          searchKeys={(u) => `${u.firstName} ${u.lastName} ${u.email} ${u.roleLabel} ${u.principalName ?? ''}`}
+          emptyTitle="No users yet"
+          emptyDescription="Add an Advisor / Principal to get started."
         />
       </Card>
 
@@ -450,10 +492,10 @@ export default function UsersPage() {
         isOpen={formOpen}
         onClose={closeForm}
         size="xl"
-        title={creating ? 'Add Portfolio Manager' : 'Edit account'}
+        title={creating ? 'Add user' : 'Edit account'}
         description={
           creating
-            ? 'Create a manager login. They start with no clients — assign mandates to them from the client form.'
+            ? 'An Advisor starts with an empty book: assign mandates from the client form. An RM sees only the clients their Advisor assigns to them.'
             : 'Update this account’s details or access.'
         }
         footer={
@@ -462,7 +504,7 @@ export default function UsersPage() {
               Cancel
             </Button>
             <Button onClick={handleSave} loading={saving}>
-              {creating ? 'Create Portfolio Manager' : 'Save changes'}
+              {creating ? `Create ${ROLE_LABELS[form.role]}` : 'Save changes'}
             </Button>
           </div>
         }
@@ -517,17 +559,51 @@ export default function UsersPage() {
             Super Admin remains unassignable from any UI — the API's
             ASSIGNABLE_ROLES check rejects it regardless of what is posted.
           */}
-          <Input
-            label="Role"
-            value={editing ? editing.roleLabel : ROLE_LABELS.portfolio_manager}
-            readOnly
-            disabled
-            helper={
-              editing
-                ? 'A role cannot be changed here.'
-                : 'Full access to their own clients, transactions, and reporting.'
-            }
-          />
+          {editing && !roleEditable(editing) ? (
+            <Input
+              label="Role"
+              value={editing.roleLabel}
+              readOnly
+              disabled
+              helper={
+                editing.isClientLogin
+                  ? 'A client login is managed from its client record.'
+                  : 'The Super Admin role is provisioned by script, not here.'
+              }
+            />
+          ) : (
+            <Select
+              label="Role"
+              value={form.role}
+              onChange={(e) => setF('role', e.target.value as UserRole)}
+              helper={STAFF_ROLE_OPTIONS.find((o) => o.value === form.role)?.helper}
+            >
+              {STAFF_ROLE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          )}
+          {form.role === 'research_analyst' && (!editing || roleEditable(editing)) && (
+            <Select
+              label="Advisor / Principal"
+              value={form.principalId}
+              onChange={(e) => setF('principalId', e.target.value)}
+              error={formErrors.principalId || undefined}
+              helper="The Advisor whose clients this RM works. Their access follows that Advisor's seat."
+            >
+              <option value="">Choose an Advisor…</option>
+              {principals
+                .filter((p) => p.id !== editing?.id)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.firstName} {p.lastName}
+                    {p.organization ? ` · ${p.organization}` : ''}
+                  </option>
+                ))}
+            </Select>
+          )}
 
           <Select
             label="Books"

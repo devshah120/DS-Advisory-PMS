@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { SECTOR_GRADE as SECTOR_GRADE_HEX, SOFT_BLUE, isUnclassifiedLabel, rankGrade } from './allocationPalette';
 import { applyWorkbookFont, EXCEL_HEADER_SIZE } from './excelFont';
 import { marketApi, type MarketCapQuote } from './market.api';
 import { holdingCode, isMutualFundSymbol } from './asset-class';
@@ -130,27 +131,7 @@ interface Swatch {
   text: string;
 }
 
-/**
- * The tables' label tints: soft blues only, every one far lighter than the
- * navy header band so no line reads as part of the header (the old navy-to-ice
- * grade started at the header's own navy). Dark ink on all of them.
- */
-const SOFT_BLUE = {
-  deep: 'B7CCE6',
-  strong: 'C4D6EC',
-  medium: 'D0DFF1',
-  soft: 'DAE5F4',
-  light: 'E2EBF7',
-  pale: 'E9F0F9',
-  faint: 'EEF4FB',
-  wash: 'F3F7FC',
-  /** Greyer blues for the fund and fixed-income lines, so they sit apart from the bands. */
-  steel: 'CBD6E6',
-  mist: 'DCE4EF',
-  haze: 'E5EAF2',
-  /** Unclassified: the palest tint, with muted text. */
-  ice: 'F4F7FB',
-} as const;
+// The label tints are shared with the PDFs; see allocationPalette.ts.
 const tint = (fill: string, text: string = INK): Swatch => ({ fill, text });
 
 /**
@@ -158,16 +139,7 @@ const tint = (fill: string, text: string = INK): Swatch => ({ fill, text });
  * largest sector deepest. Ninth and below, and the unclassified line, take
  * SECTOR_TAIL_SWATCH.
  */
-const SECTOR_GRADE: Swatch[] = [
-  SOFT_BLUE.deep,
-  SOFT_BLUE.strong,
-  SOFT_BLUE.medium,
-  SOFT_BLUE.soft,
-  SOFT_BLUE.light,
-  SOFT_BLUE.pale,
-  SOFT_BLUE.faint,
-  SOFT_BLUE.wash,
-].map((fill) => tint(fill));
+const SECTOR_GRADE: Swatch[] = SECTOR_GRADE_HEX.map((fill) => tint(fill));
 const SECTOR_TAIL_SWATCH: Swatch = tint(SOFT_BLUE.ice);
 /** Cash in the Asset Class Summary: the palest class, an uninvested balance. */
 const CASH_SWATCH: Swatch = tint(SOFT_BLUE.faint);
@@ -182,9 +154,6 @@ interface SectorSlice {
   swatch: Swatch;
 }
 
-/** Labels that say "no classification": they sit at the foot of either table. */
-const UNCLASSIFIED_LABELS = new Set(['unclassified', 'uncategorized', 'unknown', 'n/a', '-']);
-const isUnclassifiedLabel = (label: string) => UNCLASSIFIED_LABELS.has(label.trim().toLowerCase());
 
 /**
  * Largest weight first, unclassified lines last. Array.sort is stable, so
@@ -264,9 +233,9 @@ const US_MID_CAP_MIN_BN = 10;
 const US_LARGE_CAP_MIN_BN = 50;
 
 /**
- * The size-band table's fixed palette, soft blues throughout: the bands
- * graded deepest for large; fund lines in greyer steel blues; the unclassified
- * line the palest tint with muted text.
+ * The size-band table's lines. Their swatches here are only defaults: once
+ * sorted, buildMarketCapSlices regrades every line by rank, as the sector
+ * table is. The unclassified line keeps the palest tint with muted text.
  */
 const UNCLASSIFIED_CAP_SWATCH: Swatch = tint(SOFT_BLUE.ice, SLATE);
 const CAP_BANDS = [
@@ -486,7 +455,37 @@ function buildMarketCapSlices(
   }
   const unclassified = totals.get(UNCLASSIFIED_SLICE.label) ?? 0;
   if (unclassified > 0) slices.push(slice(UNCLASSIFIED_SLICE.label, unclassified, UNCLASSIFIED_SLICE.swatch));
-  return slices.sort(byWeightUnclassifiedLast);
+  // Graded by rank, like the sector table (Step 1.5): the largest line
+  // deepest, whatever it is. Coloured by band, a book that is mostly small
+  // caps printed its top line paler than the one below it. Unclassified keeps
+  // its ice tint and muted text.
+  const sorted = slices.sort(byWeightUnclassifiedLast);
+  const grade = rankGrade(sorted.map((s) => s.label));
+  return sorted.map((s, i) => (isUnclassifiedLabel(s.label) ? s : { ...s, swatch: tint(grade[i]) }));
+}
+
+/**
+ * The Equity Market Cap Allocation exactly as the workbook prints it, for a
+ * PDF to draw: the same equity rows (by the same asset-class rule), bands,
+ * lines, order, fills and footnotes, so the two documents cannot disagree.
+ * Weights are shares of the Equity sleeve and sum to 1.
+ */
+export function equityMarketCapAllocation(
+  rows: HoldingsExportRow[],
+  caps: Record<string, MarketCapQuote>,
+): { lines: Array<{ label: string; value: number; weight: number; fill: string; muted: boolean }>; footnotes: string[] } {
+  const equityRows = rows.filter((r) => rowAssetClass(r, caps[capKey(r)]) === 'EQUITY');
+  const equityValue = equityRows.reduce((s, r) => s + r.currentValue, 0);
+  return {
+    lines: buildMarketCapSlices(equityRows, equityValue, caps).map((sl) => ({
+      label: sl.label,
+      value: sl.value,
+      weight: sl.weight,
+      fill: sl.swatch.fill,
+      muted: sl.swatch.text !== INK,
+    })),
+    footnotes: equityRows.length ? marketCapFootnotes(equityRows, caps) : [],
+  };
 }
 
 /** The lines printed under the size-band table: the band definitions, then any caveat. */

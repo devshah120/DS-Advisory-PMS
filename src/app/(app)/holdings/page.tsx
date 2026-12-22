@@ -549,8 +549,12 @@ function BookHoldingsPage() {
   // Client-portal logins (role `viewer`) see only their own book, so a
   // per-client breakdown and the unaggregated all-positions list are both
   // meaningless — every row would be theirs anyway.
-  const { role } = useSession();
+  const { role, can } = useSession();
   const isClientLogin = role === 'viewer';
+  // Book-wide exports (every client's positions at once) are an Advisor's; an
+  // RM exports one client or household from its drawer. A client login's
+  // export is its own household's workbook, which is a report download.
+  const canExportBook = can('exports.full');
   const [activeClient, setActiveClient] = useState<ClientRow | null>(null);
   const [activeSector, setActiveSector] = useState<SectorRow | null>(null);
   /** True while the "Re-classify Unmapped" request is running. */
@@ -2704,7 +2708,7 @@ function BookHoldingsPage() {
             rowKey={(r) => r.symbol}
             searchPlaceholder="Search symbols or companies…"
             onRowClick={openSymbolSheet}
-            onExport={(rows) => {
+            onExport={!isClientLogin && !canExportBook ? undefined : (rows) => {
               if (isClientLogin) {
                 const symbols = new Set(rows.map((r) => r.symbol));
                 void exportOwnHoldingsWorkbook((h) => symbols.has(h.ticker));
@@ -2742,7 +2746,7 @@ function BookHoldingsPage() {
                   rowKey={(r) => r.familyId}
                   searchPlaceholder="Search families…"
                   onRowClick={(r) => setActiveFamily(r)}
-                  onExport={(rows) => {
+                  onExport={!canExportBook ? undefined : (rows) => {
                     exportToCsv('holdings-by-family.csv', familyColumns, rows);
                     toast({ tone: 'success', title: 'Exported', description: `${rows.length} rows downloaded` });
                   }}
@@ -2764,7 +2768,7 @@ function BookHoldingsPage() {
                 rowKey={(r) => r.clientId}
                 searchPlaceholder="Search clients…"
                 onRowClick={(r) => setActiveClient(r)}
-                onExport={(rows) => {
+                onExport={!canExportBook ? undefined : (rows) => {
                   exportToCsv('holdings-by-client.csv', clientColumns, rows);
                   toast({ tone: 'success', title: 'Exported', description: `${rows.length} rows downloaded` });
                 }}
@@ -2830,7 +2834,7 @@ function BookHoldingsPage() {
             rowKey={(r) => r.sector}
             searchPlaceholder="Search sectors…"
             onRowClick={(r) => setActiveSector(r)}
-            onExport={(rows) => {
+            onExport={!isClientLogin && !canExportBook ? undefined : (rows) => {
               if (isClientLogin) {
                 const sectors = new Set(rows.map((r) => r.sector));
                 void exportOwnHoldingsWorkbook((h) => sectors.has(h.sector || 'Uncategorized'));
@@ -2862,7 +2866,7 @@ function BookHoldingsPage() {
                 Flag
               </Button>
             )}
-            onExport={(rows) => {
+            onExport={!canExportBook ? undefined : (rows) => {
               exportToCsv('all-positions.csv', allColumns, rows);
               toast({ tone: 'success', title: 'Exported', description: `${rows.length} rows downloaded` });
             }}
