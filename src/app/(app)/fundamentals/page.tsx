@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { fundamentalsApi } from '@/lib/fundamentals.api';
 import { formatCompactCurrency, formatSignedPct, formatDate, cn } from '@/lib/utils';
 import { FundamentalView } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
-import { Button, DataTable, HoldingLabel, useToast, type Column } from '@/components/ui';
+import { useSession } from '@/components/layout/SessionContext';
+import { Button, Card, DataTable, EmptyState, HoldingLabel, useToast, type Column } from '@/components/ui';
 import { ScoreHoverCard } from './ScoreHoverCard';
 
 function pillarCell(score: number) {
@@ -47,6 +48,9 @@ function isScoreable(r: FundamentalView): boolean {
 
 export default function FundamentalsPage() {
   const { toast } = useToast();
+  // Super Admin only (user decision 2026-12-22); the API refuses everyone else.
+  const { isSuperAdmin, ready } = useSession();
+  const allowed = ready && isSuperAdmin;
   const [strategy, setStrategy] = useState('GARP');
   const [strategies, setStrategies] = useState<string[]>(['GARP']);
   const [rows, setRows] = useState<FundamentalView[]>([]);
@@ -54,13 +58,15 @@ export default function FundamentalsPage() {
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
+    if (!allowed) return;
     fundamentalsApi
       .strategies()
       .then((s) => s.length > 0 && setStrategies(s))
       .catch(() => {});
-  }, []);
+  }, [allowed]);
 
   useEffect(() => {
+    if (!allowed) return;
     let mounted = true;
     setLoading(true);
     fundamentalsApi
@@ -72,7 +78,7 @@ export default function FundamentalsPage() {
       mounted = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [strategy]);
+  }, [allowed, strategy]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -271,6 +277,18 @@ export default function FundamentalsPage() {
       ),
     }
   );
+
+  if (ready && !allowed) {
+    return (
+      <Card>
+        <EmptyState
+          icon={<ShieldCheck className="h-6 w-6" />}
+          title="Super Admin access required"
+          description="Only a Super Admin can view fundamentals."
+        />
+      </Card>
+    );
+  }
 
   return (
     <>

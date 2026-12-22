@@ -38,8 +38,8 @@ const PAGE_SIZE = 50;
  */
 export default function AuditTrailPage() {
   const { toast } = useToast();
-  const { can, ready } = useSession();
-  const allowed = ready && can('audit.read');
+  const { isSuperAdmin, ready } = useSession();
+  const allowed = ready && isSuperAdmin;
   const [action, setAction] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -73,8 +73,8 @@ export default function AuditTrailPage() {
       <Card>
         <EmptyState
           icon={<ShieldCheck className="h-6 w-6" />}
-          title="Advisor access required"
-          description="Only an Advisor / Principal or a Super Admin can read the audit trail."
+          title="Super Admin access required"
+          description="Only a Super Admin can read the audit trail."
         />
       </Card>
     );

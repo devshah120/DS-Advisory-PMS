@@ -19,14 +19,12 @@ import {
   ScrollText,
   type LucideIcon,
 } from 'lucide-react';
-import { ROLE_PERMISSIONS, isSuperAdmin, type Permission, type UserRole } from '@/types';
+import { isSuperAdmin, type UserRole } from '@/types';
 
 // Client-portal logins are role `viewer`: Client (Read-Only). They see their
 // own household's dashboard and download its reports, nothing else, so every
 // screen beyond those is staff-only.
 const isNotClientLogin = (role: UserRole | null | undefined) => role !== 'viewer';
-const holds = (permission: Permission) => (role: UserRole | null | undefined) =>
-  !!role && ROLE_PERMISSIONS[role]?.includes(permission);
 
 /**
  * Where a client login may go. Anything else redirects to the dashboard (see
@@ -71,9 +69,9 @@ export const navSections: NavSection[] = [
       // Route stays /users — renaming the path would break bookmarks and the
       // API's own /users endpoints for no gain. Only the label changed.
       { label: 'Users & Roles', href: '/users', icon: UserCog, visible: isSuperAdmin },
-      // Who changed a price, a trade or a client, and when. Advisors read their
-      // own book's trail; the Super Admin reads the firm's.
-      { label: 'Audit Trail', href: '/audit', icon: ScrollText, visible: holds('audit.read') },
+      // Who changed a price, a trade or a client, and when. Super Admin only
+      // (user decision 2026-12-22), matching the API.
+      { label: 'Audit Trail', href: '/audit', icon: ScrollText, visible: isSuperAdmin },
       // What managers pay the firm for their seat — trial length, plan prices
       // and the Razorpay keys. Sits next to Portfolio Managers because it
       // governs those same logins. Super Admin only, matching the API.
@@ -90,7 +88,8 @@ export const navSections: NavSection[] = [
       { label: 'Event Center', href: '/events', icon: CalendarClock, visible: isNotClientLogin },
       { label: 'News Center', href: '/news', icon: Newspaper, visible: isNotClientLogin },
       { label: 'Market Scanner', href: '/market-scanner', icon: Radar, visible: isNotClientLogin },
-      { label: 'Fundamentals', href: '/fundamentals', icon: Gauge, visible: isNotClientLogin },
+      // Super Admin only (user decision 2026-12-22), matching the API.
+      { label: 'Fundamentals', href: '/fundamentals', icon: Gauge, visible: isSuperAdmin },
       { label: 'Performance', href: '/performance', icon: LineChart },
       { label: 'Reports', href: '/reports', icon: FileText },
     ],
