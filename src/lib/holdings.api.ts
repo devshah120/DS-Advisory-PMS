@@ -12,7 +12,11 @@ export interface LotInput {
   date?: string;
   side?: 'BUY' | 'SELL';
   quantity?: number;
+  /** In the book's currency. Left out for a foreign fill, which sends the three below. */
   amount?: number;
+  tradeCurrency?: string;
+  amountNative?: number;
+  fxRateToBase?: number;
 }
 
 export interface BulkImportRowResult {

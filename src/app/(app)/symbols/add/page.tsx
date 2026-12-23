@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   Check,
-  TrendingUp,
   Hash,
   Building2,
   Loader2,
@@ -14,12 +13,12 @@ import {
 import { apiClient } from '@/lib/api';
 import { marketApi, SymbolNotFoundError } from '@/lib/market.api';
 import { Client, Holding } from '@/types';
-import {
-  formatCurrency,
-  formatSignedCurrency,
-  formatSignedPct,
-  cn,
-} from '@/lib/utils';
+import { formatCurrency, formatSignedCurrency, cn } from '@/lib/utils';
+import { parseApiError } from '@/lib/clients.api';
+import { currencyFromSuffix, flipRate, formatRate, previewBuy, previewSell } from '@/lib/tradeCurrency';
+import { useTradeFx } from '@/components/symbols/useTradeFx';
+import { TradeCurrencyRow } from '@/components/symbols/TradeCurrencyRow';
+import { PositionPreview } from '@/components/symbols/PositionPreview';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket } from '@/components/layout/MarketContext';
 import { Card, CardHeader, Input, Select, Button, useToast } from '@/components/ui';
@@ -68,9 +67,9 @@ export default function AddSymbolPage() {
   // The book decides how a bare ticker resolves — "RELIANCE" is only a valid
   // symbol under the Indian book, where it qualifies to RELIANCE.NS.
   const { market, meta } = useMarket();
-  // Every preview figure on this form — proceeds, basis, realised P&L — is in
-  // the book's currency, so an Indian position previews in rupees.
-  const currency = meta.currency;
+  // What the ledger is kept in. What the TICKET is in is `tradeCurrency` below:
+  // the ticker decides that, and the book selector never does.
+  const bookCurrency = meta.currency;
 
   usePageHeading({
     title: 'Add Position',
@@ -86,8 +85,22 @@ export default function AddSymbolPage() {
 
   const [status, setStatus] = useState<LookupStatus>('idle');
   const [resolved, setResolved] = useState<
-    { company: string; exchange: string; symbol: string } | null
+    {
+      company: string;
+      exchange: string;
+      symbol: string;
+      currency?: string;
+      currencyConfirmed: boolean;
+      priceNote?: string;
+    } | null
   >(null);
+
+  // Only offered while the currency is a guess; dropped with the ticker.
+  const [currencyChoice, setCurrencyChoice] = useState<string | null>(null);
+  /** Which currency the amount box is being typed in. */
+  const [amountIn, setAmountIn] = useState<'trade' | 'book'>('trade');
+  /** The figure typed before the last currency switch, and what the box was given for it. */
+  const [carried, setCarried] = useState<{ typed: string; shown: string; rate: number } | null>(null);
 
   // The client's open lot in this ticker, when they have one. A sell is a
   // disposal out of THIS position, so its P&L can only be measured against the
@@ -163,7 +176,14 @@ export default function AddSymbolPage() {
       // `symbol` is the fully-qualified form the position must be SAVED under —
       // an Indian holding stored as "RELIANCE" instead of "RELIANCE.NS" would
       // never resolve a price again.
-      setResolved({ company: data.company, exchange: data.exchange, symbol: data.ticker });
+      setResolved({
+        company: data.company,
+        exchange: data.exchange,
+        symbol: data.ticker,
+        currency: data.currency,
+        currencyConfirmed: !!data.currency && data.currencyConfirmed !== false,
+        priceNote: data.priceNote,
+      });
       setStatus('found');
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -175,6 +195,7 @@ export default function AddSymbolPage() {
   // Debounce so a fast typist doesn't fire a request per keystroke.
   useEffect(() => {
     const ticker = form.ticker.trim().toUpperCase();
+    setCurrencyChoice(null);
     if (ticker.length < 1) {
       inflight.current?.abort();
       setStatus('idle');
@@ -238,8 +259,52 @@ export default function AddSymbolPage() {
     };
   }, [form.clientId, resolved?.symbol]);
 
+  // The provider's currency, else a person's correction, else the exchange's.
+  const confirmed = !!resolved?.currencyConfirmed;
+  const tradeCurrency =
+    (confirmed ? resolved?.currency : null) ??
+    currencyChoice ??
+    resolved?.currency ??
+    currencyFromSuffix(form.ticker) ??
+    bookCurrency;
+  const fx = useTradeFx(tradeCurrency, bookCurrency, form.tradeDate);
+  const { foreign, tradeRate, spotRate } = fx;
+  // Nothing to choose for an ordinary ticker; offered when the lookup could not say.
+  const showCurrencyRow = foreign || (!!resolved && !confirmed) || (status === 'error' && !!form.ticker.trim());
+
+  // The toggle means nothing without two currencies to choose between.
+  useEffect(() => {
+    if (!foreign) setAmountIn('trade');
+  }, [foreign]);
+
   const qty = parseFloat(form.quantity) || 0;
-  const amountInvested = parseFloat(form.amountInvested) || 0;
+  const typedAmount = parseFloat(form.amountInvested) || 0;
+  // Until the box is retyped it still stands for the figure it was converted
+  // from. Converting its rounded cents back would book ¥25,000 as ¥25,000.05.
+  const typedBefore =
+    carried && carried.shown === form.amountInvested && carried.rate === tradeRate ? carried.typed : null;
+  /** The consideration in the trade's own currency, whichever box it was typed in. */
+  const amountNative =
+    amountIn === 'trade'
+      ? typedAmount
+      : typedBefore !== null
+        ? parseFloat(typedBefore) || 0
+        : tradeRate > 0
+          ? typedAmount / tradeRate
+          : 0;
+  const amountCurrency = amountIn === 'trade' ? tradeCurrency : bookCurrency;
+
+  /** Switches the box's currency and carries the figure across at the trade-date rate. */
+  const switchAmount = (to: 'trade' | 'book') => {
+    if (to === amountIn) return;
+    if (typedAmount > 0 && tradeRate > 0) {
+      const converted = to === 'book' ? typedAmount * tradeRate : typedAmount / tradeRate;
+      const shown = typedBefore ?? String(Number(converted.toFixed(2)));
+      setCarried({ typed: form.amountInvested, shown, rate: tradeRate });
+      set('amountInvested', shown);
+    }
+    setAmountIn(to);
+  };
   const price = parseFloat(form.currentPrice) || 0;
   const isSell = form.side === 'sell';
 
@@ -259,7 +324,9 @@ export default function AddSymbolPage() {
   const sellAll = () => {
     if (!openLot) return;
     set('quantity', String(openLot.quantity));
-    const atPrice = price > 0 ? price : openLot.currentPrice;
+    // The lot's stored price is in the book's currency, the box may not be.
+    const native = price > 0 ? price : tradeRate > 0 ? openLot.currentPrice / tradeRate : 0;
+    const atPrice = amountIn === 'trade' ? native : native * tradeRate;
     if (atPrice > 0) {
       // toFixed(2) matches the field's own step, so the seeded figure is one
       // the user could have typed themselves.
@@ -274,58 +341,47 @@ export default function AddSymbolPage() {
   // On a buy this is the cost of the shares acquired. On a sell it is the gross
   // proceeds, so it must never be divided into a per-share "cost" — the basis of
   // sold shares comes from the lot being sold, not from this trade.
-  const avgCost = !isSell && qty > 0 ? amountInvested / qty : 0;
+  const avgCost = !isSell && qty > 0 ? amountNative / qty : 0;
+  /** The held lot's average cost in the trade's currency; null when it was never recorded. */
+  const heldCost = !openLot ? null : foreign ? openLot.averageCostNative ?? null : openLot.averageCost;
 
   /**
-   * What a sell actually does, in the terms the accounting works in.
+   * What the ticket does, once per currency.
    *
-   * Proceeds are what the sale brings in (quantity x sale price). The basis
-   * given up is that same quantity at the lot's average cost. The difference is
-   * REALISED — the shares are gone, so nothing about this trade is unrealised.
-   * Anything left in the lot keeps its original basis and stays unrealised,
-   * which is what the "Remaining" figures below describe.
+   * A sell's proceeds are what the sale brings in; the basis given up is that
+   * quantity at the lot's average cost. The difference is REALISED: the shares
+   * are gone. What is left keeps its basis and stays unrealised, at spot.
+   *
+   * In the book's currency the proceeds convert at the sale date's rate and the
+   * basis is the one the lot already carries, from its own purchase rates.
    */
-  const preview = useMemo(() => {
-    if (isSell) {
-      const basisPerShare = openLot?.averageCost ?? 0;
-      // Proceeds follow the amount the user actually entered; the sale price is
-      // only the fallback when they have not typed an amount yet.
-      const proceeds = amountInvested > 0 ? amountInvested : qty * price;
-      const costOfSold = basisPerShare * qty;
-      const realized = proceeds - costOfSold;
-      const pct = costOfSold ? (realized / costOfSold) * 100 : 0;
+  const buyLegs = useMemo(
+    () => previewBuy({ quantity: qty, price, amountNative, tradeRate, spotRate }),
+    [qty, price, amountNative, tradeRate, spotRate],
+  );
+  const sellLegs = useMemo(() => {
+    // Proceeds follow the amount entered; the price stands in until there is one.
+    const proceeds = amountNative > 0 ? amountNative : qty * price;
+    const held = openLot?.quantity ?? 0;
+    return {
+      native:
+        openLot && heldCost === null
+          ? null
+          : previewSell({ quantity: qty, proceeds, price, basisPerShare: heldCost ?? 0, held }),
+      base:
+        tradeRate > 0 && spotRate > 0
+          ? previewSell({
+              quantity: qty,
+              proceeds: proceeds * tradeRate,
+              price: price * spotRate,
+              basisPerShare: openLot?.averageCost ?? 0,
+              held,
+            })
+          : null,
+    };
+  }, [qty, price, amountNative, tradeRate, spotRate, openLot, heldCost]);
 
-      const heldQty = openLot?.quantity ?? 0;
-      const remainingQty = heldQty - qty;
-      const oversold = openLot != null && remainingQty < 0;
-
-      return {
-        proceeds,
-        costOfSold,
-        basisPerShare,
-        realized,
-        pct,
-        heldQty,
-        remainingQty,
-        oversold,
-        // The unsold balance, still marked against the live price.
-        remainingValue: remainingQty > 0 ? remainingQty * price : 0,
-        remainingUnrealized:
-          remainingQty > 0 ? (price - basisPerShare) * remainingQty : 0,
-        salePrice: qty > 0 ? proceeds / qty : 0,
-      };
-    }
-
-    const marketValue = qty * price;
-    const cost = amountInvested;
-    const pnl = marketValue - cost;
-    const pct = cost ? (pnl / cost) * 100 : 0;
-    return { marketValue, cost, pnl, pct };
-  }, [qty, amountInvested, price, isSell, openLot]);
-
-  // Narrowed views so the JSX below can read either shape without casts.
-  const sellView = isSell ? (preview as Extract<typeof preview, { realized: number }>) : null;
-  const buyView = !isSell ? (preview as Extract<typeof preview, { marketValue: number }>) : null;
+  const fxCaption = `Trade FX: ${formatRate(flipRate(tradeRate, fx.pair, tradeCurrency))} | Spot FX: ${formatRate(flipRate(spotRate, fx.pair, tradeCurrency))}`;
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -338,10 +394,16 @@ export default function AddSymbolPage() {
     else if (status === 'notfound') e.ticker = 'Unknown ticker';
     if (!form.company.trim()) e.company = 'Company name is required';
     if (qty <= 0) e.quantity = 'Enter a quantity';
-    if (amountInvested <= 0) {
+    if (typedAmount <= 0) {
       e.amountInvested = isSell ? 'Enter the sale proceeds' : 'Enter the amount invested';
     }
     if (price <= 0) e.currentPrice = 'Enter current price';
+    if (foreign) {
+      if (!(tradeRate > 0)) e.fxRate = `Enter the ${fx.pair.label} rate on the trade date`;
+      else if (fx.looksWrong) {
+        e.fxRate = `The market rate was ${formatRate(fx.marketOnDate ?? 0)}. Enter ${fx.pair.counts} per 1 ${fx.pair.one}.`;
+      }
+    }
 
     // A sell has to come out of something. Catching it here keeps the user from
     // losing the form to a 400 the server would raise for the same reason.
@@ -380,28 +442,33 @@ export default function AddSymbolPage() {
         theme: form.theme.trim(),
         exchange: form.exchange.trim(),
         quantity: isSell ? -qty : qty,
+        // Everything the ledger adds up is in the book's currency. For a foreign
+        // trade the server works the amount out itself from the native figure
+        // and the trade-date rate, and keeps all three.
+        ...(foreign ? { tradeCurrency, amountNative, fxRateToBase: tradeRate } : {}),
         // On a sell the basis of the shares leaving is the lot's average cost —
         // proceeds divided by quantity would overwrite the basis with the sale
         // price and silently erase the gain being realised.
-        averageCost: isSell ? (openLot?.averageCost ?? 0) : avgCost,
+        averageCost: isSell ? (openLot?.averageCost ?? 0) : avgCost * tradeRate,
         // The price the sale actually executed at, derived from the proceeds
         // entered rather than the last close, so realised P&L matches the ticket.
-        currentPrice: isSell && qty > 0 ? amountInvested / qty : price,
+        currentPrice:
+          isSell && qty > 0 ? (amountNative * tradeRate) / qty : price * (spotRate > 0 ? spotRate : tradeRate),
         // Dates the ledger row this creates. XIRR weights flows by date, so a
         // back-dated trade has to carry its own date rather than land on today.
         date: new Date(`${form.tradeDate}T00:00:00`).toISOString(),
-        amountInvested,
+        amountInvested: amountNative * tradeRate,
       });
       toast({
         tone: 'success',
         title: isSell ? 'Sell recorded' : 'Position added',
-        description: sellView
-          ? `${form.ticker.toUpperCase()} — ${formatCurrency(sellView.proceeds, currency)} proceeds, ${formatSignedCurrency(sellView.realized, currency)} realised.`
+        description: isSell
+          ? `${form.ticker.toUpperCase()} — ${formatCurrency(amountNative, tradeCurrency)} proceeds, ${formatSignedCurrency(amountNative * tradeRate - (openLot?.averageCost ?? 0) * qty, bookCurrency)} realised.`
           : `${form.ticker.toUpperCase()} buy saved.`,
       });
       setTimeout(() => router.push('/holdings'), 800);
-    } catch {
-      toast({ tone: 'error', title: 'Could not add position' });
+    } catch (err) {
+      toast({ tone: 'error', title: 'Could not add position', description: parseApiError(err).message });
       setLoading(false);
     }
   };
@@ -563,22 +630,32 @@ export default function AddSymbolPage() {
                   step="0.01"
                   min="0"
                   placeholder="15000.00"
-                  rightAddon={currency}
+                  rightAddon={amountCurrency}
                   value={form.amountInvested}
                   onChange={(e) => set('amountInvested', e.target.value)}
                   error={errors.amountInvested}
-                  helper={isSell ? 'Gross amount the shares sold for' : undefined}
+                  helper={
+                    foreign && typedAmount > 0 && tradeRate > 0
+                      ? `= ${
+                          amountIn === 'trade'
+                            ? formatCurrency(amountNative * tradeRate, bookCurrency)
+                            : formatCurrency(amountNative, tradeCurrency)
+                        } at the trade-date rate`
+                      : isSell
+                        ? 'Gross amount the shares sold for'
+                        : undefined
+                  }
                 />
                 <Input
                   label={isSell ? 'Avg. Cost (held)' : 'Avg. Cost'}
                   readOnly
                   tabIndex={-1}
                   placeholder="—"
-                  rightAddon={currency}
+                  rightAddon={isSell && heldCost === null ? bookCurrency : tradeCurrency}
                   value={
                     isSell
                       ? openLot
-                        ? openLot.averageCost.toFixed(2)
+                        ? (heldCost ?? openLot.averageCost).toFixed(2)
                         : ''
                       : avgCost > 0
                         ? avgCost.toFixed(2)
@@ -593,6 +670,30 @@ export default function AddSymbolPage() {
                 />
               </div>
 
+              {foreign ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-[13px] text-ink-secondary">
+                    {isSell ? 'Enter the proceeds in' : 'Enter the amount in'}
+                  </span>
+                  <div className="inline-flex rounded-[10px] border border-border bg-surface-2 p-0.5">
+                    {([['trade', tradeCurrency], ['book', bookCurrency]] as const).map(([key, code]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={amountIn === key}
+                        onClick={() => switchAmount(key)}
+                        className={cn(
+                          'h-7 rounded-[8px] px-3 text-[12px] font-semibold transition-colors',
+                          amountIn === key ? 'bg-brand text-white' : 'text-ink-secondary hover:text-ink'
+                        )}
+                      >
+                        {code}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
               <Input
                 label="Current Price"
                 required
@@ -600,12 +701,22 @@ export default function AddSymbolPage() {
                 step="0.01"
                 min="0"
                 placeholder="175.00"
-                rightAddon={currency}
+                rightAddon={tradeCurrency}
                 value={form.currentPrice}
                 onChange={(e) => setManual('currentPrice', e.target.value)}
                 error={errors.currentPrice}
-                helper="Auto-filled from the last close; override if needed"
+                helper={resolved?.priceNote ?? 'Auto-filled from the last close; override if needed'}
               />
+
+              {showCurrencyRow ? (
+                <TradeCurrencyRow
+                  currency={tradeCurrency}
+                  onCurrency={setCurrencyChoice}
+                  locked={confirmed}
+                  fx={fx}
+                  error={errors.fxRate && (!(tradeRate > 0) || fx.looksWrong) ? errors.fxRate : undefined}
+                />
+              ) : null}
             </div>
           </Card>
 
@@ -662,174 +773,21 @@ export default function AddSymbolPage() {
         {/* Live preview */}
         <div className="lg:col-span-1">
           <div className="sticky top-24 space-y-6">
-            <Card>
-              <CardHeader
-                title={isSell ? 'Sale Preview' : 'Position Preview'}
-                subtitle="Calculated in real time"
-                action={
-                  <span
-                    className={cn(
-                      'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide',
-                      isSell ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success'
-                    )}
-                  >
-                    {form.side}
-                  </span>
-                }
-              />
-
-              {sellView ? (
-                <div className="mt-5 space-y-4">
-                  {!openLot && !lotLoading && form.clientId && form.ticker.trim() ? (
-                    <p className="rounded-[10px] bg-danger-soft px-3 py-2 text-[13px] text-danger">
-                      No open position in {form.ticker.toUpperCase()} for this client — there is
-                      nothing to sell against.
-                    </p>
-                  ) : null}
-
-                  {sellView.oversold ? (
-                    <p className="rounded-[10px] bg-danger-soft px-3 py-2 text-[13px] text-danger">
-                      Selling {qty} of {sellView.heldQty} shares held.
-                    </p>
-                  ) : null}
-
-                  <PreviewRow
-                    label="Market Value Sold"
-                    value={formatCurrency(sellView.proceeds, currency)}
-                    strong
-                  />
-                  <PreviewRow
-                    label="Sale Price"
-                    value={sellView.salePrice > 0 ? formatCurrency(sellView.salePrice, currency) : '—'}
-                  />
-                  <PreviewRow
-                    label="Cost of Shares Sold"
-                    value={sellView.costOfSold > 0 ? formatCurrency(sellView.costOfSold, currency) : '—'}
-                  />
-                  <PreviewRow
-                    label="Avg. Cost (held)"
-                    value={
-                      sellView.basisPerShare > 0 ? formatCurrency(sellView.basisPerShare, currency) : '—'
-                    }
-                  />
-
-                  <div className="h-px bg-border" />
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-[13px] font-medium text-ink">Realized P&amp;L</span>
-                    <span
-                      className={cn(
-                        'text-sm font-semibold tabular-nums',
-                        sellView.realized >= 0 ? 'text-success' : 'text-danger'
-                      )}
-                    >
-                      {formatSignedCurrency(sellView.realized, currency)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[13px] text-ink-secondary">Return on Cost</span>
-                    <span
-                      className={cn(
-                        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
-                        sellView.pct >= 0
-                          ? 'bg-success-soft text-success'
-                          : 'bg-danger-soft text-danger'
-                      )}
-                    >
-                      <TrendingUp className="h-3 w-3" />
-                      {formatSignedPct(sellView.pct)}
-                    </span>
-                  </div>
-
-                  {openLot && !sellView.oversold ? (
-                    <>
-                      <div className="h-px bg-border" />
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">
-                        After this trade
-                      </p>
-                      <PreviewRow
-                        label="Shares Remaining"
-                        value={`${+sellView.remainingQty.toFixed(4)}`}
-                      />
-                      <PreviewRow
-                        label="Remaining Value"
-                        value={
-                          sellView.remainingQty > 0
-                            ? formatCurrency(sellView.remainingValue, currency)
-                            : formatCurrency(0, currency)
-                        }
-                      />
-                      {sellView.remainingQty > 0 ? (
-                        <div className="flex items-center justify-between">
-                          <span className="text-[13px] text-ink-secondary">
-                            Unrealized P&amp;L
-                          </span>
-                          <span
-                            className={cn(
-                              'text-sm font-semibold tabular-nums',
-                              sellView.remainingUnrealized >= 0 ? 'text-success' : 'text-danger'
-                            )}
-                          >
-                            {formatSignedCurrency(sellView.remainingUnrealized, currency)}
-                          </span>
-                        </div>
-                      ) : (
-                        <p className="text-[12px] text-ink-tertiary">
-                          Position fully closed.
-                        </p>
-                      )}
-                    </>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="mt-5 space-y-4">
-                  <PreviewRow
-                    label="Market Value"
-                    value={formatCurrency(buyView?.marketValue ?? 0, currency)}
-                    strong
-                  />
-                  <PreviewRow
-                    label="Amount Invested"
-                    value={formatCurrency(buyView?.cost ?? 0, currency)}
-                  />
-                  <PreviewRow label="Avg. Cost" value={avgCost > 0 ? formatCurrency(avgCost, currency) : '—'} />
-
-                  {openLot ? (
-                    <p className="rounded-[10px] bg-surface-2 px-3 py-2 text-[12px] text-ink-secondary">
-                      Adding to an existing {openLot.quantity}-share position at{' '}
-                      {formatCurrency(openLot.averageCost, currency)} — the basis will be averaged.
-                    </p>
-                  ) : null}
-
-                  <div className="h-px bg-border" />
-                  <div className="flex items-center justify-between">
-                    <span className="text-[13px] text-ink-secondary">Unrealized P&L</span>
-                    <span
-                      className={cn(
-                        'text-sm font-semibold tabular-nums',
-                        (buyView?.pnl ?? 0) >= 0 ? 'text-success' : 'text-danger'
-                      )}
-                    >
-                      {formatSignedCurrency(buyView?.pnl ?? 0, currency)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[13px] text-ink-secondary">Return</span>
-                    <span
-                      className={cn(
-                        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
-                        (buyView?.pct ?? 0) >= 0
-                          ? 'bg-success-soft text-success'
-                          : 'bg-danger-soft text-danger'
-                      )}
-                    >
-                      <TrendingUp className="h-3 w-3" />
-                      {formatSignedPct(buyView?.pct ?? 0)}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </Card>
+            <PositionPreview
+              side={form.side}
+              tradeCurrency={tradeCurrency}
+              bookCurrency={bookCurrency}
+              quantity={qty}
+              buy={buyLegs}
+              sell={sellLegs}
+              openLot={openLot}
+              fxCaption={fxCaption}
+              missingLotTicker={
+                isSell && !openLot && !lotLoading && form.clientId && form.ticker.trim()
+                  ? form.ticker.toUpperCase()
+                  : null
+              }
+            />
 
             <div className="flex flex-col gap-3">
               <Button
@@ -849,16 +807,5 @@ export default function AddSymbolPage() {
         </div>
       </form>
     </>
-  );
-}
-
-function PreviewRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className="flex items-center justify-between">
-      <span className="text-[13px] text-ink-secondary">{label}</span>
-      <span className={cn('tabular-nums', strong ? 'text-base font-semibold text-ink' : 'text-[13px] text-ink')}>
-        {value}
-      </span>
-    </div>
   );
 }

@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Plus, Trash2, X, Check, AlertTriangle } from 'lucide-react';
 import { holdingsApi, type LotInput } from '@/lib/holdings.api';
 import { transactionsApi } from '@/lib/transactions.api';
 import { Transaction } from '@/types';
 import { Modal, Button, Input, Select, Badge, useToast } from '@/components/ui';
 import { formatCurrency, cn } from '@/lib/utils';
+import { fxApi } from '@/lib/fx.api';
+import { flipRate, formatRate, fxPair, rateInput } from '@/lib/tradeCurrency';
 import { holdingCode, holdingName } from '@/lib/asset-class';
 
 /**
@@ -33,7 +35,14 @@ interface LotDraft {
   date: string;
   side: 'BUY' | 'SELL';
   quantity: string;
+  /** In `tradeCurrency` when that is set, else in the book's currency. */
   amount: string;
+  /** Set on a fill made outside the book's currency. */
+  tradeCurrency?: string;
+  /** The FX box's text, as the pair is quoted. Blank means `rate` still stands. */
+  fxInput?: string;
+  /** Book currency per one unit traded, exactly as stored or fetched. */
+  rate?: number;
 }
 
 /**
@@ -56,13 +65,22 @@ function draftFromTransaction(tx: Transaction): LotDraft {
   // the user would have to retype to save anything else on the row.
   const amount = Math.abs(Number(tx.amount) || 0) || quantity * (Number(tx.price) || 0);
 
+  const foreign = !!tx.tradeCurrency && tx.amountNative != null && !!tx.fxRateToBase;
   return {
     id: tx.id,
     date: toDateInput(new Date(tx.date)),
     side: tx.type === 'sell' ? 'SELL' : 'BUY',
     quantity: String(quantity),
-    amount: String(amount),
+    amount: String(foreign ? tx.amountNative : amount),
+    ...(foreign ? { tradeCurrency: tx.tradeCurrency!, rate: tx.fxRateToBase! } : {}),
   };
+}
+
+/** Book currency per one unit of the fill's own; 1 for a fill in the book's. */
+function rateOf(d: LotDraft, book: string): number {
+  if (!d.tradeCurrency) return 1;
+  if (d.fxInput === undefined) return d.rate ?? 0;
+  return flipRate(Number(d.fxInput) || 0, fxPair(d.tradeCurrency, book), d.tradeCurrency);
 }
 
 /**
@@ -152,7 +170,7 @@ export function EditPositionModal({
 
     for (const r of rows) {
       const size = Math.abs(Number(r.quantity) || 0);
-      const amount = Math.abs(Number(r.amount) || 0);
+      const amount = Math.abs(Number(r.amount) || 0) * rateOf(r, currency);
       if (size === 0) continue;
 
       if (r.side === 'BUY') {
@@ -171,7 +189,11 @@ export function EditPositionModal({
       averageCost: quantity > 0 ? costBasis / quantity : 0,
       invested: costBasis,
     };
-  }, [drafts, draft, adding]);
+  }, [drafts, draft, adding, currency]);
+
+  /** What this position trades in, when that is not the book's currency. */
+  const tradeCurrency = drafts.find((d) => d.tradeCurrency)?.tradeCurrency;
+  const pair = tradeCurrency ? fxPair(tradeCurrency, currency) : null;
 
   /**
    * True when the rebuild would move the position off what the table shows.
@@ -188,6 +210,31 @@ export function EditPositionModal({
     );
   }, [position, preview]);
 
+  /**
+   * Moves the draft to a date and, for a foreign fill, to that date's rate: the
+   * old date's rate belongs to the old date. The user can still type over it.
+   */
+  const fxRequest = useRef(0);
+  function changeDate(d: LotDraft, date: string) {
+    setDraft({ ...d, date });
+    if (!d.tradeCurrency || !date) return;
+    const request = ++fxRequest.current;
+    const code = d.tradeCurrency;
+    fxApi
+      .rate(code, currency, date)
+      .then((r) => {
+        if (request !== fxRequest.current) return;
+        setDraft((now) =>
+          now && now.id === d.id && now.date === date ? { ...now, rate: r.rate, fxInput: undefined } : now,
+        );
+      })
+      .catch(() => {
+        if (request === fxRequest.current) {
+          toast({ tone: 'error', title: 'No FX rate for that date', description: 'Enter your broker’s rate.' });
+        }
+      });
+  }
+
   function beginEdit(d: LotDraft) {
     setAdding(false);
     setEditingId(d.id);
@@ -198,16 +245,19 @@ export function EditPositionModal({
     if (!position) return;
     setEditingId(null);
     setAdding(true);
-    setDraft({
+    const fresh: LotDraft = {
       id: '__new__',
       date: toDateInput(new Date()),
       side: 'BUY',
       quantity: '',
       amount: '',
-    });
+      ...(tradeCurrency ? { tradeCurrency } : {}),
+    };
+    changeDate(fresh, fresh.date);
   }
 
   function cancelEdit() {
+    fxRequest.current += 1;
     setEditingId(null);
     setAdding(false);
     setDraft(null);
@@ -234,11 +284,19 @@ export function EditPositionModal({
       return;
     }
 
+    const rate = rateOf(draft, currency);
+    if (!(rate > 0)) {
+      toast({ tone: 'error', title: `Enter the ${pair?.label ?? 'FX'} rate on the trade date` });
+      return;
+    }
+
     const input: LotInput = {
       date: draft.date,
       side: draft.side,
       quantity,
-      amount,
+      ...(draft.tradeCurrency
+        ? { amountNative: amount, fxRateToBase: rate, ...(adding ? { tradeCurrency: draft.tradeCurrency } : {}) }
+        : { amount }),
     };
 
     setSaving(true);
@@ -325,6 +383,7 @@ export function EditPositionModal({
                       <th className="px-3 py-2 text-left font-medium">Side</th>
                       <th className="px-3 py-2 text-right font-medium">Quantity</th>
                       <th className="px-3 py-2 text-right font-medium">Amount</th>
+                      {pair && <th className="px-3 py-2 text-right font-medium">{pair.label}</th>}
                       <th className="px-3 py-2 text-right font-medium">Price</th>
                       <th className="w-[84px] px-3 py-2" />
                     </tr>
@@ -332,7 +391,7 @@ export function EditPositionModal({
                   <tbody>
                     {drafts.length === 0 && !adding && (
                       <tr>
-                        <td colSpan={6} className="px-3 py-6 text-center text-ink-secondary">
+                        <td colSpan={pair ? 7 : 6} className="px-3 py-6 text-center text-ink-secondary">
                           No fills recorded against this position yet.
                         </td>
                       </tr>
@@ -351,7 +410,7 @@ export function EditPositionModal({
                               <Input
                                 type="date"
                                 value={draft!.date}
-                                onChange={(e) => setDraft({ ...draft!, date: e.target.value })}
+                                onChange={(e) => changeDate(draft!, e.target.value)}
                               />
                             ) : (
                               new Date(d.date).toLocaleDateString()
@@ -395,14 +454,24 @@ export function EditPositionModal({
                                 onChange={(e) => setDraft({ ...draft!, amount: e.target.value })}
                               />
                             ) : (
-                              formatCurrency(amt, currency)
+                              formatCurrency(amt, row.tradeCurrency ?? currency)
+                            )}
+                            {row.tradeCurrency && (
+                              <span className="block text-[11px] text-ink-tertiary">
+                                {formatCurrency(amt * rateOf(row, currency), currency)}
+                              </span>
                             )}
                           </td>
+                          {pair && (
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              <FxCell draft={row} book={currency} onChange={isEditing ? (fxInput) => setDraft({ ...draft!, fxInput }) : undefined} />
+                            </td>
+                          )}
                           {/* Derived, never entered: the server computes price from
                               amount / quantity, so showing a typed price here would
                               invite the two to disagree. */}
                           <td className="px-3 py-2 text-right tabular-nums text-ink-secondary">
-                            {formatCurrency(qty > 0 ? amt / qty : 0, currency)}
+                            {formatCurrency(qty > 0 ? amt / qty : 0, row.tradeCurrency ?? currency)}
                           </td>
                           <td className="px-3 py-2">
                             <div className="flex items-center justify-end gap-1">
@@ -465,7 +534,7 @@ export function EditPositionModal({
                           <Input
                             type="date"
                             value={draft.date}
-                            onChange={(e) => setDraft({ ...draft, date: e.target.value })}
+                            onChange={(e) => changeDate(draft, e.target.value)}
                           />
                         </td>
                         <td className="px-3 py-2">
@@ -499,12 +568,17 @@ export function EditPositionModal({
                             onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
                           />
                         </td>
+                        {pair && (
+                          <td className="px-3 py-2">
+                            <FxCell draft={draft} book={currency} onChange={(fxInput) => setDraft({ ...draft, fxInput })} />
+                          </td>
+                        )}
                         <td className="px-3 py-2 text-right tabular-nums text-ink-secondary">
                           {formatCurrency(
                             Number(draft.quantity) > 0
                               ? Number(draft.amount) / Number(draft.quantity)
                               : 0,
-                            currency
+                            draft.tradeCurrency ?? currency
                           )}
                         </td>
                         <td className="px-3 py-2">
@@ -618,5 +692,22 @@ export function EditPositionModal({
         </div>
       )}
     </Modal>
+  );
+}
+
+/** The fill's trade-date rate, as the pair is quoted; a box while it is being edited. */
+function FxCell({ draft, book, onChange }: { draft: LotDraft; book: string; onChange?: (value: string) => void }) {
+  if (!draft.tradeCurrency) return <span className="text-ink-tertiary">—</span>;
+  const quoted = flipRate(draft.rate ?? 0, fxPair(draft.tradeCurrency, book), draft.tradeCurrency);
+  if (!onChange) return <>{formatRate(quoted)}</>;
+  return (
+    <Input
+      type="number"
+      step="any"
+      min="0"
+      aria-label={`${fxPair(draft.tradeCurrency, book).label} on the trade date`}
+      value={draft.fxInput ?? rateInput(quoted)}
+      onChange={(e) => onChange(e.target.value)}
+    />
   );
 }

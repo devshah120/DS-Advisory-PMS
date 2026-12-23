@@ -6,6 +6,7 @@ import { ArrowLeft, Check, Hash, AlertTriangle, TrendingUp } from 'lucide-react'
 import { clientsApi, parseApiError } from '@/lib/clients.api';
 import { transactionsApi } from '@/lib/transactions.api';
 import { formatCurrency, cn } from '@/lib/utils';
+import { flipRate, formatRate, fxPair, rateInput } from '@/lib/tradeCurrency';
 import {
   Client,
   Transaction,
@@ -93,6 +94,8 @@ function EditTransactionPageInner() {
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
   const [amount, setAmount] = useState('');
+  /** The trade-date FX box, as the pair is quoted. Only a foreign trade has one. */
+  const [fxInput, setFxInput] = useState('');
   const [date, setDate] = useState('');
   const [description, setDescription] = useState('');
   const [reference, setReference] = useState('');
@@ -105,7 +108,13 @@ function EditTransactionPageInner() {
     setTicker(tx.ticker ?? '');
     setQuantity(tx.quantity != null ? String(tx.quantity) : '');
     setPrice(tx.price != null ? String(tx.price) : '');
-    setAmount(String(tx.amount));
+    // A foreign trade is corrected in its own currency; the server works the
+    // book amount out from that and the rate.
+    const native = tx.tradeCurrency && tx.amountNative != null && tx.fxRateToBase;
+    setAmount(String(native ? tx.amountNative : tx.amount));
+    setFxInput(
+      native ? rateInput(flipRate(tx.fxRateToBase!, fxPair(tx.tradeCurrency!, currency), tx.tradeCurrency!)) : '',
+    );
     setDate(toDateInput(tx.date));
     setDescription(tx.description ?? '');
     setReference(tx.reference ?? '');
@@ -151,6 +160,19 @@ function EditTransactionPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  /** What the row was traded in, when that is not the book's currency. */
+  const tradeCurrency =
+    original?.tradeCurrency && original.amountNative != null && original.fxRateToBase ? original.tradeCurrency : null;
+  const pair = tradeCurrency ? fxPair(tradeCurrency, currency) : null;
+  const amountCurrency = tradeCurrency ?? currency;
+  /** Book currency per one unit traded, as the box now reads. */
+  const fxRate = useMemo(() => {
+    if (!original?.fxRateToBase || !pair || !tradeCurrency) return 1;
+    const stored = flipRate(original.fxRateToBase, pair, tradeCurrency);
+    // Untouched, it is the stored rate exactly, not the box's rounding of it.
+    return fxInput === rateInput(stored) ? original.fxRateToBase : flipRate(Number(fxInput) || 0, pair, tradeCurrency);
+  }, [original, pair, tradeCurrency, fxInput]);
+
   /** Cash rows have no instrument, no share count and no per-share price. */
   const isCashRow = type === 'cash_deposit' || type === 'cash_withdrawal';
 
@@ -180,10 +202,15 @@ function EditTransactionPageInner() {
     if (nextQty !== (original.quantity ?? null)) body.quantity = nextQty;
 
     const nextPrice = isCashRow || price.trim() === '' ? null : Number(price);
-    if (nextPrice !== (original.price ?? null)) body.price = nextPrice;
+    // A foreign row's price is its amount ÷ quantity, which the server derives.
+    if (!tradeCurrency && nextPrice !== (original.price ?? null)) body.price = nextPrice;
 
-    if (amount.trim() !== '' && Number(amount) !== original.amount)
+    if (tradeCurrency) {
+      if (amount.trim() !== '' && Number(amount) !== original.amountNative) body.amountNative = Number(amount);
+      if (fxRate > 0 && fxRate !== original.fxRateToBase) body.fxRateToBase = fxRate;
+    } else if (amount.trim() !== '' && Number(amount) !== original.amount) {
       body.amount = Number(amount);
+    }
 
     // Compared as calendar days, not instants: the stored value carries a time
     // the input never showed, so an instant comparison would call every save a
@@ -209,6 +236,8 @@ function EditTransactionPageInner() {
     description,
     reference,
     isCashRow,
+    tradeCurrency,
+    fxRate,
   ]);
 
   const changedCount = Object.keys(patch).length;
@@ -218,12 +247,12 @@ function EditTransactionPageInner() {
    * taxes make a legitimate gap, so this never blocks the save.
    */
   const implied = useMemo(() => {
-    if (isCashRow) return null;
+    if (isCashRow || tradeCurrency) return null;
     const q = Number(quantity);
     const p = Number(price);
     if (!q || !p) return null;
     return q * p;
-  }, [isCashRow, quantity, price]);
+  }, [isCashRow, tradeCurrency, quantity, price]);
 
   /** A gap wider than rounding between the implied cost and the amount typed. */
   const impliedGap = useMemo(() => {
@@ -243,6 +272,7 @@ function EditTransactionPageInner() {
 
     if (!amount.trim()) err.amount = 'Amount is required';
     else if (!Number.isFinite(value)) err.amount = 'Amount must be a number';
+    if (tradeCurrency && !(fxRate > 0)) err.fxRateToBase = `Enter the ${pair?.label} rate on the trade date`;
     if (!date) err.date = 'Date is required';
     else if (new Date(`${date}T12:00:00Z`).getTime() > Date.now())
       // Mirrors the backend's IsNotFutureDate. A forward-dated row is excluded
@@ -409,11 +439,18 @@ function EditTransactionPageInner() {
                       type="number"
                       step="any"
                       min="0"
-                      value={price}
+                      value={
+                        tradeCurrency
+                          ? Number(quantity) > 0
+                            ? String(Number((Number(amount) / Number(quantity)).toFixed(4)))
+                            : ''
+                          : price
+                      }
+                      readOnly={!!tradeCurrency}
                       onChange={(e) => setPrice(e.target.value)}
                       error={errors.price}
-                      rightAddon={<span className="text-xs text-ink-tertiary">{currency}</span>}
-                      helper="Per share"
+                      rightAddon={<span className="text-xs text-ink-tertiary">{amountCurrency}</span>}
+                      helper={tradeCurrency ? 'Amount ÷ quantity' : 'Per share'}
                     />
                   </>
                 )}
@@ -425,9 +462,22 @@ function EditTransactionPageInner() {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   error={errors.amount}
-                  rightAddon={<span className="text-xs text-ink-tertiary">{currency}</span>}
+                  rightAddon={<span className="text-xs text-ink-tertiary">{amountCurrency}</span>}
                   helper={isCashRow ? 'Cash moved' : 'Net of brokerage and taxes'}
                 />
+                {pair && (
+                  <Input
+                    label={`${pair.label} (Trade Date)`}
+                    required
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={fxInput}
+                    onChange={(e) => setFxInput(e.target.value)}
+                    error={errors.fxRateToBase}
+                    helper={`Books ${formatCurrency((Number(amount) || 0) * fxRate, currency)}. Check it if you change the date.`}
+                  />
+                )}
               </div>
             </div>
           </Card>
@@ -495,7 +545,7 @@ function EditTransactionPageInner() {
                         field={k}
                         before={original[k as keyof Transaction]}
                         after={patch[k as keyof UpdateTransactionInput]}
-                        currency={currency}
+                        currency={k === 'amountNative' ? amountCurrency : currency}
                       />
                     ))}
                   </div>
@@ -576,6 +626,8 @@ const FIELD_LABELS: Record<string, string> = {
   quantity: 'Quantity',
   price: 'Price',
   amount: 'Amount',
+  amountNative: 'Amount',
+  fxRateToBase: 'FX rate',
   date: 'Date',
   description: 'Notes',
   reference: 'Reference',
@@ -595,8 +647,9 @@ function ChangeRow({
 }) {
   const show = (v: unknown) => {
     if (v === null || v === undefined || v === '') return '—';
-    if (field === 'amount' || field === 'price')
+    if (field === 'amount' || field === 'price' || field === 'amountNative')
       return formatCurrency(Number(v), currency);
+    if (field === 'fxRateToBase') return `${formatRate(Number(v))} ${currency}`;
     if (field === 'date')
       return new Date(String(v)).toLocaleDateString('en-US', {
         month: 'short',

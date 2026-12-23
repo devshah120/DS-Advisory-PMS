@@ -333,6 +333,10 @@ export interface Holding {
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
+  /** Set when the position trades outside the book's currency; every other figure here is in the book's. */
+  tradeCurrency?: string | null;
+  /** Average cost in `tradeCurrency`; null when some lot was booked without it. */
+  averageCostNative?: number | null;
   /**
    * Set by the holdings read (API HoldingsService.withLivePrices). Optional
    * because older builds and other endpoints omit them.
@@ -365,6 +369,11 @@ export interface Transaction {
   reference?: string;
   /** Set on rows a corporate action wrote. A demerger's rows are not editable here. */
   corporateActionId?: string | null;
+  /** A trade made outside the book's currency: amount = amountNative × fxRateToBase. */
+  tradeCurrency?: string | null;
+  priceNative?: number | null;
+  amountNative?: number | null;
+  fxRateToBase?: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -385,6 +394,9 @@ export interface UpdateTransactionInput {
   quantity?: number | null;
   price?: number | null;
   amount?: number;
+  /** Foreign trades only; the server recalculates `amount` from these two. */
+  amountNative?: number;
+  fxRateToBase?: number;
   date?: string;
   description?: string | null;
   reference?: string | null;

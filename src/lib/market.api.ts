@@ -12,8 +12,14 @@ export interface SymbolLookup {
   country: string;
   theme: string;
   exchange: string;
+  /** In `currency`, already out of pence for a London quote. */
   currentPrice?: number;
+  /** What the security is quoted in, which need not be the book's currency. */
   currency?: string;
+  /** False when `currency` was inferred from the exchange because the provider sent none. */
+  currencyConfirmed?: boolean;
+  /** Set when the price was rescaled, e.g. 'Converted from GBp (pence) to GBP'. */
+  priceNote?: string;
   /** Which book the resolved symbol trades in. */
   market: Market;
   source: 'yahoo' | 'fallback';

@@ -23,11 +23,14 @@ function localeFor(currency: string): string {
   return CURRENCY_LOCALES[currency] ?? 'en-US';
 }
 
+/** Currencies with no minor unit: a whole amount prints with no decimals. */
+const ZERO_DECIMAL = new Set(['JPY', 'KRW']);
+
 export function formatCurrency(value: number, currency = 'USD'): string {
   return new Intl.NumberFormat(localeFor(currency), {
     style: 'currency',
     currency,
-    minimumFractionDigits: 2,
+    minimumFractionDigits: ZERO_DECIMAL.has(currency) ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(value);
 }
