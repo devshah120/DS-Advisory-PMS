@@ -44,11 +44,12 @@ import {
 /**
  * A scanner tab as a PDF or a workbook, in the house style: Perpetua, navy
  * headers, zebra rows, no currency text in any cell. The rows come in as the
- * screen shows them, filtered, searched and sorted. Held By is the count only;
- * client names stay out of a list that may be passed around.
+ * screen shows them, filtered, searched and sorted.
  *
  * The US scan exports its own columns (dollar volume and sector in place of
- * rupee turnover and delivery) with US digit grouping and a dollar caption.
+ * rupee turnover and delivery, Held By in place of market cap) with US digit
+ * grouping and a dollar caption. Held By is the count only; client names stay
+ * out of a list that may be passed around.
  */
 
 export interface ScanExport {
@@ -100,6 +101,7 @@ function columnsFor(lookback: Lookback, market: Market): ScanColumn[] {
     { header: 'Company', width: 42, value: (r) => r.name || symbolOf(r) },
     { header: 'Symbol', width: 17, value: symbolOf },
     { header: 'Exchange', width: 11, value: (r) => r.exchange },
+    { header: 'Market Cap (Cr)', width: 14, format: VOLUME, value: india((r) => (r.marketCapInr ? r.marketCapInr / CRORE : null)) },
     { header: 'Close', width: 12, format: RATE, value: (r) => r.close },
     { header: '1D Change %', width: 11, format: PERCENT, value: (r) => r.dayChangePct },
     { header: '52W High', width: 12, format: RATE, value: (r) => r.high52 },
@@ -110,7 +112,6 @@ function columnsFor(lookback: Lookback, market: Market): ScanColumn[] {
     { header: 'Vol Multiple (x)', width: 12, format: MULTIPLE, value: (r) => volumeMultiple(r, lookback) },
     { header: 'Turnover (Cr)', width: 13, format: RATE, value: india((r) => r.turnoverInr / CRORE) },
     { header: 'Delivery %', width: 11, format: PERCENT, value: india((r) => r.deliveryPct) },
-    { header: 'Held By', width: 12, value: heldByLabel },
   ];
 }
 
@@ -227,7 +228,8 @@ export async function downloadScanPdf(x: ScanExport): Promise<void> {
     ),
     {
       numeric: shown.flatMap((c, i) => (c.format ? [i] : [])),
-      widths: { 0: 150, 1: 40, [shown.length - 1]: 42 },
+      // The US list ends in Held By, whose text needs a set width.
+      widths: { 0: 150, 1: 40, ...(market === 'US' ? { [shown.length - 1]: 42 } : {}) },
       fontSize: 7.5,
     },
   );

@@ -21,6 +21,8 @@ export interface ScanRow {
   kind: 'STOCK' | 'ETF';
   /** The symbol BSE lists it under; null when it is not on BSE. */
   bseSymbol: string | null;
+  /** Null for an ETF, or when unknown. A scan stored before the field existed omits it. */
+  marketCapInr?: number | null;
   close: number;
   dayChangePct: number | null;
   high52: number;

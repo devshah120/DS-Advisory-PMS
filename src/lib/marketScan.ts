@@ -1,5 +1,6 @@
 import type { Market } from './market-scope';
 import type { ScanRow, UsScanRow } from './market-scanner.api';
+import { CRORE } from './capBands';
 
 /**
  * The Market Scanner's filters, shared by the page and its exports so a printed
@@ -29,7 +30,7 @@ export interface ScanFilters {
   minMultiple: number;
 }
 
-export const CRORE = 1e7;
+export { CRORE };
 export const PENNY_PRICE = 20;
 export const MILLION = 1e6;
 export const US_PENNY_PRICE = 5;

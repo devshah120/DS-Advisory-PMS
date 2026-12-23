@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { SECTOR_GRADE as SECTOR_GRADE_HEX, SOFT_BLUE, isUnclassifiedLabel, rankGrade } from './allocationPalette';
 import { applyWorkbookFont, EXCEL_HEADER_SIZE } from './excelFont';
 import { marketApi, type MarketCapQuote } from './market.api';
+import { indiaCapBand } from './capBands';
 import { holdingCode, isMutualFundSymbol } from './asset-class';
 import {
   ASSET_CLASS_LABEL,
@@ -217,12 +218,6 @@ function buildSectorSlices(
   }));
 }
 
-/** One crore, in rupees. */
-const CRORE = 10_000_000;
-/** The firm's Indian size bands, in INR crore: small up to 5,000; mid 5,001–50,000; large above. */
-const SMALL_CAP_MAX_CR = 5_000;
-const MID_CAP_MAX_CR = 50_000;
-
 /**
  * The firm's US size bands, in USD billions, applied to the dollar cap itself
  * (not an INR conversion): small below $10bn; mid $10bn to below $50bn; large
@@ -329,11 +324,7 @@ function capBucketOf(row: HoldingsExportRow, quote: MarketCapQuote | undefined):
     return 'Large Cap';
   }
 
-  const crore = quote?.marketCapInr != null ? quote.marketCapInr / CRORE : null;
-  if (crore == null) return 'Unclassified';
-  if (crore <= SMALL_CAP_MAX_CR) return 'Small Cap';
-  if (crore <= MID_CAP_MAX_CR) return 'Mid Cap';
-  return 'Large Cap';
+  return quote?.marketCapInr != null ? indiaCapBand(quote.marketCapInr) : 'Unclassified';
 }
 
 /** The key a row's market cap is filed under — the full Yahoo symbol, upper-cased. */

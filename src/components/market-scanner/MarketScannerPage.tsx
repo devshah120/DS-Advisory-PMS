@@ -17,6 +17,7 @@ import {
   type UsScanView,
 } from '@/lib/market-scanner.api';
 import type { Market } from '@/lib/market-scope';
+import { indiaCapBand } from '@/lib/capBands';
 import {
   CRORE,
   DEFAULT_FILTERS,
@@ -272,6 +273,21 @@ export default function MarketScannerPage() {
         </div>
       ),
     },
+    {
+      key: 'marketCap',
+      header: 'Market Cap (Cr)',
+      align: 'right',
+      accessor: (r) => last(r.marketCapInr ?? null),
+      render: (r) =>
+        r.marketCapInr ? (
+          <div className="whitespace-nowrap">
+            <p>{whole.format(r.marketCapInr / CRORE)}</p>
+            <p className="text-xs text-ink-tertiary">{indiaCapBand(r.marketCapInr)}</p>
+          </div>
+        ) : (
+          DASH
+        ),
+    },
     { key: 'close', header: 'Close', align: 'right', accessor: (r) => r.close, render: (r) => price.format(r.close) },
     {
       key: 'change',
@@ -351,7 +367,6 @@ export default function MarketScannerPage() {
       accessor: (r) => last(r.deliveryPct),
       render: (r) => (r.deliveryPct === null ? DASH : `${r.deliveryPct.toFixed(2)}%`),
     },
-    heldColumn,
   ];
 
   /** NYSE and Nasdaq: dollars, US digit grouping, dollar volume and sector in place of turnover and delivery. */
