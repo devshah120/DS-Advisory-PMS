@@ -17,6 +17,7 @@ import {
   CalendarDays,
   History,
   ClipboardCheck,
+  FileUp,
   RefreshCw,
   XCircle,
   Landmark,
@@ -2575,7 +2576,12 @@ function BookHoldingsPage() {
                       Import Mutual Funds
                     </Button>
                   )}
-                  {/* Both end in booking trades, so a client login is not offered them. */}
+                  {/* These end in booking trades, so a client login is not offered them. */}
+                  {!isClientLogin && (
+                    <Button variant="secondary" leftIcon={<FileUp className="h-4 w-4" />} onClick={() => router.push('/imports')}>
+                      Import File
+                    </Button>
+                  )}
                   {!isClientLogin && (
                     <Button
                       variant="secondary"

@@ -9,6 +9,7 @@ import {
   ListChecks,
   CalendarClock,
   FileText,
+  FileUp,
   Settings,
   Newspaper,
   Radar,
@@ -57,7 +58,7 @@ export const navSections: NavSection[] = [
     title: 'Overview',
     items: [
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { label: 'Holdings', href: '/holdings', icon: Briefcase, childPaths: ['/reconciliation', '/zerodha'] },
+      { label: 'Holdings', href: '/holdings', icon: Briefcase, childPaths: ['/imports', '/reconciliation', '/zerodha'] },
     ],
   },
   {
@@ -105,6 +106,7 @@ export const settingsItem: NavItem = {
  * which a client login must not do to its own book.
  */
 const holdingsTools: NavItem[] = [
+  { label: 'File Import', href: '/imports', icon: FileUp, visible: isNotClientLogin },
   { label: 'Reconcile Holdings', href: '/reconciliation', icon: ClipboardCheck, visible: isNotClientLogin },
   { label: 'Broker API Sync (Zerodha)', href: '/zerodha', icon: RefreshCw, visible: isNotClientLogin },
 ];

@@ -301,7 +301,7 @@ export default function ReconciliationPage() {
             >
               <FileUp className="h-4 w-4 shrink-0" />
               <span className="truncate">
-                {reading ? 'Reading…' : statement ? statement.fileName : 'Choose or drop a .csv / .xlsx'}
+                {reading ? 'Reading…' : statement ? statement.fileName : 'Choose or drop a .csv, .xlsx or .xls'}
               </span>
             </button>
           </div>

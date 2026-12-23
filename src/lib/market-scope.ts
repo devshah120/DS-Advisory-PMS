@@ -161,6 +161,7 @@ export const GLOBAL_ROUTES = ['/dashboard', '/holdings', '/performance'];
 export const BOOK_ONLY_ROUTES = [
   '/clients',
   '/events',
+  '/imports',
   '/market-scanner',
   '/news',
   '/reconciliation',

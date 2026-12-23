@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftRight, ArrowDownLeft, ArrowUpRight, Coins, Plus, Wallet, Layers, List, Trash2, Pencil, AlertTriangle, Upload, FileText } from 'lucide-react';
+import { ArrowLeftRight, ArrowDownLeft, ArrowUpRight, Coins, Plus, Wallet, Layers, List, Trash2, Pencil, AlertTriangle, Upload, FileText, FileUp } from 'lucide-react';
 import { clientsApi } from '@/lib/clients.api';
 import { transactionsApi } from '@/lib/transactions.api';
 import { formatCurrency, formatCompactCurrency, cn } from '@/lib/utils';
@@ -451,6 +451,9 @@ export default function TransactionsPage() {
                       Upload Contract Note
                     </Button>
                   )}
+                  <Button variant="outline" leftIcon={<FileUp className="h-4 w-4" />} onClick={() => router.push('/imports')}>
+                    Import File
+                  </Button>
                   <Button
                     variant="outline"
                     leftIcon={<Upload className="h-4 w-4" />}
