@@ -11,8 +11,7 @@ import { cn } from '@/lib/utils';
  * collapsed rail, auth screens) and needs no extra network request on first
  * paint — the header is the first thing rendered after login.
  *
- * AuthBrandPanel is the animated, full-size treatment for the sign-in screen; this
- * is the static equivalent for chrome, where a video would be absurd.
+ * The sign-in screens use the website's Wordmark instead (see app/auth/layout).
  */
 export function BrandMark({
   className,

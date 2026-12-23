@@ -3,10 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Mail, Lock, Eye, EyeOff, KeyRound, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { apiClient } from '@/lib/api';
-import { AuthLayout } from '@/components/layout/AuthLayout';
-import { Input, Button } from '@/components/ui';
+import { AuthField, AuthHeading, AuthNotice, AuthSubmit, PasswordField, authLink } from '@/components/site/forms/AuthFields';
 
 type Step = 'request' | 'reset';
 
@@ -17,7 +16,6 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [show, setShow] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -60,83 +58,70 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout>
-      <div className="mb-8">
-        <h1 className="text-[26px] font-semibold tracking-tight text-ink">
-          {step === 'request' ? 'Forgot password' : 'Enter reset code'}
-        </h1>
-        <p className="mt-1.5 text-[14px] text-ink-secondary">
-          {step === 'request'
-            ? "Enter your email and we'll send you a 6-digit reset code."
-            : `We sent a code to ${email}. Enter it below with your new password.`}
-        </p>
-      </div>
-
-      {error && (
-        <div className="mb-4 rounded-[10px] border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[13px] font-medium text-danger">
-          {error}
-        </div>
-      )}
-      {info && step === 'reset' && (
-        <div className="mb-4 rounded-[10px] border border-brand/30 bg-brand/5 px-3.5 py-2.5 text-[13px] font-medium text-brand">
-          {info}
-        </div>
-      )}
+    <>
+      <AuthHeading title={step === 'request' ? 'Reset your password' : 'Enter your reset code'}>
+        {step === 'request' ? (
+          'Enter your email and we’ll send you a 6-digit reset code.'
+        ) : (
+          <>
+            Enter the code sent to <span className="break-words font-semibold text-copy">{email}</span> and choose a new password.
+          </>
+        )}
+      </AuthHeading>
 
       {step === 'request' ? (
-        <form onSubmit={handleRequest} className="space-y-4">
-          <Input
+        <form key="request" onSubmit={handleRequest} className="space-y-5">
+          {error && <AuthNotice tone="error">{error}</AuthNotice>}
+
+          <AuthField
             label="Email address"
             type="email"
             required
-            placeholder="you@mail.com"
-            leftIcon={<Mail className="h-4 w-4" />}
+            autoComplete="username"
+            placeholder="you@yourfirm.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
 
-          <Button type="submit" loading={loading} size="lg" className="w-full">
-            Send reset code
-          </Button>
+          <AuthSubmit loading={loading}>Send reset code</AuthSubmit>
         </form>
       ) : (
-        <form onSubmit={handleReset} className="space-y-4">
-          <Input
+        <form key="reset" onSubmit={handleReset} className="space-y-5">
+          {error && <AuthNotice tone="error">{error}</AuthNotice>}
+          {info && !error && <AuthNotice tone="info">{info}</AuthNotice>}
+
+          <AuthField
             label="Reset code"
-            type="text"
             inputMode="numeric"
+            autoComplete="one-time-code"
             required
+            autoFocus
             maxLength={6}
-            placeholder="123456"
-            leftIcon={<KeyRound className="h-4 w-4" />}
+            placeholder="000000"
+            className="num tracking-[0.2em]"
             value={otp}
             onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
           />
 
-          <Input
+          <PasswordField
             label="New password"
-            type={show ? 'text' : 'password'}
             required
             minLength={6}
-            placeholder="••••••••"
-            leftIcon={<Lock className="h-4 w-4" />}
+            autoComplete="new-password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            rightAddon={
-              <button
-                type="button"
-                onClick={() => setShow((s) => !s)}
-                className="text-ink-tertiary transition-colors hover:text-ink"
-              >
-                {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            }
           />
 
-          <Button type="submit" loading={loading} size="lg" className="w-full">
-            Reset password
-          </Button>
+          <AuthSubmit loading={loading}>Reset password</AuthSubmit>
+        </form>
+      )}
 
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <Link href="/auth/login" className={authLink}>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to sign in
+        </Link>
+        {step === 'reset' && (
           <button
             type="button"
             onClick={() => {
@@ -145,22 +130,12 @@ export default function ForgotPasswordPage() {
               setOtp('');
               setNewPassword('');
             }}
-            className="w-full text-[13px] font-medium text-ink-secondary hover:text-ink"
+            className={authLink}
           >
             Use a different email
           </button>
-        </form>
-      )}
-
-      <div className="mt-6">
-        <Link
-          href="/auth/login"
-          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-brand hover:text-brand-hover"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to sign in
-        </Link>
+        )}
       </div>
-    </AuthLayout>
+    </>
   );
 }

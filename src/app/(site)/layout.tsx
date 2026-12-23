@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { Archivo } from 'next/font/google';
 import { Nav } from '@/components/site/layout/Nav';
 import { Footer } from '@/components/site/layout/Footer';
 import { MotionRoot } from '@/components/site/layout/MotionRoot';
 import { BRAND, SITE_URL } from '@/lib/site/config';
+import { archivo } from '@/lib/site/font';
 import { jsonLd } from '@/lib/site/seo';
 
 /**
@@ -11,8 +11,6 @@ import { jsonLd } from '@/lib/site/seo';
  * styles are scoped to the `.site` wrapper (see globals.css) so nothing here
  * reaches the application's screens. One family, Archivo: wide for headings, normal for text.
  */
-const archivo = Archivo({ subsets: ['latin', 'latin-ext'], axes: ['wdth'], variable: '--font-archivo', display: 'swap' });
-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: BRAND.name,
