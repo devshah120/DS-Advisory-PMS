@@ -172,4 +172,11 @@ Spam protection on the client: a hidden honeypot field, which is never sent, and
 
 ## Deployment
 
+Every push to `main` runs `.github/workflows/deploy.yml`: the type check, the tests and a build on GitHub, then, only if they pass, the deploy on the server over SSH. A pull request runs the checks without deploying. If the install or the build fails, the previous `out/` is put back and the run shows red.
+
+- **Repository secrets:** `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY` and `SERVER_PORT`. All four are required.
+- **Going back:** open an earlier green run under Actions and choose "Re-run all jobs". It deploys that run's commit.
+- **API address:** `NEXT_PUBLIC_API_URL` is read from `.env.production.local` on the server at build time.
+- **Both repositories changed?** Push the API first and wait for its run to finish, then push the frontend.
+
 `Dockerfile` builds a two-stage Node 20 image and serves `next start` on port 3000. Set `NEXT_PUBLIC_API_URL` at **build** time, because Next.js inlines it into the bundle.
