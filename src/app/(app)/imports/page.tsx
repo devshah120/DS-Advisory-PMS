@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Bookmark, CheckCircle2, FileUp, Loader2 } from 'lucide-react';
+import { ArrowLeft, Bookmark, CheckCircle2, FileUp, History, Loader2 } from 'lucide-react';
 import { useMarket } from '@/components/layout/MarketContext';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { Button, Card, CardHeader, Input, Select, useToast } from '@/components/ui';
@@ -120,9 +120,14 @@ export default function ImportsPage() {
     title: 'File Import',
     subtitle: 'Holdings and transactions from any broker or fund statement',
     actions: (
-      <Button variant="outline" leftIcon={<Bookmark className="h-4 w-4" />} onClick={() => setManaging(true)}>
-        Manage Presets
-      </Button>
+      <>
+        <Button variant="outline" leftIcon={<History className="h-4 w-4" />} disabled={!!progress} onClick={() => router.push('/imports/history')}>
+          Upload History
+        </Button>
+        <Button variant="outline" leftIcon={<Bookmark className="h-4 w-4" />} onClick={() => setManaging(true)}>
+          Manage Presets
+        </Button>
+      </>
     ),
   });
 
@@ -617,6 +622,7 @@ export default function ImportsPage() {
             <Button variant={result.stopped || result.failed > 0 ? 'outline' : 'primary'} onClick={restart}>Import Another File</Button>
             <Button variant="outline" onClick={() => router.push('/holdings')}>View Holdings</Button>
             <Button variant="outline" onClick={() => router.push('/transactions')}>View Transactions</Button>
+            {result.imported > 0 && <Button variant="outline" onClick={() => router.push('/imports/history')}>Upload History</Button>}
           </div>
         </Card>
       )}

@@ -99,6 +99,76 @@ export interface CommitResult {
   stopped: string | null;
 }
 
+export type BatchStatus = 'open' | 'completed' | 'rolled_back';
+
+export interface ImportCounts {
+  /** Transactions written. */
+  added: number;
+  /** Holdings that did not exist before. */
+  opened: number;
+  updated: number;
+  closed: number;
+}
+
+/** One past import, as Upload History lists it. */
+export interface ImportBatch extends ImportCounts {
+  id: string;
+  shortId: string;
+  uploadedAt: string;
+  fileName: string;
+  mode: UploadMode;
+  clients: Array<{ id: string; name: string; broker: string; accountNumber: string }>;
+  skipped: number;
+  failed: number;
+  status: BatchStatus;
+  rolledBackAt: string | null;
+  canUndo: boolean;
+}
+
+interface Position {
+  quantity: number;
+  averageCost: number;
+}
+
+export interface ImportChanges {
+  /** False for an import made before change history was kept. */
+  recorded: boolean;
+  holdings: Array<{
+    id: string;
+    clientId: string;
+    changeType: 'inserted' | 'updated' | 'closed';
+    ticker: string;
+    company: string;
+    before: Position | null;
+    after: Position;
+  }>;
+  transactions: Array<{
+    id: string;
+    clientId: string;
+    type: string;
+    ticker: string | null;
+    company: string | null;
+    date: string;
+    quantity: number | null;
+    price: number | null;
+    amount: number;
+  }>;
+}
+
+export interface UndoCheck {
+  counts: ImportCounts;
+  /** Any one of these blocks the undo. */
+  conflicts: string[];
+  warnings: string[];
+}
+
+export interface UndoResult {
+  removed: number;
+  holdingsRemoved: number;
+  restored: number;
+  reopened: number;
+}
+
 export const MAX_ROWS = 5000;
 /** Each row is a ledger write with its own checks, so a small batch keeps the progress bar honest. */
 const CHUNK = 25;
@@ -175,6 +245,25 @@ export const universalImportApi = {
       result.stopped = importError(err);
     }
     return result;
+  },
+
+  async history(query: { market: Market; clientIds: string[]; status: string; page: number }): Promise<{ total: number; page: number; pageSize: number; items: ImportBatch[] }> {
+    const params = {
+      market: query.market,
+      page: query.page,
+      ...(query.clientIds.length ? { clientIds: query.clientIds.join(',') } : {}),
+      ...(query.status ? { status: query.status } : {}),
+    };
+    return (await apiClient.getClient().get(`${ROOT}/history`, { params })).data;
+  },
+  async changes(id: string): Promise<ImportChanges> {
+    return (await apiClient.getClient().get<ImportChanges>(`${ROOT}/history/${id}`)).data;
+  },
+  async checkUndo(id: string): Promise<UndoCheck> {
+    return (await apiClient.getClient().get<UndoCheck>(`${ROOT}/history/${id}/undo`)).data;
+  },
+  async undo(id: string): Promise<UndoResult> {
+    return (await apiClient.getClient().post<UndoResult>(`${ROOT}/history/${id}/undo`, {}, { timeout: 180_000 })).data;
   },
 
   async presets(): Promise<ImportPreset[]> {

@@ -10,6 +10,7 @@ import {
   CalendarClock,
   FileText,
   FileUp,
+  History,
   Settings,
   Newspaper,
   Radar,
@@ -58,7 +59,7 @@ export const navSections: NavSection[] = [
     title: 'Overview',
     items: [
       { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { label: 'Holdings', href: '/holdings', icon: Briefcase, childPaths: ['/imports', '/reconciliation', '/zerodha'] },
+      { label: 'Holdings', href: '/holdings', icon: Briefcase, childPaths: ['/imports', '/imports/history', '/reconciliation', '/zerodha'] },
     ],
   },
   {
@@ -107,6 +108,7 @@ export const settingsItem: NavItem = {
  */
 const holdingsTools: NavItem[] = [
   { label: 'File Import', href: '/imports', icon: FileUp, visible: isNotClientLogin },
+  { label: 'Upload History', href: '/imports/history', icon: History, visible: isNotClientLogin },
   { label: 'Reconcile Holdings', href: '/reconciliation', icon: ClipboardCheck, visible: isNotClientLogin },
   { label: 'Broker API Sync (Zerodha)', href: '/zerodha', icon: RefreshCw, visible: isNotClientLogin },
 ];

@@ -51,6 +51,7 @@ const crumbLabels: Record<string, string> = {
   // The route is still /users; only what it is called changed.
   users: 'Portfolio Managers',
   'market-scanner': 'Market Scanner',
+  history: 'Upload History',
   reconciliation: 'Reconcile Holdings',
   zerodha: 'Broker API Sync',
 };

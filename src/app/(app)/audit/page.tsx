@@ -17,6 +17,7 @@ const ACTIONS: Array<{ value: string; label: string; tone: 'neutral' | 'brand' |
   { value: 'TRANSACTION_DELETE', label: 'Transaction delete', tone: 'danger' },
   { value: 'HOLDING_DELETE', label: 'Position removed', tone: 'danger' },
   { value: 'BULK_IMPORT', label: 'Bulk import', tone: 'neutral' },
+  { value: 'IMPORT_ROLLBACK', label: 'Import undone', tone: 'warning' },
   { value: 'CLIENT_DELETE', label: 'Client deleted', tone: 'danger' },
 ];
 const actionMeta = (a: string) => ACTIONS.find((x) => x.value === a) ?? { value: a, label: a, tone: 'neutral' as const };
