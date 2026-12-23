@@ -633,18 +633,18 @@ export function corporateActionHint(ggcQty: number, dematQty: number): string | 
   const near = (x: number) => Math.abs(ratio - x) < 0.002;
   for (const k of [2, 3, 4, 5, 10]) {
     if (near(k)) {
-      return `The demat holds exactly ${k}× Orbit360's quantity. That fits an unrecorded ${k}-for-1 split or a ${k - 1}:1 bonus issue. Record a split in the Event Center. Book a bonus here as an adjustment.`;
+      return `The demat holds exactly ${k}× Orbit360's quantity. That fits an unrecorded ${k}-for-1 split or a ${k - 1}:1 bonus issue. Apply it from the Corporate Actions Hub, so every client who held it gets it.`;
     }
   }
   for (const [a, b] of [[1, 2], [1, 3], [1, 4], [1, 5], [2, 5], [3, 4]] as const) {
     if (near(1 + a / b)) {
-      return `The demat holds ${(ratio).toFixed(4)}× Orbit360's quantity. That fits an unrecorded ${a}:${b} bonus issue (${a} new share for every ${b} held).`;
+      return `The demat holds ${(ratio).toFixed(4)}× Orbit360's quantity. That fits an unrecorded ${a}:${b} bonus issue (${a} new share for every ${b} held). Apply it from the Corporate Actions Hub.`;
     }
   }
   if (ratio < 1) {
     for (const k of [2, 5, 10]) {
       if (near(1 / k)) {
-        return `The demat holds 1/${k} of Orbit360's quantity. That fits an unrecorded 1-for-${k} reverse split. Record it in the Event Center rather than as a sale.`;
+        return `The demat holds 1/${k} of Orbit360's quantity. That fits an unrecorded 1-for-${k} reverse split. Apply it from the Corporate Actions Hub rather than as a sale.`;
       }
     }
   }

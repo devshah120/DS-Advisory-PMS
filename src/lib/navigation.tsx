@@ -18,6 +18,7 @@ import {
   ClipboardCheck,
   RefreshCw,
   ScrollText,
+  Split,
   type LucideIcon,
 } from 'lucide-react';
 import { isSuperAdmin, type UserRole } from '@/types';
@@ -87,6 +88,9 @@ export const navSections: NavSection[] = [
       // only its own book, which Holdings already shows.
       { label: 'Client Watchlist', href: '/watchlist/portfolio', icon: ListChecks, visible: isNotClientLogin },
       { label: 'Event Center', href: '/events', icon: CalendarClock, visible: isNotClientLogin },
+      // Splits, bonuses, dividends and demergers waiting for approval. One action
+      // is booked for every manager's clients, so firm-wide roles only.
+      { label: 'Corporate Actions', href: '/corporate-actions', icon: Split, visible: (role) => role === 'super_admin' || role === 'admin' },
       { label: 'News Center', href: '/news', icon: Newspaper, visible: isNotClientLogin },
       { label: 'Market Scanner', href: '/market-scanner', icon: Radar, visible: isNotClientLogin },
       { label: 'Performance', href: '/performance', icon: LineChart },

@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Lock } from 'lucide-react';
+import { AlertTriangle, Lock, RefreshCw } from 'lucide-react';
 import { Modal, Button, Input, Select, useToast } from '@/components/ui';
 import { securityMasterApi, type SecurityMaster, type SecurityOptions } from '@/lib/securityMaster.api';
-import { holdingCode } from '@/lib/asset-class';
+import { syncToast } from '@/components/corporate-actions/shared';
+import { holdingCode, isMutualFundSymbol } from '@/lib/asset-class';
+import { caHubApi } from '@/lib/ca-hub.api';
 import { isMissingSecurityName, type ExportIssue } from '@/lib/holdingsExport';
 import { formatCurrency, cn } from '@/lib/utils';
 import type { PricingMode } from '@/types';
@@ -61,6 +63,7 @@ export function EditSecurityModal({
   const [master, setMaster] = useState<SecurityMaster | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   // The form.
   const [company, setCompany] = useState('');
@@ -197,6 +200,19 @@ export function EditSecurityModal({
     }
   }
 
+  /** Looks for splits, dividends and filings on this one security. */
+  async function syncTicker() {
+    setSyncing(true);
+    try {
+      const r = await caHubApi.syncTicker(security!.symbol);
+      toast(syncToast(r.outcomes));
+    } catch (e: any) {
+      toast({ tone: 'error', title: 'Could not check this ticker', description: e?.response?.data?.message || 'Please try again.' });
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   const loading = open && !master && !loadError;
 
   return (
@@ -207,7 +223,12 @@ export function EditSecurityModal({
       title="Edit security"
       description={security ? `${holdingCode(security.symbol)} · applies to every account holding it` : undefined}
       footer={
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex w-full items-center justify-end gap-2">
+          {security && !isMutualFundSymbol(security.symbol) && !master?.parOnly && (
+            <Button variant="ghost" className="mr-auto" title="Check this security for splits, dividends and filings" leftIcon={<RefreshCw className="h-4 w-4" />} loading={syncing} disabled={saving} onClick={() => void syncTicker()}>
+              Sync This Ticker
+            </Button>
+          )}
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>

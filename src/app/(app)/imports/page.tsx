@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Bookmark, CheckCircle2, FileUp, History, Loader2 } from 'lucide-react';
+import { CatchUpModal } from '@/components/corporate-actions/CatchUpModal';
 import { useMarket } from '@/components/layout/MarketContext';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { Button, Card, CardHeader, Input, Select, useToast } from '@/components/ui';
@@ -11,8 +12,10 @@ import { HoldingsPreview, edited, type LineEdit } from '@/components/imports/Hol
 import { MappingStep, type SavePresetChoice } from '@/components/imports/MappingStep';
 import { PresetDrawer } from '@/components/imports/PresetDrawer';
 import { AccountsPanel, SecuritiesPanel } from '@/components/imports/PreviewSetup';
+import { SplitPrompt } from '@/components/imports/SplitPrompt';
 import { TransactionsPreview } from '@/components/imports/TransactionsPreview';
 import { Notice, todayLocal } from '@/components/imports/shared';
+import { caHubApi, type CatchUpResult, type ImportedSplit } from '@/lib/ca-hub.api';
 import { clientsApi } from '@/lib/clients.api';
 import { headerFingerprint } from '@/lib/import/headers';
 import { amountWithCharges, initialConfig, parseTable } from '@/lib/import/parse';
@@ -71,6 +74,11 @@ export default function ImportsPage() {
 
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState<CommitResult | null>(null);
+  /** Splits other clients already have, for securities in the file. */
+  const [splits, setSplits] = useState<ImportedSplit[]>([]);
+  const [splitTicks, setSplitTicks] = useState<Record<string, boolean>>({});
+  const [applied, setApplied] = useState<Array<CatchUpResult & { clientName: string }>>([]);
+  const [checkingActions, setCheckingActions] = useState(false);
 
   /* ── Setup ───────────────────────────────────────────────────────────── */
 
@@ -253,6 +261,7 @@ export default function ImportsPage() {
     }
     setTicks({});
     setEdits({});
+    setSplitTicks({});
     setIncludeCharges(false);
     setResult(null);
     if (await runPreview()) {
@@ -280,6 +289,43 @@ export default function ImportsPage() {
     const on = preview.rows.filter(ticked);
     return { count: on.length, flagged: on.filter((r) => !r.include).length, invalid: 0, sells: 0 };
   }, [preview, holdings, lines, edits, ticked, emptyBook]);
+
+  /* ── Splits already applied to other clients ─────────────────────────── */
+
+  const symbolsInFile = useMemo(() => [...new Set(lines.map((l) => l.symbol).filter(Boolean))].sort().join(' '), [lines]);
+  useEffect(() => {
+    if (!holdings || !symbolsInFile) return setSplits([]);
+    let live = true;
+    caHubApi
+      .importCheck(symbolsInFile.split(' '), asOf)
+      .then((s) => live && setSplits(s))
+      // The import does not depend on it, and a client can be checked afterwards.
+      .catch(() => live && setSplits([]));
+    return () => {
+      live = false;
+    };
+  }, [holdings, symbolsInFile, asOf]);
+
+  /** Those whose holding is being imported, with the clients it is for. */
+  const splitsHere = useMemo(() => {
+    const on = lines.map((l) => edited(l, edits[l.id])).filter((l) => l.include && l.side === 'BUY');
+    return splits.map((split) => ({ split, clientIds: [...new Set(on.filter((l) => l.symbol === split.symbol).map((l) => l.clientId))] })).filter((s) => s.clientIds.length > 0);
+  }, [splits, lines, edits]);
+  const splitTicked = (s: ImportedSplit) => s.included !== true && (splitTicks[s.id] ?? s.included === false);
+
+  async function applySplits(clients: ImportPreview['clients']) {
+    const out: Array<CatchUpResult & { clientName: string }> = [];
+    for (const client of clients) {
+      const mine = splitsHere.filter((s) => splitTicked(s.split) && s.clientIds.includes(client.id)).map((s) => s.split);
+      if (mine.length === 0) continue;
+      try {
+        out.push(...(await caHubApi.applyCatchUp(client.id, mine.map((s) => s.id))).results.map((r) => ({ ...r, clientName: client.name })));
+      } catch (err) {
+        out.push(...mine.map((s) => ({ id: s.id, label: s.label, applied: false, error: importError(err), clientName: client.name })));
+      }
+    }
+    return out;
+  }
 
   /* ── Commit ──────────────────────────────────────────────────────────── */
 
@@ -332,10 +378,12 @@ export default function ImportsPage() {
     if (rows.length === 0) return;
     setProgress({ done: 0, total: rows.length });
     const r = await universalImportApi.commit(
-      { mode: config!.mode, market, fileName: opened!.file.fileName, presetName: preset?.name ?? null, previewedAt: preview!.previewedAt },
+      { mode: config!.mode, market, fileName: opened!.file.fileName, presetName: preset?.name ?? null, previewedAt: preview!.previewedAt, asOf: holdings ? asOf : null },
       rows,
       (done) => setProgress({ done, total: rows.length }),
     );
+    // A file that stopped part-way may be missing the holding a split belongs to.
+    setApplied(r.stopped ? [] : await applySplits(preview!.clients));
     setProgress(null);
     setResult(r);
     setStep('done');
@@ -530,6 +578,8 @@ export default function ImportsPage() {
             </Notice>
           )}
 
+          <SplitPrompt splits={splitsHere.map((s) => s.split)} ticked={splitTicked} disabled={previewing || !!progress} onTick={(id, on) => setSplitTicks((cur) => ({ ...cur, [id]: on }))} />
+
           <div className={cn(previewing && 'pointer-events-none opacity-60')} aria-busy={previewing}>
             {holdings ? (
               <HoldingsPreview
@@ -601,6 +651,11 @@ export default function ImportsPage() {
               The import stopped early: {result.stopped} Check the file again before retrying. Rows already booked will show as duplicates.
             </Notice>
           )}
+          {applied.map((a) => (
+            <Notice key={`${a.clientName} ${a.id}`} tone={a.error ? 'warning' : 'success'} className="mt-3">
+              <span className="font-medium">{a.clientName}, {a.label}:</span> {a.error ? `not applied. ${a.error}` : a.applied ? 'applied.' : 'already in the book.'}
+            </Notice>
+          ))}
           {result.outcomes.some((o) => o.status !== 'imported') && (
             <ul className="mt-4 max-h-[340px] divide-y divide-border overflow-y-auto rounded-[10px] border border-border text-[13px]">
               {result.outcomes
@@ -622,11 +677,15 @@ export default function ImportsPage() {
             <Button variant={result.stopped || result.failed > 0 ? 'outline' : 'primary'} onClick={restart}>Import Another File</Button>
             <Button variant="outline" onClick={() => router.push('/holdings')}>View Holdings</Button>
             <Button variant="outline" onClick={() => router.push('/transactions')}>View Transactions</Button>
+            {result.imported > 0 && <Button variant="outline" onClick={() => setCheckingActions(true)}>Check for Missed Corporate Actions</Button>}
             {result.imported > 0 && <Button variant="outline" onClick={() => router.push('/imports/history')}>Upload History</Button>}
           </div>
         </Card>
       )}
 
+      {checkingActions && preview && (
+        <CatchUpModal clients={preview.clients.map((c) => ({ id: c.id, name: c.name, detail: `${c.broker} ${c.accountNumber}` }))} onClose={() => setCheckingActions(false)} />
+      )}
       <PresetDrawer isOpen={managing} onClose={() => setManaging(false)} presets={presets} onChange={setPresets} />
     </div>
   );

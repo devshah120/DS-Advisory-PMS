@@ -180,7 +180,7 @@ export function FixDiscrepancyModal({
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
             <p>
               If the demat lists this company under a new name or symbol, it was renamed or merged. Record that in
-              the Event Center instead of a sale, which would realise a gain that never happened. Pledged shares
+              the Corporate Actions Hub instead of a sale, which would realise a gain that never happened. Pledged shares
               stay in the demat. If the statement shows only free balances, map the pledged column as well.
             </p>
           </div>
@@ -193,7 +193,7 @@ export function FixDiscrepancyModal({
               Orbit360 holds more shares than the demat. No ledger entry removes shares at no cost in a way that
               performance, tax lots and the Holdings page all read the same way. Book the shortfall as a sale at
               the consideration actually received (enter the market value for an off-market transfer or gift). A
-              reverse split or a demerger belongs in the Event Center.
+              reverse split or a demerger belongs in the Corporate Actions Hub.
             </p>
           </div>
         ) : (

@@ -219,7 +219,8 @@ export const universalImportApi = {
    * and re-reading the file shows what was booked as duplicates.
    */
   async commit(
-    batch: { mode: UploadMode; market: Market; fileName: string; presetName: string | null; previewedAt: string },
+    /** `asOf` is a holdings file's statement date: it says which splits its quantities include. */
+    batch: { mode: UploadMode; market: Market; fileName: string; presetName: string | null; previewedAt: string; asOf: string | null },
     rows: CommitRow[],
     onProgress: (done: number) => void,
   ): Promise<CommitResult> {
