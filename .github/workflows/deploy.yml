@@ -3,7 +3,10 @@ name: Frontend CI/CD
 on:
   push:
     branches: [main]
+    # A documentation-only push has nothing to test or deploy.
+    paths-ignore: ['**.md']
   pull_request:
+    paths-ignore: ['**.md']
   workflow_dispatch:
 
 permissions:
@@ -18,8 +21,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-      - run: npm ci
+      # The installed packages are kept between runs, so npm ci runs only when
+      # package-lock.json has changed.
+      - id: packages
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node20-${{ hashFiles('package-lock.json') }}
+      - if: steps.packages.outputs.cache-hit != 'true'
+        run: npm ci
       - run: npm run type-check
       - run: npm test
       - run: npm run build
