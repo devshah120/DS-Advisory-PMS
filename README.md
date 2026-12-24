@@ -77,14 +77,14 @@ ESLint isn't configured yet, so `npm run lint` starts an interactive setup. Jest
 ```
 src/
   app/(app)/<route>/page.tsx   One folder per screen
-  app/(site)/                  Marketing website (home, platform, solutions, about, contact, legal)
+  app/(site)/                  Marketing website (home, platform, solutions, pricing, resources, forms, legal)
   components/
-    site/                      Marketing site only: layout, previews, charts, demo form
+    site/                      Marketing site only: layout, sections, previews, charts, interactive examples, forms
     ui/                        Shared primitives (Card, DataTable, Drawer, HoldingLabel…)
     layout/                    App shell plus context: Session, Market (book), Asset Scope, Page header
     holdings/ reports/ …       Feature components
   lib/
-    site/                      Marketing site config, SEO helpers, FAQ and seeded sample data
+    site/                      Marketing site config, SEO helpers, form rules, FAQ, glossary and sample data
     *.api.ts                   One typed client per API area (axios via lib/api.ts)
     allocation.ts              Asset classes and two-tier allocation weights
     asset-class.ts             Equity vs mutual fund vehicle, display names
@@ -101,11 +101,15 @@ The public site lives in `src/app/(site)` and `src/components/site`. It ships in
 
 | Route | Page |
 |---|---|
-| `/` | Home |
-| `/platform` and `/platform/*` | Platform overview, Portfolio management, Performance analytics, Corporate actions, Reporting, Market intelligence |
-| `/solutions/wealth-managers`, `/solutions/family-offices` | Audience pages |
-| `/about`, `/contact` | Company and the demo request form |
-| `/privacy`, `/terms` | Legal pages (draft: see below) |
+| `/` | Home, fourteen sections |
+| `/platform` and `/platform/*` | Features index, Portfolio management, Investment tracking, Portfolio analytics, Tax and capital gains, Reporting, Corporate actions, Market intelligence |
+| `/integrations` | Data sources and file formats |
+| `/solutions/*` | Individual investors, Family offices, Wealth managers, Financial advisors, CA and trusteeship firms |
+| `/pricing` | Pricing by request: no prices are published |
+| `/resources`, `/resources/[slug]` | Guides, glossary and FAQ |
+| `/request-a-demo`, `/contact` | The two forms |
+| `/about`, `/careers` | Company |
+| `/privacy`, `/terms`, `/disclaimer` | Legal pages (draft: see below) |
 
 Generated with the pages: `sitemap.xml`, `robots.txt`, `og.png` (social preview image) and `icon.svg`.
 
@@ -114,49 +118,49 @@ Generated with the pages: `sitemap.xml`, `robots.txt`, `og.png` (social preview 
 ```bash
 # Public origin of the site, used for canonical URLs, Open Graph tags, sitemap.xml and robots.txt.
 NEXT_PUBLIC_SITE_URL=https://www.example.com
-# Where the demo form POSTs. Leave unset and the form refuses to send, telling the visitor plainly.
+# Where the demo and contact forms POST. Leave unset and both forms say they can't send, before anyone fills them in.
 NEXT_PUBLIC_DEMO_REQUEST_ENDPOINT=https://api.example.com/api/demo-requests
 ```
 
 Without `NEXT_PUBLIC_SITE_URL`, canonical and Open Graph URLs point at `http://localhost:3000`. Set it before any public deploy.
 
-**Demo request contract.** No backend endpoint exists yet. The form POSTs JSON with `Content-Type: application/json`:
+**Form contract.** No backend endpoint exists yet. Both forms POST JSON to the same address with `Content-Type: application/json`. A demo request looks like this:
 
 ```json
 {
+  "kind": "demo",
+  "organizationType": "Wealth management firm",
   "fullName": "Aarti Sharma",
-  "workEmail": "aarti@example.com",
-  "phone": "+91 98200 12345",
+  "businessEmail": "aarti@example.com",
   "company": "Example Advisors",
-  "designation": "Portfolio Manager",
-  "portfolios": "11–50",
-  "country": "India",
-  "interest": "Corporate Actions",
+  "designation": "Partner",
+  "phone": "+91 98200 12345",
+  "portfolioSize": "₹50 crore to ₹500 crore",
   "message": "",
   "consent": true,
   "source": "orbit360-website",
-  "page": "/contact",
-  "submittedAt": "2026-12-21T10:00:00.000Z"
+  "page": "/request-a-demo",
+  "submittedAt": "2026-12-25T10:00:00.000Z"
 }
 ```
 
-- `portfolios` is one of `1–10`, `11–50`, `51–200`, `201–500` or `More than 500`. These use en dashes.
-- `interest` is one of `Portfolio Management`, `Performance Analytics`, `Corporate Actions`, `Client & Family Management`, `Reporting` or `Complete Platform`.
+A contact message has `"kind": "contact"` and sends `topic`, `fullName`, `businessEmail`, `company`, `message` and `consent`, with the same last three fields. The allowed values, required fields and limits are in `src/lib/site/lead.ts`. `company` and `designation` may be empty for an individual investor, and `portfolioSize` is always optional.
 
 The visitor sees success only on a 2xx response. A 429 shows a "too many requests" message; any other status, a network failure, or no reply within 15 seconds shows an error, and the visitor's entries stay in the form. The endpoint must allow CORS from the site's origin.
 
 Spam protection on the client: a hidden honeypot field, which is never sent, and a minimum fill time of 2.5 seconds. Add rate limiting and validation on the server as well.
 
 **Content rules for the site.**
-- Every product preview uses seeded sample data and carries a "Sample data · Illustrative" tag.
+- Every product preview uses invented data and says so in its caption. The sample household in `src/lib/site/demo-book.ts` is shared by every page, and `site.spec.ts` checks that its totals and returns agree.
 - No testimonials, customer logos, client counts, AUM, awards, certifications or regulatory claims.
 - A capability statement must match what the code does (for example, corporate-action rollback exists for demergers only).
 - Third-party names are listed as technical integrations, with a trademark disclaimer.
 
 **Before launch:**
-- Have the privacy policy and terms reviewed by a lawyer, and add the registered company details (legal name, address, CIN/GST). These are deliberately left out rather than invented.
+- Have the privacy policy, terms and disclaimer reviewed by a lawyer, and add the registered company details (legal name, address, CIN/GST). These are deliberately left out rather than invented.
 - Set both environment variables.
-- Connect the demo endpoint.
+- Connect the form endpoint.
+- Fill in `SOCIAL` and `CONTACT_DETAILS` in `src/lib/site/config.ts`, and the verified figures and testimonials in `src/lib/site/proof.ts`. Each stays off the site until it has a value.
 
 ## Conventions
 

@@ -2,14 +2,15 @@ import type { Metadata } from 'next';
 import { Nav } from '@/components/site/layout/Nav';
 import { Footer } from '@/components/site/layout/Footer';
 import { MotionRoot } from '@/components/site/layout/MotionRoot';
+import { PageFade } from '@/components/site/layout/PageFade';
 import { BRAND, SITE_URL } from '@/lib/site/config';
-import { archivo } from '@/lib/site/font';
+import { siteFont } from '@/lib/site/font';
 import { jsonLd } from '@/lib/site/seo';
 
 /**
  * Public marketing site. Lives beside the application's (app) group; its
  * styles are scoped to the `.site` wrapper (see globals.css) so nothing here
- * reaches the application's screens. One family, Archivo: wide for headings, normal for text.
+ * reaches the application's screens. Set in Manrope; product previews use Inter.
  */
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className={`site ${archivo.variable} min-h-screen`}>
+    <div className={`site ${siteFont.variable} min-h-screen`}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={jsonLd({
@@ -36,7 +37,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
               name: BRAND.name,
               applicationCategory: 'FinanceApplication',
               operatingSystem: 'Web',
-              description: 'Portfolio management system for wealth managers, portfolio managers and family offices across Indian and US markets.',
+              description: 'Wealth and portfolio management platform for investors, family offices, wealth managers, advisors and CA firms, across Indian and US markets.',
               publisher: { '@id': `${SITE_URL}/#org` },
             },
           ],
@@ -45,7 +46,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <MotionRoot>
         <Nav />
         <main id="main" tabIndex={-1} className="outline-none">
-          {children}
+          <PageFade>{children}</PageFade>
         </main>
         <Footer />
       </MotionRoot>

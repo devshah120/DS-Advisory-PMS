@@ -2,7 +2,7 @@ import { Search } from 'lucide-react';
 import { Frame, Pill } from './Frame';
 
 const CLIENTS = [
-  { n: 'Mehta Family Trust', id: 'O360-IN-0142', pm: 'A. Shah', mk: 'IN', v: '₹9.84 Cr', x: '16.1%', st: 'Active', fam: 'Mehta' },
+  { n: 'Mehta Family Trust', id: 'O360-IN-0142', pm: 'A. Shah', mk: 'IN', v: '₹6.78 Cr', x: '21.6%', st: 'Active', fam: 'Mehta' },
   { n: 'Rohan Kapoor', id: 'O360-IN-0098', pm: 'A. Shah', mk: 'IN', v: '₹4.12 Cr', x: '13.7%', st: 'Active', fam: '—' },
   { n: 'Sunita Iyer', id: 'O360-US-0031', pm: 'N. Rao', mk: 'US', v: '$842,600', x: '12.9%', st: 'Active', fam: 'Iyer' },
   { n: 'Iyer HUF', id: 'O360-IN-0167', pm: 'N. Rao', mk: 'IN', v: '₹2.36 Cr', x: '10.4%', st: 'Active', fam: 'Iyer' },

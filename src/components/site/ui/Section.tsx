@@ -58,8 +58,8 @@ export function SectionHeader({
   as?: 'h1' | 'h2';
 }) {
   return (
-    <Reveal className={cn(!stacked && lede && 'grid gap-6 lg:grid-cols-[1.25fr_1fr] lg:items-end lg:gap-20', className)}>
-      <H id={id} className={cn('max-w-3xl text-display-lg font-semibold text-balance', dark && 'text-white')}>
+    <Reveal className={cn(!stacked && lede && 'grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-end lg:gap-20', className)}>
+      <H id={id} className={cn('max-w-3xl text-display-lg font-bold text-balance', dark && 'text-white')}>
         {title}
       </H>
       {lede && <p className={cn('lede max-w-measure', stacked && 'mt-6', !stacked && 'lg:pb-1.5', dark && 'text-muted-dark')}>{lede}</p>}

@@ -1,110 +1,125 @@
+import Link from 'next/link';
 import { pageMetadata } from '@/lib/site/seo';
-import { PageHero } from '@/components/site/ui/PageHero';
+import { DEMO_URL } from '@/lib/site/config';
+import { Breadcrumbs } from '@/components/site/ui/PageHero';
 import { ButtonLink, TextLink } from '@/components/site/ui/Button';
-import { Section, SectionHeader } from '@/components/site/ui/Section';
+import { Section } from '@/components/site/ui/Section';
 import { Reveal } from '@/components/site/ui/Motion';
 import { CtaBand } from '@/components/site/ui/CtaBand';
-import { SampleNote } from '@/components/site/ui/SampleTag';
-import { Architecture } from '@/components/site/sections/Architecture';
-import { CapabilityGrid, ModuleIndex } from '@/components/site/sections/Blocks';
-import { DualMarket } from '@/components/site/previews/DualMarket';
-import { HoldingsPreview } from '@/components/site/previews/HoldingsPreview';
-import { SECURITY } from '@/components/site/home/Sections';
+import { Glyph, type GlyphName } from '@/components/site/ui/Glyph';
+import { TraceNumber } from '@/components/site/previews/TraceNumber';
 
 export const metadata = pageMetadata({
-  title: 'Platform Overview',
+  title: 'Features: The Whole Platform',
   path: '/platform',
   description:
-    'How Orbit360 works: a ledger-first portfolio management system where holdings, valuations, XIRR analytics and client reports are all derived from one transaction ledger, across INR and USD books.',
-  keywords: ['Portfolio Management System', 'Portfolio Analytics Software', 'Investment Portfolio Tracking'],
+    'Everything in Orbit 360: portfolio records, investment tracking, XIRR analytics, corporate actions, client reports, tax schedules, market intelligence and file imports for Indian and US investments.',
+  keywords: ['Wealth Management Platform', 'Portfolio Management System', 'Investment Management Software'],
 });
 
-const MODULES = [
-  { title: 'Portfolio management', body: 'Clients, families, mandates, cash, fee schedules and the transaction ledger.', href: '/platform/portfolio-management' },
-  { title: 'Performance analytics', body: 'Money-weighted returns, benchmarks, contribution, allocation and daily snapshots.', href: '/platform/performance-analytics' },
-  { title: 'Corporate actions', body: 'Splits, bonuses, dividends and demergers detected, gated and booked with an audit trail.', href: '/platform/corporate-actions' },
-  { title: 'Reporting & review packs', body: 'Quarterly review packs, performance summaries, fee and tax reports in PDF and Excel.', href: '/platform/reporting' },
-  { title: 'Market intelligence', body: 'Security master, sector classification, filings, watchlists and scanner.', href: '/platform/market-intelligence' },
+const GROUPS: { title: string; items: { name: string; href: string; glyph: GlyphName; list: string[] }[] }[] = [
+  {
+    title: 'Keep the records',
+    items: [
+      { name: 'Portfolio management', href: '/platform/portfolio-management', glyph: 'portfolio', list: ['Portfolios, families and managers', 'Dated ledger with cost by lot', 'Cash and fee schedules', 'Demat reconciliation'] },
+      { name: 'Integrations and imports', href: '/integrations', glyph: 'consolidation', list: ['Zerodha trade sync', 'Broker Excel and CSV files', 'Mutual fund statements', 'Preview, history and undo'] },
+      { name: 'Corporate actions', href: '/platform/corporate-actions', glyph: 'tracking', list: ['Splits, bonuses and dividends', 'Demergers with cost split', 'Rights, buybacks and mergers', 'Approval queue'] },
+    ],
+  },
+  {
+    title: 'Understand them',
+    items: [
+      { name: 'Portfolio analytics', href: '/platform/performance-analytics', glyph: 'analytics', list: ['XIRR for portfolios and families', 'Benchmarks for each market', 'Contribution by holding', 'Sector and size exposure'] },
+      { name: 'Investment tracking', href: '/platform/investment-tracking', glyph: 'investor', list: ['Indian and US prices', 'Fund values from AMFI', 'Events for what you hold', 'Value saved every night'] },
+      { name: 'Market intelligence', href: '/platform/market-intelligence', glyph: 'wealth', list: ['Filings and news', 'Watchlists for each client', 'End-of-day market scanner', 'Sector classification'] },
+    ],
+  },
+  {
+    title: 'Share them',
+    items: [
+      { name: 'Client reporting', href: '/platform/reporting', glyph: 'reporting', list: ['Quarterly review packs', 'Holdings statements', 'Risk and exposure', 'Household invoices'] },
+      { name: 'Tax and capital gains', href: '/platform/tax-reporting', glyph: 'tax', list: ['Gains by lot, oldest first', 'Schedule 112A', 'Schedule FA, table A3', 'US capital gains'] },
+    ],
+  },
+];
+
+const SECURITY = [
+  { t: 'Two-factor sign-in', b: 'A one-time code from an authenticator app, asked for at every sign-in once it is turned on.' },
+  { t: 'Access by role', b: 'Managers open the clients they own. A family login opens its own household and can’t change anything.' },
+  { t: 'A record of changes', b: 'Who changed what, and when, is kept in an audit trail that can be added to but not edited.' },
+  { t: 'Sessions you can end', b: 'Every signed-in device is listed. End one and it can’t renew its access.' },
+  { t: 'Encrypted credentials', b: 'Stored connection keys are encrypted with AES-256-GCM.' },
 ];
 
 export default function PlatformPage() {
   return (
     <>
-      <PageHero
-        seal="ledger"
-        crumbs={[{ label: 'Platform', href: '/platform' }]}
-        title="Every figure comes from one ledger."
-        lede="Investment activity is recorded once, with a date. Holdings, valuations, returns and reports are worked out from it, so any number can be traced back to the entries behind it."
-        actions={
-          <>
-            <ButtonLink href="/contact" size="lg">
-              Request a demo
+      <header className="relative overflow-hidden bg-mist pb-20 pt-[calc(var(--nav-h)+2rem)] lg:pb-36">
+        <div className="measure-grid absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" aria-hidden="true" />
+        <div className="shell relative">
+          <Breadcrumbs items={[{ label: 'Features', href: '/platform' }]} />
+          <h1 className="rise mt-10 max-w-[16ch] text-display-xl font-bold text-balance lg:mt-14">Follow any number back to where it began.</h1>
+          <div className="rise mt-7 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between" style={{ animationDelay: '80ms' }}>
+            <p className="max-w-[35rem] text-lg leading-[1.65] text-copy">Every feature in Orbit 360 reads from the same dated records. That is why a figure on a client’s report can be traced, step by step, to the file it came from.</p>
+            <ButtonLink href={DEMO_URL} size="lg" arrow className="self-start lg:self-auto">
+              Book a Personal Demo
             </ButtonLink>
-            <ButtonLink href="#architecture" variant="secondary" size="lg">
-              See the architecture
-            </ButtonLink>
-          </>
-        }
-        visual={
-          <div>
-            <HoldingsPreview />
-            <SampleNote className="mt-3" />
           </div>
-        }
-      />
+          <div className="mt-16 lg:mt-24">
+            <TraceNumber />
+          </div>
+        </div>
+      </header>
 
-      <Section tone="white" id="architecture" aria-labelledby="arch-title" bordered>
+      <Section tone="white" aria-labelledby="all-title">
         <div className="shell">
-          <SectionHeader
-            id="arch-title"
-            title="From the first trade to the final report"
-            lede="Six layers, each worked out from the one before. Nothing further along is typed in, which is why a client report and a tax schedule agree."
-          />
-          <Reveal className="mt-14">
-            <Architecture />
+          <Reveal>
+            <h2 id="all-title" className="text-display-lg font-bold">Everything it does</h2>
           </Reveal>
-        </div>
-      </Section>
-
-      <Section tone="paper" aria-labelledby="modules-title">
-        <div className="shell">
-          <SectionHeader id="modules-title" title="What you work in" />
-          <div className="mt-12">
-            <ModuleIndex modules={MODULES} />
+          <div className="mt-14 space-y-20 lg:mt-20 lg:space-y-28">
+            {GROUPS.map((g) => (
+              <section key={g.title} aria-label={g.title} className="grid gap-8 lg:grid-cols-[14rem_1fr] lg:gap-16">
+                <h3 className="text-2xl font-bold tracking-[-0.035em] text-azure-deep lg:sticky lg:top-32 lg:self-start">{g.title}</h3>
+                <ul className="border-b border-line-strong">
+                  {g.items.map((it) => (
+                    <li key={it.href}>
+                      <Link href={it.href} className="group grid gap-x-10 gap-y-5 border-t border-line-strong py-8 sm:grid-cols-[4.5rem_1fr] lg:grid-cols-[5rem_1.1fr_1.2fr] lg:py-10">
+                        <Glyph name={it.glyph} className="h-16 w-16 transition-transform duration-500 ease-smooth group-hover:rotate-12" />
+                        <span className="self-center text-2xl font-bold leading-tight tracking-[-0.04em] text-deep-900 transition-colors group-hover:text-azure-deep sm:text-[1.875rem]">{it.name}</span>
+                        <span className="grid gap-1.5 text-[0.9375rem] text-copy max-lg:sm:col-start-2">
+                          {it.list.map((x) => (
+                            <span key={x}>{x}</span>
+                          ))}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
         </div>
       </Section>
 
-      <Section tone="white" id="markets" aria-labelledby="pm-markets-title">
-        <div className="shell">
-          <SectionHeader
-            id="pm-markets-title"
-            title="Two books, two currencies, one total"
-            lede="Each client book is scoped to India or the United States, with its own currency, price sources and default benchmark. Firm and household views bring them together at a stated exchange rate."
-          />
-          <Reveal className="mt-14">
-            <DualMarket />
+      <section id="security" aria-labelledby="sec-title" className="scroll-mt-20 bg-aqua-soft py-20 sm:py-28 lg:py-36">
+        <div className="shell grid gap-14 lg:grid-cols-[1fr_1.25fr] lg:gap-24">
+          <Reveal className="lg:sticky lg:top-32 lg:self-start">
+            <h2 id="sec-title" className="text-display-lg font-bold text-balance">Private means private.</h2>
+            <p className="mt-6 max-w-measure text-lg leading-[1.65] text-copy">What each person can see is decided on the server, not hidden on the screen. We don’t claim certifications we haven’t been through, so ask us anything your compliance team needs to know.</p>
+            <TextLink href="/contact" className="mt-6">Send us your questions</TextLink>
           </Reveal>
+          <dl className="border-b border-deep-900/20">
+            {SECURITY.map((s) => (
+              <div key={s.t} className="border-t border-deep-900/20 py-7">
+                <dt className="text-xl font-bold tracking-[-0.03em] text-deep-900 sm:text-2xl">{s.t}</dt>
+                <dd className="mt-2 max-w-[34rem] leading-[1.65] text-copy">{s.b}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-      </Section>
+      </section>
 
-      <Section tone="paper" id="security" aria-labelledby="sec-title">
-        <div className="shell">
-          <SectionHeader
-            id="sec-title"
-            title="Who can see what, and how it is protected"
-            lede="Who can sign in, what they can see, and how stored settings are protected. Orbit360 does not claim certifications or independent audits it has not undergone."
-          />
-          <div className="mt-14">
-            <CapabilityGrid columns={4} items={SECURITY} />
-          </div>
-          <TextLink href="/contact#talk" className="mt-12">
-            Send us your compliance team’s questions
-          </TextLink>
-        </div>
-      </Section>
-
-      <CtaBand title="See the platform on your own books." body="A private walkthrough of the ledger, analytics and reporting, shaped around the portfolios you manage." />
+      <CtaBand title="See it with your own questions." body="Tell us what you find hardest to answer today and we’ll build the demo around it." />
     </>
   );
 }

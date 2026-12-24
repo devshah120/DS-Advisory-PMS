@@ -1,20 +1,17 @@
 import { Users } from 'lucide-react';
+import { HOUSEHOLD, PORTFOLIOS, TOTAL } from '@/lib/site/demo-book';
 import { Frame, Panel } from './Frame';
 
+/** The site's one sample household, in rupees, as this preview reads it. */
 export const FAMILY = {
-  name: 'Mehta household',
-  members: [
-    { n: 'Rajiv Mehta', role: 'Individual', v: 61_200_000, x: 18.4, share: 59.4 },
-    { n: 'Anita Mehta', role: 'Individual', v: 24_800_000, x: 11.2, share: 24.1 },
-    { n: 'Mehta HUF', role: 'HUF', v: 13_100_000, x: 9.1, share: 12.7 },
-    { n: 'Aarav Mehta', role: 'Individual', v: 3_900_000, x: 21.6, share: 3.8 },
-  ],
-  householdXirr: 15.6,
+  name: HOUSEHOLD.name,
+  members: PORTFOLIOS.map((p) => ({ n: p.name, role: p.kind, v: p.value * 1e7, x: p.xirr, share: (p.value / TOTAL) * 100 })),
+  householdXirr: HOUSEHOLD.xirr,
 };
 
 const avg = FAMILY.members.reduce((s, m) => s + m.x, 0) / FAMILY.members.length;
 const total = FAMILY.members.reduce((s, m) => s + m.v, 0);
-const COLORS = ['#1F5FBF', '#0B7285', '#D08A2E', '#7C8798'];
+const COLORS = ['#356AE6', '#1BA896', '#C98A1B', '#0E5C8C'];
 
 export function FamilyPreview({ className }: { className?: string }) {
   return (

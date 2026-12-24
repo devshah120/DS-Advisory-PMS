@@ -4,13 +4,13 @@ import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/site/cn';
 
-/** Form parts for the sign-in screens, matching the website's demo form. */
+/** Form parts for the sign-in screens, matching the website's forms. */
 
 export function AuthHeading({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mb-9">
-      <h1 className="text-[2.25rem] font-semibold leading-[1.05] tracking-[-0.03em] text-balance">{title}</h1>
-      <p className="mt-3 leading-relaxed text-muted">{children}</p>
+      <h1 className="text-[2.5rem] font-bold leading-[1.05] tracking-[-0.045em] text-balance">{title}</h1>
+      <p className="mt-3 leading-relaxed text-copy">{children}</p>
     </div>
   );
 }
@@ -21,14 +21,14 @@ export function AuthField({ label, className, children, ...input }: FieldProps &
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="text-sm font-semibold text-deep-900">
+      <label htmlFor={id} className="text-sm font-bold text-deep-900">
         {label}
       </label>
       <div className="relative mt-2">
         <input
           id={id}
           className={cn(
-            'block h-12 w-full rounded-[3px] border border-line-strong bg-white px-3.5 text-base text-copy transition-[border-color,box-shadow] duration-200 placeholder:text-muted-soft hover:border-deep-900/40 focus:border-deep-900 focus:outline-none focus:ring-4 focus:ring-deep-900/10',
+            'block h-[3.25rem] w-full rounded-xl border border-line-strong bg-white px-4 text-base text-copy transition-[border-color,box-shadow] duration-200 placeholder:text-muted-soft hover:border-deep-900/40 focus:border-azure focus:outline-none focus:ring-4 focus:ring-azure/15',
             className,
           )}
           {...input}
@@ -63,7 +63,7 @@ export function AuthNotice({ tone, children }: { tone: 'error' | 'info'; childre
     <div
       role={error ? 'alert' : 'status'}
       className={cn(
-        'flex gap-2.5 rounded-[3px] border px-3.5 py-3 text-sm font-medium leading-snug',
+        'flex gap-2.5 rounded-xl border px-4 py-3.5 text-sm font-medium leading-snug',
         error ? 'border-loss/30 bg-loss-soft text-loss' : 'border-azure/25 bg-mist text-deep-900',
       )}
     >
@@ -79,7 +79,7 @@ export function AuthSubmit({ loading, children }: { loading: boolean; children: 
       type="submit"
       disabled={loading}
       aria-busy={loading}
-      className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[3px] bg-deep-900 px-6 text-[0.9375rem] font-semibold text-white transition-[background-color,transform] duration-200 hover:bg-azure active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+      className="inline-flex h-[3.25rem] w-full cursor-pointer items-center justify-center gap-2 rounded-[0.625rem] bg-azure px-6 text-base font-bold text-white transition-[background-color,transform] duration-200 hover:bg-azure-deep active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
       {children}
@@ -88,4 +88,4 @@ export function AuthSubmit({ loading, children }: { loading: boolean; children: 
 }
 
 /** Secondary actions under the form. Also used on links. */
-export const authLink = 'inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-azure transition-colors hover:text-deep-900';
+export const authLink = 'inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-bold text-azure-deep transition-colors hover:text-deep-900';

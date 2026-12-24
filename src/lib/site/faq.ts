@@ -1,54 +1,47 @@
 /**
- * FAQ copy. Every answer describes documented product behaviour; keep it that
- * way — no client counts, certifications or performance claims.
+ * FAQ copy for the resources page. Every answer describes what the product
+ * does today; keep it that way: no client counts, certifications or
+ * performance claims.
  */
 export const FAQ: { q: string; a: string }[] = [
   {
-    q: 'What is Orbit360?',
-    a: 'Orbit360 is a portfolio management system. It keeps a transaction ledger for each client, derives holdings from that ledger, values portfolios daily and produces performance analytics, corporate-action processing and client reporting for Indian and US investments.',
+    q: 'What does Orbit 360 do?',
+    a: 'It keeps a dated record of every transaction in a portfolio and works everything else out from that record: what is held, what it’s worth, how it has done, what tax schedules need, and the reports that explain it.',
   },
   {
-    q: 'Who is Orbit360 designed for?',
-    a: 'Wealth managers, portfolio managers, family offices and investment advisory firms that look after several client portfolios and need consistent records, performance figures and reports across them.',
+    q: 'Who is it for?',
+    a: 'Individual investors, family offices, wealth managers, financial advisors, and CA and trusteeship firms. The same record serves all of them; what differs is how many portfolios they look after and who else needs to see them.',
   },
   {
-    q: 'Does Orbit360 support Indian and US markets?',
-    a: 'Yes. Each client book is scoped to a market: Indian books are accounted in INR and cover NSE and BSE securities and Indian mutual funds, while US books are accounted in USD and cover US-listed securities. Benchmarks are set per market, and the books can be viewed together for a consolidated picture.',
+    q: 'Which markets and investments are covered?',
+    a: 'Shares and ETFs listed in India and the United States, and Indian mutual funds. Each portfolio is kept in its own currency, and a combined view converts them at the rate shown on screen.',
   },
   {
-    q: 'Can I manage multiple client portfolios?',
-    a: 'Yes. Each client has its own mandate, ledger, holdings, cash and fee schedule. Portfolio managers see the clients they own, and administrators can work across the firm.',
+    q: 'How do my investments get in?',
+    a: 'By uploading a file, by connecting a Zerodha account, or by hand. Spreadsheets and CSV files from any broker work once you’ve matched their columns. CAMS and KFintech mutual fund statements and Kotak Neo equity transaction statements are read directly.',
   },
   {
-    q: 'Does Orbit360 support family portfolio consolidation?',
-    a: 'Yes. Client mandates can be grouped into a family or household. The household view merges members’ positions, and household performance is calculated as one money-weighted return over the combined cash flows of every member, not as an average of individual returns.',
+    q: 'Does it connect to my broker automatically?',
+    a: 'Only to Zerodha, through Kite Connect. Zerodha asks the account holder to sign in each trading day before the day’s trades can be collected. For every other broker, you upload a file.',
   },
   {
-    q: 'How is portfolio performance calculated?',
-    a: 'Returns are money-weighted, so they reflect the timing and size of contributions and withdrawals. For windows of a year or longer Orbit360 reports an annualised XIRR; for shorter windows it reports the period’s money-weighted return without annualising it. Valuation (what the portfolio is worth) is shown separately from return (how well the invested capital has done).',
+    q: 'How are returns calculated?',
+    a: 'They are money-weighted, so they reflect when each amount went in or came out. For a year or longer you see XIRR, as a yearly rate. For anything shorter you see the return for that period, without stretching it to a year.',
   },
   {
-    q: 'Does Orbit360 support XIRR?',
-    a: 'Yes. XIRR is calculated from the dated cash flows recorded in the ledger and the portfolio’s valuation at the end of the window. It is available for individual clients and for combined households.',
+    q: 'What happens when a company splits its shares or pays a dividend?',
+    a: 'Ordinary dividends and confirmed splits are entered for every portfolio that held the share. Bonuses, demergers, rights issues, buybacks and mergers wait for someone to approve them first.',
   },
   {
-    q: 'Can I import contract notes and investment statements?',
-    a: 'Yes, for supported formats. Orbit360 includes contract-note import for supported broker formats, a mutual fund statement importer, and demat holdings reconciliation that compares a holdings file against the ledger and shows the differences to resolve.',
+    q: 'Can my family or clients log in?',
+    a: 'Yes. A read-only login shows a household its own portfolios and nothing else. It can’t be used to change anything.',
   },
   {
-    q: 'Does Orbit360 support corporate actions?',
-    a: 'Yes. Stock splits, bonus issues, dividends and demergers are detected and booked into the ledger as dated transactions once they pass automated checks such as price confirmation. Demergers carry cost basis across lot by lot, and booked actions keep an audit history.',
+    q: 'Does Orbit 360 file tax returns or give investment advice?',
+    a: 'No. It prepares capital gains and foreign asset schedules as Excel files for you or your accountant to check and file. It doesn’t recommend investments.',
   },
   {
-    q: 'Can I generate PDF and Excel reports?',
-    a: 'Yes. Portfolio statements, performance summaries, fee reports, tax reports and quarterly client review packs export to PDF, and holdings and other tables export to Excel with live formulas for reconciliation.',
-  },
-  {
-    q: 'Does Orbit360 integrate with Zerodha?',
-    a: 'Yes. A Zerodha Kite connection can be set up for a client account so that trades from the broker are brought into the ledger. Kite sessions require the account holder to sign in each trading day, as set by the broker.',
-  },
-  {
-    q: 'How can I request a product demonstration?',
-    a: 'Use the Request a Demo page. Tell us about your firm and the portfolios you manage, and our team will arrange a private walkthrough of the platform.',
+    q: 'How is my information protected?',
+    a: 'Each person sees only the portfolios they’re allowed to see. Two-factor authentication is available, sessions can be ended remotely, broker credentials are encrypted when stored, and changes are written to an audit record.',
   },
 ];

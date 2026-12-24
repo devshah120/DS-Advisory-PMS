@@ -1,71 +1,94 @@
 import { pageMetadata } from '@/lib/site/seo';
-import { PageHero } from '@/components/site/ui/PageHero';
-import { ButtonLink } from '@/components/site/ui/Button';
-import { Section, SectionHeader } from '@/components/site/ui/Section';
+import { Breadcrumbs } from '@/components/site/ui/PageHero';
+import { TextLink } from '@/components/site/ui/Button';
+import { Mark } from '@/components/site/ui/Wordmark';
 import { Reveal } from '@/components/site/ui/Motion';
+import { Section } from '@/components/site/ui/Section';
 import { CtaBand } from '@/components/site/ui/CtaBand';
-import { CapabilityGrid, Principle } from '@/components/site/sections/Blocks';
 
 export const metadata = pageMetadata({
-  title: 'About Orbit360',
+  title: 'About',
   path: '/about',
-  description: 'Orbit360 is built around the work of managing client portfolios across Indian and US markets.',
+  description: 'Orbit 360 exists because wealth gets scattered and records shouldn’t. What we believe about portfolio records, and what we won’t do.',
 });
+
+const WORDS = [
+  { t: 'Connected.', b: 'Brokers, funds, family members and two countries’ markets, brought into one set of books. Each keeps its own identity inside it.' },
+  { t: 'Understood.', b: 'A value tells you what you have. A return tells you how it’s doing. We keep the two apart, and explain how each was worked out.' },
+  { t: 'In control.', b: 'Anything that needs judgement waits for a person. Orbit 360 prepares the decision and records it, but the decision is yours.' },
+];
+
+const WONT = [
+  ['Guess.', 'If a price can’t be confirmed or an entry looks wrong, it’s marked. We don’t smooth it over to make the page look tidy.'],
+  ['Tell you what to buy.', 'Orbit 360 is software for keeping and reading portfolio records. It doesn’t give investment advice.'],
+  ['Average what can’t be averaged.', 'A household’s return comes from all its cash flows together, because the average of its members’ returns answers a different question.'],
+  ['Sell your information.', 'What you keep in Orbit 360 is there for you and the people you allow to see it.'],
+  ['Show you pretend results.', 'Every portfolio on this website is made up, and says so. We don’t publish client numbers or borrow anyone’s logo.'],
+];
 
 export default function AboutPage() {
   return (
     <>
-      <PageHero
-        seal="dollar"
-        crumbs={[{ label: 'About us', href: '/about' }]}
-        title="Built by people who manage portfolios."
-        lede="Orbit360 is built around the day-to-day work of running client mandates across an Indian book in rupees and a US book in dollars, and the need for one record that could be trusted across both."
-        actions={
-          <ButtonLink href="/contact" size="lg">
-            Request a demo
-          </ButtonLink>
-        }
-      />
+      <header className="bg-paper pt-[calc(var(--nav-h)+2rem)]">
+        <div className="shell">
+          <Breadcrumbs items={[{ label: 'About', href: '/about' }]} />
+          <h1 className="rise mt-12 max-w-[13ch] pb-24 text-[clamp(3rem,9.4vw,9rem)] font-bold leading-[0.96] tracking-[-0.06em] text-balance lg:mt-20 lg:pb-36">Money gets scattered. Records shouldn’t.</h1>
+        </div>
+      </header>
 
-      <Section tone="white" bordered aria-labelledby="story-title">
-        <div className="shell grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
-          <SectionHeader id="story-title" title="Software should be as careful as the people using it" />
-          <Reveal delay={0.1} className="space-y-5 text-[1.0625rem] leading-[1.8] text-copy/85">
-            <p>
-              Managing other people’s money is detailed work. Corporate actions change quantities overnight. Contributions arrive mid-quarter and distort simple returns. Families hold accounts in more than one name and more than one country.
-            </p>
-            <p>
-              Orbit360 was built to handle that detail properly: a transaction ledger as the single source of truth, returns that account for the timing of money, corporate actions booked consistently across every portfolio, and reports that agree with the screens they came from.
-            </p>
-            <p>We continue to develop Orbit360 for wealth managers, portfolio managers, family offices and advisory firms who need the same rigour.</p>
+      <section aria-label="Why Orbit 360 exists" className="bg-paper pb-24 lg:pb-36">
+        <div className="shell">
+          <Reveal className="border-t-2 border-deep-900 pt-10 lg:ml-[33.333%] lg:pt-14">
+            <div className="space-y-7 text-[clamp(1.25rem,2vw,1.625rem)] leading-[1.5] tracking-[-0.02em] text-deep-900">
+              <p>Nobody plans to end up with eleven logins. A demat account opened for a public issue. Funds bought through three apps. A trust set up by a grandparent. Shares from an employer in another country.</p>
+              <p>Each one sends its own statement, in its own format, up to its own date. Put together, they should answer the simplest question there is: how are we doing? Usually they can’t.</p>
+              <p>Orbit 360 is built to answer it. It starts from the entries themselves, every purchase, sale, dividend and split with its date, and works everything else out from there.</p>
+            </div>
           </Reveal>
         </div>
-      </Section>
+      </section>
 
-      <Section tone="paper" aria-labelledby="values-title">
+      <section aria-labelledby="mark-title" className="on-dark overflow-hidden bg-deep-900 py-20 text-white sm:py-28 lg:py-36">
+        <div className="shell grid gap-14 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-20">
+          <Reveal className="mx-auto w-full max-w-[22rem] lg:max-w-[34rem]">
+            <Mark inverted className="h-auto w-full" />
+          </Reveal>
+          <Reveal>
+            <h2 id="mark-title" className="text-display-md font-bold !text-white text-balance">A full circle and a degree sign</h2>
+            <p className="mt-5 max-w-measure text-lg leading-[1.65] text-muted-dark">That’s all our mark is: 360°. The line grows and thins the way an orbit does, and the circles you’ll see around this site all touch at one point, however different their size. The point is where you stand.</p>
+            <dl className="mt-12 border-b border-white/20">
+              {WORDS.map((w) => (
+                <div key={w.t} className="border-t border-white/20 py-7">
+                  <dt className="text-2xl font-bold tracking-[-0.04em] sm:text-3xl">{w.t}</dt>
+                  <dd className="mt-3 max-w-measure leading-[1.65] text-muted-dark">{w.b}</dd>
+                </div>
+              ))}
+            </dl>
+          </Reveal>
+        </div>
+      </section>
+
+      <Section tone="white" aria-labelledby="wont-title">
         <div className="shell">
-          <SectionHeader id="values-title" title="Four principles we build to" />
-          <div className="mt-12">
-            <CapabilityGrid
-              columns={4}
-              items={[
-                { title: 'The ledger is the truth', body: 'Holdings, values and reports are derived from recorded transactions, never edited around them.' },
-                { title: 'Methods are stated', body: 'How a return is calculated is documented and consistent, so a figure can always be explained.' },
-                { title: 'Two markets, properly', body: 'Indian and US books keep their own currency, prices and benchmarks rather than being forced into one.' },
-                { title: 'Claims we can stand behind', body: 'We describe what the product does today. Previews use labelled sample data, never client results.' },
-              ]}
-            />
+          <Reveal>
+            <h2 id="wont-title" className="text-display-xl font-bold">We won’t</h2>
+          </Reveal>
+          <ul className="mt-10 lg:mt-14">
+            {WONT.map(([t, b]) => (
+              <li key={t} className="reveal grid gap-3 border-t border-line-strong py-8 lg:grid-cols-[1.35fr_1fr] lg:items-baseline lg:gap-16 lg:py-10">
+                <h3 className="text-[clamp(1.75rem,4.2vw,3.5rem)] font-bold leading-[1.06] tracking-[-0.05em] text-azure text-balance">{t}</h3>
+                <p className="max-w-measure text-lg leading-[1.65] text-copy">{b}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-x-10 gap-y-2 border-t border-line-strong pt-8">
+            <TextLink href="/platform">What Orbit 360 does today</TextLink>
+            <TextLink href="/resources">How we work things out</TextLink>
           </div>
         </div>
       </Section>
 
-      <Section tone="white" aria-label="Principle">
-        <div className="shell">
-          <Principle attribution="Clarity. Control. Confidence.">Every portfolio. One clear perspective.</Principle>
-        </div>
-      </Section>
-
-      <CtaBand title="Let’s talk about your portfolios." primary="Request a demo" />
+      <CtaBand title="Count your logins." body="Then let us show you what they look like as one portfolio." />
     </>
   );
 }

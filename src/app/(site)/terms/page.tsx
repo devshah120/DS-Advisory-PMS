@@ -1,15 +1,12 @@
 import Link from 'next/link';
 import { pageMetadata } from '@/lib/site/seo';
-import { Breadcrumbs } from '@/components/site/ui/PageHero';
-import { LegalDoc } from '@/components/site/sections/Blocks';
+import { LegalDoc } from '@/components/site/sections/LegalDoc';
 
 export const metadata = pageMetadata({
   title: 'Terms & Conditions',
   path: '/terms',
-  description: 'Terms governing use of the Orbit360 website.',
+  description: 'Terms governing use of the Orbit 360 website.',
 });
-
-const UPDATED = '21 December 2026';
 
 const SECTIONS = [
   { id: 'about', title: 'About these terms' },
@@ -26,61 +23,50 @@ const SECTIONS = [
 
 export default function TermsPage() {
   return (
-    <>
-      <header className="bg-paper pb-12 pt-[calc(var(--nav-h)+3rem)]">
-        <div className="shell">
-          <Breadcrumbs items={[{ label: 'Terms & conditions', href: '/terms' }]} />
-          <h1 className="text-display-lg font-semibold">Terms &amp; Conditions</h1>
-          <p className="mt-4 text-sm text-muted">Last updated {UPDATED}</p>
-        </div>
-      </header>
-      <div className="bg-paper">
-        <LegalDoc sections={SECTIONS}>
-          <h2 id="about" className="!mt-0">About these terms</h2>
-          <p>
-            These terms apply to your use of this website, operated by Orbit360 (“we”, “us”) to provide information about the Orbit360 platform. By using the website you agree to them. Access to the Orbit360 platform itself is governed by a separate agreement with each subscribing firm.
-          </p>
+    <LegalDoc title="Terms &amp; Conditions" path="/terms" updated="25 December 2026" sections={SECTIONS}>
+      <h2 id="about" className="!mt-0">About these terms</h2>
+      <p>
+        These terms apply to your use of this website, operated by Orbit 360 (“we”, “us”) to provide information about the Orbit 360 platform. By using the website you agree to them. Access to the Orbit 360 platform itself is governed by a separate agreement with each subscribing firm.
+      </p>
 
-          <h2 id="site">Use of this website</h2>
-          <p>You may use this website to learn about Orbit360 and to request a demonstration. You must not misuse it, for example by attempting to interfere with its operation, gain unauthorised access, or submit false or automated requests.</p>
+      <h2 id="site">Use of this website</h2>
+      <p>You may use this website to learn about Orbit 360 and to request a demonstration. You must not misuse it, for example by attempting to interfere with its operation, gain unauthorised access, or submit false or automated requests.</p>
 
-          <h2 id="previews">Product previews and sample data</h2>
-          <p>
-            Screens shown on this website are product previews populated with illustrative sample data. Figures such as values, returns and holdings are not the results of any client, portfolio or model and must not be read as a record or indication of performance. Where a preview refers to a real corporate event, only the event is real; the portfolios shown are not.
-          </p>
+      <h2 id="previews">Product previews and sample data</h2>
+      <p>
+        Screens shown on this website are product previews populated with illustrative sample data. Figures such as values, returns and holdings are not the results of any client, portfolio or model and must not be read as a record or indication of performance. Where a preview refers to a real corporate event, only the event is real; the portfolios shown are not.
+      </p>
 
-          <h2 id="advice">No investment advice</h2>
-          <p>
-            Nothing on this website is investment, legal or tax advice, or a recommendation to buy or sell any security. Orbit360 is software for managing and reporting on portfolios; investment decisions remain the responsibility of its users and their clients. Tax reports produced by the platform are aids for preparation and should be reviewed by a qualified adviser.
-          </p>
+      <h2 id="advice">No investment advice</h2>
+      <p>
+        Nothing on this website is investment, legal or tax advice, or a recommendation to buy or sell any security. Orbit 360 is software for managing and reporting on portfolios; investment decisions remain the responsibility of its users and their clients. Tax reports produced by the platform are aids for preparation and should be reviewed by a qualified adviser.
+      </p>
 
-          <h2 id="data">Third-party data</h2>
-          <p>
-            Orbit360 uses market and reference data from third parties and public sources. Such data may be delayed, incomplete or corrected after the fact, and its availability depends on the provider. Third-party names are trademarks of their owners; their mention indicates a technical integration, not a partnership or endorsement.
-          </p>
+      <h2 id="data">Third-party data</h2>
+      <p>
+        Orbit 360 uses market and reference data from third parties and public sources. Such data may be delayed, incomplete or corrected after the fact, and its availability depends on the provider. Third-party names are trademarks of their owners; their mention indicates a technical integration, not a partnership or endorsement.
+      </p>
 
-          <h2 id="platform">Use of the platform</h2>
-          <p>
-            Use of the Orbit360 platform requires an account and is subject to the subscription terms agreed with your firm. Users are responsible for the accuracy of the information they record and for keeping their sign-in credentials secure.
-          </p>
+      <h2 id="platform">Use of the platform</h2>
+      <p>
+        Use of the Orbit 360 platform requires an account and is subject to the subscription terms agreed with your firm. Users are responsible for the accuracy of the information they record and for keeping their sign-in credentials secure.
+      </p>
 
-          <h2 id="ip">Intellectual property</h2>
-          <p>The Orbit360 name, wordmark, website content and software are owned by or licensed to us. You may not copy or reuse them except as the law allows or with our written permission.</p>
+      <h2 id="ip">Intellectual property</h2>
+      <p>The Orbit 360 name, wordmark, website content and software are owned by or licensed to us. You may not copy or reuse them except as the law allows or with our written permission.</p>
 
-          <h2 id="liability">Limitation of liability</h2>
-          <p>
-            This website is provided “as is”. To the extent the law allows, we do not accept liability for loss arising from use of, or reliance on, the website or its content. Nothing in these terms limits liability that cannot be limited by law.
-          </p>
+      <h2 id="liability">Limitation of liability</h2>
+      <p>
+        This website is provided “as is”. To the extent the law allows, we do not accept liability for loss arising from use of, or reliance on, the website or its content. Nothing in these terms limits liability that cannot be limited by law.
+      </p>
 
-          <h2 id="changes">Changes</h2>
-          <p>We may update these terms. The date at the top shows when they last changed, and continued use of the website means you accept the current version.</p>
+      <h2 id="changes">Changes</h2>
+      <p>We may update these terms. The date at the top shows when they last changed, and continued use of the website means you accept the current version.</p>
 
-          <h2 id="contact">Contact</h2>
-          <p>
-            Questions about these terms can be sent through the <Link href="/contact">contact page</Link>.
-          </p>
-        </LegalDoc>
-      </div>
-    </>
+      <h2 id="contact">Contact</h2>
+      <p>
+        Questions about these terms can be sent through the <Link href="/contact">contact page</Link>.
+      </p>
+    </LegalDoc>
   );
 }

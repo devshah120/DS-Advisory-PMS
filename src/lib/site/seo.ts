@@ -11,7 +11,7 @@ type PageMeta = {
 /** Per-route metadata: unique title, description, canonical, OG and Twitter. */
 export function pageMetadata({ title, description, path, keywords }: PageMeta): Metadata {
   const url = `${SITE_URL}${path}`;
-  const fullTitle = path === '/' ? `${BRAND.name} — Portfolio Management Software for Wealth Managers` : `${title} | ${BRAND.name}`;
+  const fullTitle = path === '/' ? `${BRAND.name}: Your Wealth. Connected. Understood. In Control.` : `${title} | ${BRAND.name}`;
   return {
     title: { absolute: fullTitle },
     description,

@@ -12,21 +12,24 @@ const config: Config = {
         // ── Marketing site (src/app/(site)) ─────────────────────────────────
         // Fixed hex, not CSS variables, so opacity modifiers (text-copy/80)
         // compile. `emerald` deep-merges with Tailwind's default scale.
-        // Light ground, navy text, two printing inks: aqua for the Indian book,
-        // blue for the US book. Green and rust are reserved for gains and losses.
-        deep: { 950: '#0B1B36', 900: '#12284C', 800: '#1B3763', 700: '#264A80', 600: '#3D629B' },
-        azure: { DEFAULT: '#1F5FBF', soft: '#D9E7FC' },
-        aqua: { DEFAULT: '#0B7285', soft: '#D2EEF2' },
-        ice: '#A9CCF7',
-        mist: '#E8F1FC',
-        paper: '#F5F8FC',
-        sand: '#E9EFF7',
-        copy: '#1D2A3D',
-        muted: { DEFAULT: '#52617A', soft: '#66758A', dark: '#B8C7DC' },
-        line: { DEFAULT: '#DDE5EF', strong: '#BECBDC', dark: 'rgba(255,255,255,0.14)' },
-        emerald: { DEFAULT: '#16866A', deep: '#0F6B54', bright: '#3CC39D', soft: '#E3F1EC' },
-        loss: { DEFAULT: '#B4501E', soft: '#F8ECE1' },
-        chart: { 1: '#0B7285', 2: '#1F5FBF', 3: '#D08A2E', 4: '#7C8798', ctx: '#A7B1BF' },
+        // Navy type on soft white. Electric blue is for actions and the
+        // portfolio itself; teal marks the point where everything meets.
+        // `aqua` is a graphic colour: use `aqua-deep` for teal text.
+        deep: { 950: '#0B1422', 900: '#101B2D', 800: '#152B46', 700: '#1F3C60', 600: '#3A5578' },
+        azure: { DEFAULT: '#356AE6', deep: '#2450BD', soft: '#E4ECFD' },
+        aqua: { DEFAULT: '#23B6A5', deep: '#0C7569', soft: '#DFF4F1' },
+        ice: '#A9C2FA',
+        mist: '#EEF2F8',
+        paper: '#F8FAFC',
+        sand: '#E8EDF4',
+        copy: '#303B4D',
+        muted: { DEFAULT: '#566277', soft: '#667387', dark: '#A9B5C7' },
+        line: { DEFAULT: '#E1E7EF', strong: '#C6D0DD', dark: 'rgba(255,255,255,0.14)' },
+        emerald: { DEFAULT: '#12907F', deep: '#0C7569', bright: '#3FD0BF', soft: '#DFF4F1' },
+        loss: { DEFAULT: '#A94A1B', soft: '#F8ECE1' },
+        // Checked for colour-blind separation; teal and ochre sit just under
+        // 3:1 on white, so charts using them label their values directly.
+        chart: { 1: '#356AE6', 2: '#1BA896', 3: '#C98A1B', 4: '#0E5C8C', ctx: '#A3B0C3' },
         // ── Application ─────────────────────────────────────────────────────
         app: 'var(--bg-app)',
         subtle: 'var(--bg-subtle)',
@@ -68,22 +71,22 @@ const config: Config = {
         },
       },
       fontFamily: {
-        display: ['var(--font-archivo)', 'Archivo', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display, var(--font-sans))'],
         sans: ['var(--font-sans)'],
         mono: ['var(--font-mono)'],
       },
       borderRadius: {
-        card: '6px',
+        card: '16px',
         sm: 'var(--radius-sm)',
         DEFAULT: 'var(--radius)',
         lg: 'var(--radius-lg)',
         xl: 'var(--radius-xl)',
       },
-      maxWidth: { site: '78rem', measure: '40rem' },
+      maxWidth: { site: '80rem', measure: '38rem' },
       boxShadow: {
-        hair: '0 0 0 1px rgba(18,40,76,0.06)',
-        card: '0 1px 2px rgba(18,40,76,0.04), 0 8px 24px -12px rgba(18,40,76,0.12)',
-        float: '0 2px 4px rgba(18,40,76,0.04), 0 24px 64px -24px rgba(18,40,76,0.28)',
+        hair: '0 0 0 1px rgba(16,27,45,0.06)',
+        card: '0 1px 2px rgba(16,27,45,0.04), 0 12px 32px -16px rgba(16,27,45,0.14)',
+        float: '0 1px 2px rgba(16,27,45,0.05), 0 16px 32px -16px rgba(16,27,45,0.16), 0 48px 96px -40px rgba(16,27,45,0.32)',
         xs: 'var(--shadow-xs)',
         sm: 'var(--shadow-sm)',
         md: 'var(--shadow-md)',
@@ -92,9 +95,9 @@ const config: Config = {
       },
       fontSize: {
         '2xs': ['0.6875rem', { lineHeight: '1rem' }],
-        'display-xl': ['clamp(2.5rem, 6vw, 5.5rem)', { lineHeight: '0.98', letterSpacing: '-0.035em' }],
-        'display-lg': ['clamp(2.15rem, 4.7vw, 4.25rem)', { lineHeight: '1.02', letterSpacing: '-0.03em' }],
-        'display-md': ['clamp(1.75rem, 3.2vw, 2.625rem)', { lineHeight: '1.12', letterSpacing: '-0.025em' }],
+        'display-xl': ['clamp(2.625rem, 5.6vw, 5.125rem)', { lineHeight: '1.02', letterSpacing: '-0.045em' }],
+        'display-lg': ['clamp(2.125rem, 4.4vw, 3.875rem)', { lineHeight: '1.06', letterSpacing: '-0.04em' }],
+        'display-md': ['clamp(1.75rem, 2.9vw, 2.5rem)', { lineHeight: '1.14', letterSpacing: '-0.035em' }],
       },
       letterSpacing: {
         tightest: '-0.03em',

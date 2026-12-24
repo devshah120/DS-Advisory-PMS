@@ -1,28 +1,40 @@
 import { pageMetadata } from '@/lib/site/seo';
 import { Hero } from '@/components/site/home/Hero';
-import { Audiences, CorporateActions, Faq, Reporting, Returns, TransactionLedger, TwoMarkets } from '@/components/site/home/Sections';
+import { Proof } from '@/components/site/home/Proof';
+import { Advantage } from '@/components/site/home/Advantage';
+import { Journeys } from '@/components/site/home/Journeys';
+import { Intelligence } from '@/components/site/home/Intelligence';
+import { Analytics } from '@/components/site/home/Analytics';
+import { Consolidation } from '@/components/site/home/Consolidation';
+import { ReportStudio } from '@/components/site/home/ReportStudio';
+import { ProductTour } from '@/components/site/home/ProductTour';
+import { WhyDial } from '@/components/site/home/WhyDial';
+import { Stories } from '@/components/site/home/Stories';
 import { CtaBand } from '@/components/site/ui/CtaBand';
 
 export const metadata = pageMetadata({
-  title: 'Portfolio Management Software for Wealth Managers',
+  title: 'Wealth & Portfolio Management Platform',
   path: '/',
   description:
-    'Orbit360 is portfolio management software for wealth managers, portfolio managers and family offices: a transaction ledger, money-weighted XIRR, corporate actions and client reporting across Indian and US markets.',
-  keywords: ['Portfolio Management Software', 'Portfolio Management System India', 'Wealth Management Software', 'XIRR Portfolio Management', 'Multi-Currency Portfolio Management'],
+    'Orbit 360 brings portfolios, performance and reporting together for investors, family offices, wealth managers, advisors and CA firms. Indian and US investments in one consolidated view.',
+  keywords: ['Wealth Management Platform', 'Portfolio Management Software', 'Family Office Software India', 'XIRR Portfolio Tracker', 'Capital Gains Reporting'],
 });
 
 export default function HomePage() {
   return (
     <>
       <Hero />
-      <TwoMarkets />
-      <TransactionLedger />
-      <Returns />
-      <CorporateActions />
-      <Reporting />
-      <Audiences />
-      <Faq />
-      <CtaBand />
+      <Proof />
+      <Advantage />
+      <Journeys />
+      <Intelligence />
+      <Analytics />
+      <Consolidation />
+      <ReportStudio />
+      <ProductTour />
+      <WhyDial />
+      <Stories />
+      <CtaBand large />
     </>
   );
 }

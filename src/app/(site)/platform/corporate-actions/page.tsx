@@ -1,122 +1,119 @@
-import { RotateCcw, ShieldCheck } from 'lucide-react';
 import { pageMetadata } from '@/lib/site/seo';
+import { DEMO_URL } from '@/lib/site/config';
 import { PageHero } from '@/components/site/ui/PageHero';
 import { ButtonLink } from '@/components/site/ui/Button';
-import { Section, SectionHeader } from '@/components/site/ui/Section';
+import { Section } from '@/components/site/ui/Section';
 import { Reveal } from '@/components/site/ui/Motion';
 import { CtaBand } from '@/components/site/ui/CtaBand';
-import { SampleNote } from '@/components/site/ui/SampleTag';
-import { CapabilityGrid, FeatureBlock, Steps } from '@/components/site/sections/Blocks';
-import { CorporateActionPipeline } from '@/components/site/previews/CorporateActionPipeline';
-import { LedgerPreview } from '@/components/site/previews/LedgerPreview';
+import { ActionExplorer } from '@/components/site/interactive/ActionExplorer';
 
 export const metadata = pageMetadata({
-  title: 'Corporate Actions: Splits, Bonuses, Dividends & Demergers',
+  title: 'Corporate Actions: Splits, Bonuses, Dividends and Demergers',
   path: '/platform/corporate-actions',
   description:
-    'Orbit360 detects corporate actions, checks them through automated gates and books them into each affected ledger lot by lot, with cost basis carried and an audit history kept.',
-  keywords: ['Corporate Action Processing', 'Portfolio Management System India', 'Stock Split Accounting'],
+    'Splits, bonuses, dividends, demergers, rights and buybacks matched to every portfolio that held the share, checked before they are booked, with the original cost carried through.',
+  keywords: ['Corporate Actions Software', 'Stock Split Accounting', 'Demerger Cost Calculation'],
 });
+
+/** Real dates for NVIDIA's 10-for-1 split. Shareholding is a sample. */
+const NVDA = [
+  { d: '22 May 2024', t: 'Announced', b: 'The company says each share will become ten.' },
+  { d: '07 Jun 2024', t: 'The evening before', b: 'Whoever holds shares at this close is entitled. A sample portfolio holds 120.' },
+  { d: '10 Jun 2024', t: 'Split takes effect', b: 'The price opens at about a tenth of what it was, which confirms the ratio.' },
+  { d: '10 Jun 2024', t: 'In the ledger', b: 'An entry for 1,080 more shares. The portfolio holds 1,200 at the same total cost.' },
+];
 
 export default function CorporateActionsPage() {
   return (
     <>
       <PageHero
-        seal="actions"
+        tone="teal"
+        layout="stage"
+        orbits={{ meet: 200 }}
         crumbs={[
-          { label: 'Platform', href: '/platform' },
+          { label: 'Features', href: '/platform' },
           { label: 'Corporate actions', href: '/platform/corporate-actions' },
         ]}
-        title="Every split, bonus and demerger, booked where it belongs."
-        lede="Corporate actions change quantities, cost and cash across many portfolios at once. Orbit360 detects them, checks them through automated gates, and writes them into each affected ledger with a history you can audit."
+        title="The company changed your holding. Your records should know."
+        lede="Splits, bonuses, dividends and demergers happen whether or not anyone updates the spreadsheet. Pick one to see what it does to 400 shares."
         actions={
-          <>
-            <ButtonLink href="/contact" size="lg">
-              Request a demo
-            </ButtonLink>
-            <ButtonLink href="#workflow" variant="secondary" size="lg">
-              The booking workflow
-            </ButtonLink>
-          </>
+          <ButtonLink href={DEMO_URL} size="lg" arrow>
+            Book a Personal Demo
+          </ButtonLink>
         }
-        visual={<CorporateActionPipeline />}
+        visual={
+          <div className="relative pb-20 lg:pb-28">
+            <ActionExplorer />
+          </div>
+        }
       />
 
-      <Section tone="paper" aria-labelledby="types-title">
-        <div className="shell">
-          <SectionHeader id="types-title" title="The events that change a holding" />
-          <div className="mt-12">
-            <CapabilityGrid
-              columns={3}
-              items={[
-                { title: 'Stock splits', body: 'Share count multiplied, cost per share divided, total cost unchanged. Split rows record the change in shares.' },
-                { title: 'Reverse splits', body: 'Share count reduced by the ratio, with cost basis carried to the consolidated holding.' },
-                { title: 'Bonus issues', body: 'New shares at zero cost added to each lot, so per-share cost falls and total cost holds.' },
-                { title: 'Dividends', body: 'Entitlement taken from the shares held on the eve of the ex-date, then credited to cash.' },
-                { title: 'Demergers', body: 'New-company shares booked lot by lot, with cost apportioned from the parent using the basis factor.' },
-                { title: 'Symbol & name changes', body: 'Renames carried through the ledger so history and holdings stay joined to the same security.' },
-              ]}
-            />
+      <section aria-labelledby="who-title" className="bg-white">
+        <h2 id="who-title" className="sr-only">What books itself and what waits for you</h2>
+        <div className="grid lg:grid-cols-2">
+          <div className="bg-deep-900 px-5 py-20 text-white sm:px-8 lg:py-32 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:pr-20">
+            <Reveal>
+              <h3 className="text-display-md font-bold !text-white">Books itself</h3>
+              <p className="mt-4 max-w-md leading-[1.7] text-muted-dark">Routine events with nothing to decide. They are entered on the day they are due.</p>
+              <ul className="mt-10 border-b border-white/20">
+                {[['Ordinary dividends', 'Credited to cash for the shares held the evening before'], ['Confirmed splits', 'When two sources agree, or the price itself proves the ratio']].map(([t, b]) => (
+                  <li key={t} className="border-t border-white/20 py-5">
+                    <p className="text-xl font-bold tracking-[-0.03em]">{t}</p>
+                    <p className="mt-1 text-[0.9375rem] text-muted-dark">{b}</p>
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
+          </div>
+          <div className="bg-azure-soft px-5 py-20 sm:px-8 lg:py-32 lg:pl-20 lg:pr-[max(2rem,calc((100vw-80rem)/2+2rem))]">
+            <Reveal>
+              <h3 className="text-display-md font-bold">Waits for you</h3>
+              <p className="mt-4 max-w-md leading-[1.7] text-copy">Anything with a choice in it, or a ratio only one source has reported. You see each portfolio affected before you approve.</p>
+              <ul className="mt-10 border-b border-deep-900/20">
+                {[['Bonus issues and demergers', 'Terms and cost split shown for review'], ['Rights and buybacks', 'Enter how many shares each client took up or gave back'], ['Mergers', 'Tick the clients whose broker has already made the change']].map(([t, b]) => (
+                  <li key={t} className="border-t border-deep-900/20 py-5">
+                    <p className="text-xl font-bold tracking-[-0.03em] text-deep-900">{t}</p>
+                    <p className="mt-1 text-[0.9375rem] text-copy">{b}</p>
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
           </div>
         </div>
-      </Section>
+      </section>
 
-      <Section tone="white" id="workflow" aria-labelledby="wf-title">
+      <Section tone="paper" aria-labelledby="nvda-title">
         <div className="shell">
-          <SectionHeader
-            id="wf-title"
-            title="How an action reaches the ledger"
-            lede="Due actions are booked automatically once they clear the gates. The gates exist so that a wrong ratio or an unconfirmed event never reaches a client ledger."
-          />
-          <div className="mt-12">
-            <Steps
-              steps={[
-                { title: 'Detect', body: 'Announcements arrive from market data and exchange sources and are matched to every portfolio holding the security.' },
-                { title: 'Gate', body: 'Automated review gates check the record. For example, a single-source split books only once the ex-date price confirms the ratio.' },
-                { title: 'Book', body: 'Dated rows are written to each affected ledger, per lot, and holdings are recomputed from the ledger.' },
-                { title: 'Audit', body: 'The action, ratio, source and before/after quantities are kept, and every booked row is tied back to the action that wrote it.' },
-              ]}
-            />
-          </div>
-        </div>
-      </Section>
-
-      <Section tone="paper" aria-label="Ledger effect">
-        <div className="shell space-y-24">
-          <FeatureBlock
-            title="A bonus and a split, the same day, handled in order."
-            body={
-              <p>
-                When Bajaj Finance issued a 4:1 bonus and a 1:2 split with the same record date in June 2025, a holding of 80 shares became 800. Orbit360 records each as its own dated row, so the quantity, the FIFO cost per lot and every later sale stay correct.
-              </p>
-            }
-            points={['Each action is its own ledger row', 'Cost basis carried per lot', 'Later sales relieve the right cost']}
-            visual={
-              <div>
-                <LedgerPreview />
-                <SampleNote className="mt-3">Real corporate actions; trades, prices and client are illustrative.</SampleNote>
-              </div>
-            }
-          />
-          <Reveal>
-            <CapabilityGrid
-              columns={2}
-              items={[
-                {
-                  title: 'Entitlement from the right day',
-                  body: 'Splits and dividends apply to the shares held at the close before the ex-date, so a purchase on the ex-date itself is not credited with an entitlement it never had.',
-                },
-                {
-                  title: 'Demergers can be rolled back',
-                  body: 'If a provider revises a demerger’s terms, the booked rows can be rolled back and the action rebooked, with both steps kept in the audit history.',
-                },
-              ]}
-            />
+          <Reveal className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-end lg:gap-20">
+            <h2 id="nvda-title" className="max-w-[16ch] text-display-lg font-bold text-balance">
+              When NVIDIA split ten for one
+            </h2>
+            <p className="lede max-w-measure">A real split, followed from the announcement to the ledger.</p>
           </Reveal>
+          <ol className="mt-14 grid gap-px overflow-hidden rounded-3xl bg-line-strong sm:grid-cols-2 lg:mt-20 lg:grid-cols-4">
+            {NVDA.map((n, i) => (
+              <li key={n.t} className={i === 3 ? 'flex flex-col bg-azure p-7 text-white lg:min-h-[21rem]' : 'flex flex-col bg-white p-7 lg:min-h-[21rem]'}>
+                <p className={i === 3 ? 'num text-sm text-white' : 'num text-sm text-muted'}>{n.d}</p>
+                <p className={i === 3 ? 'mt-1 text-xl font-bold tracking-[-0.03em]' : 'mt-1 text-xl font-bold tracking-[-0.03em] text-deep-900'}>{n.t}</p>
+                <p className={i === 3 ? 'mt-10 leading-[1.6] text-white lg:mt-auto' : 'mt-10 leading-[1.6] text-copy lg:mt-auto'}>{n.b}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-5 text-xs text-muted">The company, ratio and dates are real. The portfolio is a sample.</p>
         </div>
       </Section>
 
-      <CtaBand title="Stop booking corporate actions by hand." />
+      <Section tone="white" aria-labelledby="undo-title" className="lg:py-28">
+        <div className="shell grid gap-6 md:grid-cols-[1fr_1.2fr] md:gap-16">
+          <h2 id="undo-title" className="text-display-md font-bold text-balance">And if the terms change later?</h2>
+          <div className="space-y-4 leading-[1.7] text-copy">
+            <p>Demerger cost ratios are often revised after the event. A booked demerger can be rolled back and entered again with the new terms, and both steps stay in the history.</p>
+            <p>Every entry points to the action that created it, along with its source, so you can always see why a holding changed.</p>
+          </div>
+        </div>
+      </Section>
+
+      <CtaBand title="Stop chasing record dates." body="Name a split or demerger that caused trouble, and we’ll walk through how it would have been handled." />
     </>
   );
 }

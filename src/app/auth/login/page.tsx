@@ -135,7 +135,7 @@ function LoginForm() {
 
   return (
     <>
-      <AuthHeading title="Sign in">Open your Orbit360 workspace.</AuthHeading>
+      <AuthHeading title="Sign in">Open your Orbit 360 workspace.</AuthHeading>
 
       <form onSubmit={handleLogin} className="space-y-5">
         {justReset && !error && (

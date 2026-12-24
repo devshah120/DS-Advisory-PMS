@@ -1,0 +1,21 @@
+/** Terms used across the product and this site, in plain words. */
+export const GLOSSARY: { term: string; body: string }[] = [
+  { term: 'Asset allocation', body: 'How a portfolio is divided between kinds of investment, such as shares, bonds, gold and cash.' },
+  { term: 'Benchmark', body: 'An index, such as the Nifty 50 or the S&P 500, used to judge whether a portfolio’s return was better or worse than the market’s.' },
+  { term: 'Bonus issue', body: 'Free extra shares given to existing shareholders in proportion to what they hold.' },
+  { term: 'CAS', body: 'Consolidated account statement. One document listing an investor’s mutual fund holdings and transactions across fund houses.' },
+  { term: 'Contribution', body: 'How much of a portfolio’s return came from one holding, measured in percentage points.' },
+  { term: 'Corporate action', body: 'Something a company does that changes its shares or pays its shareholders: a dividend, split, bonus, rights issue, merger or demerger.' },
+  { term: 'Demat account', body: 'The account in which shares are held electronically in India, with NSDL or CDSL.' },
+  { term: 'Demerger', body: 'One company separating into two. Shareholders end up holding both, and the original cost is shared between them.' },
+  { term: 'Ex-date', body: 'The first day a share trades without the right to a dividend or other benefit. You must have held it before this day to receive it.' },
+  { term: 'FIFO', body: 'First in, first out. When shares are sold, the ones bought earliest are treated as sold first.' },
+  { term: 'Grandfathering', body: 'Protection for gains made up to 31 January 2018 on listed shares and equity funds, from before those gains became taxable.' },
+  { term: 'HUF', body: 'Hindu undivided family. A family that can own investments and be taxed as a unit of its own.' },
+  { term: 'Lot', body: 'A group of shares bought together, with one date and one price.' },
+  { term: 'NAV', body: 'Net asset value. The price of one unit of a mutual fund, published each business day.' },
+  { term: 'Realised gain', body: 'Profit on something you’ve sold. Until you sell, the gain is unrealised.' },
+  { term: 'Reconciliation', body: 'Comparing two records of the same thing and explaining every difference.' },
+  { term: 'Schedule FA', body: 'The part of an Indian tax return that lists assets held abroad during a calendar year.' },
+  { term: 'XIRR', body: 'The yearly rate of return that accounts for the date and size of every deposit and withdrawal.' },
+];

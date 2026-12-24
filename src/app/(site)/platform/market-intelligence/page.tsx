@@ -1,92 +1,83 @@
 import { pageMetadata } from '@/lib/site/seo';
-import { PageHero } from '@/components/site/ui/PageHero';
+import { DEMO_URL } from '@/lib/site/config';
+import { Breadcrumbs } from '@/components/site/ui/PageHero';
 import { ButtonLink } from '@/components/site/ui/Button';
-import { Section, SectionHeader } from '@/components/site/ui/Section';
+import { Section } from '@/components/site/ui/Section';
 import { Reveal } from '@/components/site/ui/Motion';
 import { CtaBand } from '@/components/site/ui/CtaBand';
-import { SampleNote } from '@/components/site/ui/SampleTag';
-import { CapabilityGrid, FeatureBlock } from '@/components/site/sections/Blocks';
-import { ResearchPreview } from '@/components/site/previews/ResearchPreview';
-import { HoldingsPreview } from '@/components/site/previews/HoldingsPreview';
+import { DefinitionList } from '@/components/site/ui/DefinitionList';
+import { Dossier } from '@/components/site/previews/Dossier';
+import { ScannerPreview } from '@/components/site/interactive/ScannerPreview';
 
 export const metadata = pageMetadata({
-  title: 'Market Intelligence: Security Master, News & Scanner',
+  title: 'Market Intelligence: Filings, News and Market Scanner',
   path: '/platform/market-intelligence',
   description:
-    'A security master with identifier resolution, sector and market-cap classification, exchange filings and news, watchlists and a market scanner for India and the US.',
-  keywords: ['Portfolio Analytics Software', 'Market Scanner India', 'Security Master'],
+    'Company filings, news, prices and classification for the securities your clients hold, plus watchlists and an end-of-day market scanner for India and the United States.',
+  keywords: ['Market Scanner India', 'Portfolio News and Filings', 'Security Master'],
 });
 
 export default function MarketIntelligencePage() {
   return (
     <>
-      <PageHero
-        seal="market"
-        crumbs={[
-          { label: 'Platform', href: '/platform' },
-          { label: 'Market intelligence', href: '/platform/market-intelligence' },
-        ]}
-        title="Research on what your clients hold."
-        lede="Prices, identifiers, filings and scans, organised around the securities your clients actually hold, in both markets."
-        actions={
-          <>
-            <ButtonLink href="/contact" size="lg">
-              Request a demo
-            </ButtonLink>
-          </>
-        }
-        visual={
-          <div>
-            <ResearchPreview />
-            <SampleNote className="mt-3">Identifiers and classification shown are factual; price, ratios and dates are illustrative.</SampleNote>
-          </div>
-        }
-      />
-
-      <Section tone="white" bordered aria-label="Security master">
-        <div className="shell">
-          <FeatureBlock
-            title="One record per security, resolved across identifiers."
-            body={
-              <>
-                <p>Each security carries its exchange symbols, ISIN and, where available, its FIGI from OpenFIGI. Contract notes and statements are matched to it by identifier, not by guesswork on names.</p>
-                <p>Where a source is wrong or silent, an administrator can correct the record, including a manual or par price for an instrument no public feed prices, and the change flows through to valuation.</p>
-              </>
-            }
-            points={['Exchange symbols, ISIN and FIGI', 'Manual corrections with an edit dialog', 'Manual or par pricing for unlisted instruments', 'Pre-export check for unresolved securities']}
-            visual={<HoldingsPreview />}
-            flip
+      <header className="overflow-hidden bg-deep-900 pb-24 pt-[calc(var(--nav-h)+2rem)] text-white lg:pb-32">
+        <div className="on-dark shell">
+          <Breadcrumbs
+            dark
+            items={[
+              { label: 'Features', href: '/platform' },
+              { label: 'Market intelligence', href: '/platform/market-intelligence' },
+            ]}
           />
-        </div>
-      </Section>
-
-      <Section tone="paper" aria-labelledby="mi-title">
-        <div className="shell">
-          <SectionHeader id="mi-title" title="Around every position" />
-          <div className="mt-12">
-            <CapabilityGrid
-              columns={4}
-              items={[
-                { title: 'Market prices', body: 'Latest and closing prices from public sources for NSE, BSE and US listings; mutual funds at AMFI NAV.' },
-                { title: 'Corporate actions', body: 'Splits, bonuses, dividends and demergers detected from providers and booked to the ledger.' },
-                { title: 'Market capitalisation', body: 'Crore-based bands for Indian listings and dollar bands for US listings, by listing currency.' },
-                { title: 'Sector classification', body: 'Fund rules, then provider and exchange data; manual sectors can be set per security.' },
-                { title: 'Filings & news', body: 'BSE corporate filings and news feeds for Indian names; provider news for US names.' },
-                { title: 'Watchlists', body: 'Track securities you do not yet hold and export the list to Excel.' },
-                { title: 'Market scanner', body: 'Scan the Indian market from exchange end-of-day data, and the US market from listed-company universes.' },
-                { title: 'Identifier resolution', body: 'ISINs and FIGIs link imports, prices and corporate actions to the right security.' },
-              ]}
-            />
+          <h1 className="rise mt-10 max-w-[15ch] text-display-xl font-bold !text-white text-balance lg:mt-16">News about what you own. Not all the news.</h1>
+          <div className="rise mt-7 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between" style={{ animationDelay: '80ms' }}>
+            <p className="max-w-[34rem] text-lg leading-[1.65] text-muted-dark">Orbit 360 already knows which companies are in your portfolios, so it gathers filings, headlines and dates for those and leaves the rest.</p>
+            <ButtonLink href={DEMO_URL} size="lg" arrow className="self-start lg:self-auto">
+              Book a Personal Demo
+            </ButtonLink>
           </div>
-          <Reveal>
-            <p className="mt-10 max-w-3xl text-sm leading-relaxed text-muted">
-              Market data comes from third-party and public sources. Timeliness and coverage depend on the provider and exchange, and quotes may be delayed. Orbit360 does not provide investment advice or recommendations.
-            </p>
+        </div>
+        <div className="rise shell mt-14 lg:mt-20" style={{ animationDelay: '160ms' }}>
+          <Dossier />
+        </div>
+      </header>
+
+      <Section tone="white" aria-labelledby="scan-title">
+        <div className="shell">
+          <Reveal className="max-w-3xl">
+            <h2 id="scan-title" className="text-display-lg font-bold text-balance">
+              Scan the market, then narrow it to your clients
+            </h2>
+            <p className="lede mt-5 max-w-measure">Each evening the scanner finds 52-week highs, 52-week lows and unusual volume in India and the US. One tap shows only the names your clients hold, or the ones on a watchlist.</p>
+          </Reveal>
+          <Reveal className="mt-12 lg:mt-16">
+            <ScannerPreview />
           </Reveal>
         </div>
       </Section>
 
-      <CtaBand title="See research beside the portfolio." />
+      <Section tone="mist" aria-labelledby="id-title">
+        <div className="shell">
+          <Reveal>
+            <h2 id="id-title" className="max-w-[18ch] text-display-lg font-bold text-balance">
+              One record for each security
+            </h2>
+          </Reveal>
+          <Reveal className="mt-12 lg:mt-16">
+            <DefinitionList
+              items={[
+                { term: 'Identity', body: 'The exchange symbol, ISIN and global identifier point to the same security, so a contract note, a fund statement and a price feed all find it.' },
+                { term: 'Sector', body: 'Assigned from fund rules, then market and exchange data. You can set it by hand where you see it differently, and your choice stays.' },
+                { term: 'Size', body: 'Large, mid and small bands in crore for Indian listings, and in dollars for US ones.' },
+                { term: 'Price', body: 'From public market sources. For something no feed covers, set the price or par value yourself.' },
+              ]}
+            />
+          </Reveal>
+          <p className="mt-8 max-w-3xl text-sm leading-relaxed text-muted">Market data comes from public and third-party sources and may be delayed or incomplete. Orbit 360 does not recommend investments.</p>
+        </div>
+      </Section>
+
+      <CtaBand title="See the news that matters to your clients." body="We’ll load a sample book and look at what it surfaces on an ordinary morning." />
     </>
   );
 }

@@ -1,129 +1,104 @@
 import { pageMetadata } from '@/lib/site/seo';
-import { PageHero } from '@/components/site/ui/PageHero';
-import { ButtonLink } from '@/components/site/ui/Button';
-import { Section, SectionHeader } from '@/components/site/ui/Section';
+import { DEMO_URL } from '@/lib/site/config';
+import { Breadcrumbs } from '@/components/site/ui/PageHero';
+import { ButtonLink, TextLink } from '@/components/site/ui/Button';
+import { Section } from '@/components/site/ui/Section';
 import { Reveal } from '@/components/site/ui/Motion';
 import { CtaBand } from '@/components/site/ui/CtaBand';
-import { CapabilityGrid, FeatureBlock } from '@/components/site/sections/Blocks';
-import { ValuationVsReturn } from '@/components/site/sections/ValuationVsReturn';
-import { PerformanceChart } from '@/components/site/charts/PerformanceChart';
-import { FamilyPreview } from '@/components/site/previews/FamilyPreview';
+import { DefinitionList } from '@/components/site/ui/DefinitionList';
+import { XirrExplorer } from '@/components/site/interactive/XirrExplorer';
+import { Contribution } from '@/components/site/charts/Contribution';
+import { PeriodTable } from '@/components/site/charts/PeriodTable';
 
 export const metadata = pageMetadata({
-  title: 'Performance Analytics: XIRR, Benchmarks & Attribution',
+  title: 'Portfolio Analytics: XIRR, Benchmarks and Contribution',
   path: '/platform/performance-analytics',
   description:
-    'Money-weighted XIRR for clients and households, period returns without false annualisation, benchmark comparison, contribution to return, allocation and daily valuation snapshots.',
-  keywords: ['XIRR Portfolio Management', 'Portfolio Analytics Software', 'Portfolio Performance Measurement'],
+    'See what your money really earned. Orbit 360 measures XIRR from dated cash flows, compares each period with its benchmark, and shows which holdings added to the return and which took away.',
+  keywords: ['Portfolio Analytics Software', 'XIRR Calculator Portfolio', 'Portfolio Performance Tracking'],
 });
-
-const METHOD = [
-  {
-    t: 'Money-weighted by default',
-    d: 'Returns are calculated from the dated cash flows in the ledger and the closing valuation. Contributions and withdrawals are capital, not performance, so they never inflate or depress a return.',
-  },
-  {
-    t: 'Annualise only what deserves it',
-    d: 'For a window of a year or longer, Orbit360 reports annualised XIRR. For anything shorter it reports the period’s money-weighted return as it is. A strong month is never extrapolated into an annual rate.',
-  },
-  {
-    t: 'Windows open on the prior close',
-    d: 'A period starts from the valuation at the previous close, and only flows inside the valued window are counted, so consecutive periods chain without gaps or double counting.',
-  },
-  {
-    t: 'Benchmarks per market',
-    d: 'Each market has its own default benchmark, so an Indian book is compared with an Indian index and a US book with a US index, each in its own currency.',
-  },
-  {
-    t: 'Households are one portfolio',
-    d: 'A family’s return is one XIRR over every member’s combined cash flows and combined value. An average of member returns would ignore timing and size.',
-  },
-  {
-    t: 'Contribution on capital at work',
-    d: 'A holding’s contribution is its gain over the capital it actually had invested during the window (a Modified Dietz base), not today’s weight multiplied by its return.',
-  },
-];
 
 export default function PerformanceAnalyticsPage() {
   return (
     <>
-      <PageHero
-        seal="returns"
-        crumbs={[
-          { label: 'Platform', href: '/platform' },
-          { label: 'Performance analytics', href: '/platform/performance-analytics' },
-        ]}
-        title="Returns you can explain, line by line."
-        lede="Orbit360 measures what the invested capital actually earned, client by client and household by household, and compares it fairly with the right benchmark for each market."
-        actions={
-          <>
-            <ButtonLink href="/contact" size="lg">
-              Request a demo
-            </ButtonLink>
-            <ButtonLink href="#methodology" variant="secondary" size="lg">
-              Read the methodology
-            </ButtonLink>
-          </>
-        }
-        visual={<PerformanceChart compact />}
-      />
-
-      <Section tone="mist" id="methodology" aria-labelledby="method-title">
+      <header className="bg-gradient-to-b from-azure-soft to-white pb-20 pt-[calc(var(--nav-h)+2rem)] lg:pb-28">
         <div className="shell">
-          <SectionHeader
-            id="method-title"
-            title="Six rules behind every return"
-            lede="Performance numbers are only useful if everyone reading them knows how they were made. These are the rules the platform applies."
+          <Breadcrumbs
+            items={[
+              { label: 'Features', href: '/platform' },
+              { label: 'Portfolio analytics', href: '/platform/performance-analytics' },
+            ]}
           />
-          <div className="mt-14 lg:mt-20">
-            <CapabilityGrid items={METHOD.map((m) => ({ title: m.t, body: m.d }))} />
+          <div className="mt-10 grid gap-6 lg:mt-16 lg:grid-cols-[1.5fr_1fr] lg:items-end lg:gap-20">
+            <h1 className="rise max-w-[13ch] text-display-xl font-bold text-balance">Did you do well, or just deposit more?</h1>
+            <p className="rise max-w-measure text-lg leading-[1.65] text-copy lg:pb-2" style={{ animationDelay: '80ms' }}>
+              A growing balance can hide a poor year, and a flat one can hide a good one. Move the deposit and watch the two numbers part ways.
+            </p>
+          </div>
+          <div className="rise mt-12 lg:mt-16" style={{ animationDelay: '160ms' }}>
+            <XirrExplorer />
+          </div>
+          <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3">
+            <ButtonLink href={DEMO_URL} size="lg" arrow>
+              Book a Personal Demo
+            </ButtonLink>
+            <TextLink href="/resources/xirr-explained">XIRR explained in five minutes</TextLink>
           </div>
         </div>
-      </Section>
+      </header>
 
-      <Section tone="white" aria-labelledby="val-title">
-        <div className="shell">
-          <SectionHeader id="val-title" title="What it is worth, and how well it did" />
-          <Reveal className="mt-12">
-            <ValuationVsReturn />
+      <Section tone="white" aria-labelledby="drivers-title" className="lg:pt-24">
+        <div className="shell grid gap-12 lg:grid-cols-[1fr_1.7fr] lg:gap-24">
+          <Reveal className="lg:sticky lg:top-32 lg:self-start">
+            <h2 id="drivers-title" className="text-display-lg font-bold text-balance">
+              Which holdings did the work?
+            </h2>
+            <p className="lede mt-5">A holding can double and barely matter if you owned very little of it. Contribution weighs each gain by the money that was invested at the time.</p>
+          </Reveal>
+          <Reveal>
+            <Contribution />
           </Reveal>
         </div>
       </Section>
 
-      <Section tone="paper" aria-label="Household performance">
+      <section aria-labelledby="periods-title" className="on-dark bg-deep-800 py-20 text-white sm:py-28 lg:py-36">
         <div className="shell">
-          <FeatureBlock
-            title="One family, one return."
-            body={
-              <p>
-                Group a family’s mandates and Orbit360 treats them as a single portfolio for measurement: positions merged, cash flows combined, one XIRR. Member-level returns remain available beside it.
-              </p>
-            }
-            points={['Combined cash flows across members', 'Merged, de-duplicated holdings', 'Member and household figures side by side']}
-            visual={<FamilyPreview />}
-          />
+          <Reveal className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-end lg:gap-20">
+            <h2 id="periods-title" className="max-w-[15ch] text-display-lg font-bold !text-white text-balance">
+              Every period, beside its benchmark
+            </h2>
+            <p className="max-w-measure text-lg leading-[1.6] text-muted-dark">Indian portfolios are compared with an Indian index and US portfolios with a US one, each in its own currency.</p>
+          </Reveal>
+          <Reveal className="mt-14 lg:mt-20">
+            <PeriodTable />
+          </Reveal>
         </div>
-      </Section>
+      </section>
 
-      <Section tone="white" aria-labelledby="more-title">
+      <Section tone="paper" aria-labelledby="rules-title">
         <div className="shell">
-          <SectionHeader id="more-title" title="Snapshots, history and exposure" />
-          <div className="mt-12">
-            <CapabilityGrid
+          <Reveal>
+            <h2 id="rules-title" className="max-w-[20ch] text-display-lg font-bold text-balance">
+              The rules behind every number
+            </h2>
+          </Reveal>
+          <Reveal className="mt-12 lg:mt-16">
+            <DefinitionList
               items={[
-                { title: 'Daily snapshots', body: 'Portfolio values are captured each day, building a valuation history for charts and period returns.' },
-                { title: 'Historical reconstruction', body: 'Rebuild a portfolio for a past date from the ledger and historical prices, adjusted correctly for splits.' },
-                { title: 'Benchmark comparison', body: 'Portfolio against the market’s benchmark over the same window, with the difference in percentage points.' },
-                { title: 'Asset allocation', body: 'Asset classes as shares of the total; positions as shares of their own sleeve, so each table adds to 100%.' },
-                { title: 'Sector & market cap', body: 'Equity-only sector and market-cap tables, with crore-based bands for India and dollar bands for the US.' },
-                { title: 'Client & household views', body: 'Every measure is available for a single mandate or for a combined household.' },
+                { term: 'Deposits are not performance', body: 'Money you add or take out is dated and set aside. Only what the investments did counts towards the return.' },
+                { term: 'Short periods stay short', body: 'Anything under a year is shown as it happened. Three good months are never stretched into an annual rate.' },
+                { term: 'Periods join up', body: 'Each one opens at the previous close, so no day is counted twice and none is left out.' },
+                { term: 'A family is one portfolio', body: 'The household return comes from everybody’s cash flows together. Averaging the members would give a small account the same say as a large one.' },
               ]}
             />
-          </div>
+          </Reveal>
+          <TextLink href="/solutions/family-offices" className="mt-8">
+            Try it with a family of four
+          </TextLink>
         </div>
       </Section>
 
-      <CtaBand title="See your performance, measured properly." body="Walk through XIRR, household returns and benchmark comparison on a private demo." />
+      <CtaBand title="Find out what your money earned." body="Bring one portfolio’s cash flows to the demo and we’ll work through its return together." />
     </>
   );
 }

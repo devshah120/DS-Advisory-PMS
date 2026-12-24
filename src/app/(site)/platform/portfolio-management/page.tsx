@@ -1,142 +1,106 @@
 import { pageMetadata } from '@/lib/site/seo';
+import { DEMO_URL } from '@/lib/site/config';
 import { PageHero } from '@/components/site/ui/PageHero';
-import { ButtonLink } from '@/components/site/ui/Button';
+import { ButtonLink, TextLink } from '@/components/site/ui/Button';
 import { Section, SectionHeader } from '@/components/site/ui/Section';
+import { Reveal } from '@/components/site/ui/Motion';
 import { CtaBand } from '@/components/site/ui/CtaBand';
-import { SampleNote } from '@/components/site/ui/SampleTag';
-import { CapabilityGrid, FeatureBlock, Steps } from '@/components/site/sections/Blocks';
-import { ClientsPreview } from '@/components/site/previews/ClientsPreview';
-import { FamilyPreview } from '@/components/site/previews/FamilyPreview';
-import { LedgerPreview } from '@/components/site/previews/LedgerPreview';
-import { HoldingsPreview } from '@/components/site/previews/HoldingsPreview';
+import { DefinitionList } from '@/components/site/ui/DefinitionList';
+import { LedgerStory } from '@/components/site/interactive/LedgerStory';
+import { Reconciler } from '@/components/site/interactive/Reconciler';
+import { BookTree } from '@/components/site/previews/BookTree';
 
 export const metadata = pageMetadata({
-  title: 'Portfolio Management: Clients, Families & Transaction Ledger',
+  title: 'Portfolio Management: Clients, Families and Ledger',
   path: '/platform/portfolio-management',
   description:
-    'Manage client mandates, families, cash and fee schedules on a transaction ledger. Orbit360 derives holdings and FIFO cost from recorded activity, with contract-note import and demat reconciliation.',
-  keywords: ['Portfolio Management Software', 'Wealth Manager Software', 'Investment Portfolio Tracking'],
+    'Manage portfolios, families, cash and fees on one dated ledger. Orbit 360 works out holdings and first in, first out cost from recorded activity, and checks them against the demat record.',
+  keywords: ['Portfolio Management Software', 'Wealth Management Software', 'Portfolio Reconciliation'],
 });
 
 export default function PortfolioManagementPage() {
   return (
     <>
       <PageHero
-        seal="ledger"
+        tone="white"
         crumbs={[
-          { label: 'Platform', href: '/platform' },
+          { label: 'Features', href: '/platform' },
           { label: 'Portfolio management', href: '/platform/portfolio-management' },
         ]}
-        title="Clients, families and mandates on one ledger."
-        lede="Every client in Orbit360 has a mandate, a market, an owner and a ledger. Holdings, cost and cash follow from what is recorded, so the book you manage is always the book you can explain."
+        title="Every holding has a history. Keep it."
+        lede="In a spreadsheet, a holding is a number somebody typed. In Orbit 360 it is the result of every buy, sale, bonus and split behind it, each with its own date."
         actions={
           <>
-            <ButtonLink href="/contact" size="lg">
-              Request a demo
+            <ButtonLink href={DEMO_URL} size="lg" arrow>
+              Book a Personal Demo
             </ButtonLink>
             <ButtonLink href="#ledger" variant="secondary" size="lg">
-              How the ledger works
+              Follow one holding
             </ButtonLink>
           </>
         }
-        visual={
-          <div>
-            <ClientsPreview />
-            <SampleNote className="mt-3" />
-          </div>
-        }
       />
 
-      <Section tone="white" bordered aria-label="Clients and mandates">
-        <div className="shell space-y-24 lg:space-y-32">
-          <FeatureBlock
-            title="A structured record for every relationship."
-            body={
-              <>
-                <p>Each client is set up with its mandate details, broker account, market (India or US), risk profile, status and the portfolio manager who owns it.</p>
-                <p>Portfolio managers see the clients they own. Administrators work across the firm, and read-only roles can view without changing anything.</p>
-              </>
-            }
-            points={['Client profiles and broker accounts', 'Portfolio mandates and risk profiles', 'Portfolio manager ownership', 'Client-specific portfolio access']}
-            visual={<FamilyPreview />}
-            flip
-          />
-          <FeatureBlock
-            id="ledger"
-            title="Holdings are replayed from the ledger, never typed in."
-            body={
-              <>
-                <p>Buys, sells, cash movements, fees, dividends and corporate actions are dated rows in the client’s ledger. Orbit360 replays them in order to produce quantity per lot, FIFO cost basis and cash.</p>
-                <p>When something is wrong, you correct the transaction. The holding is recomputed from the ledger, so there is no separate number to drift out of step.</p>
-              </>
-            }
-            points={['Buy, sell, transfer, cash deposit and withdrawal', 'Dividends, splits, bonuses and demergers', 'FIFO lots with cost carried through actions', 'Historical holdings for any past date']}
-            visual={
-              <div>
-                <LedgerPreview />
-                <SampleNote className="mt-3">Real corporate actions (Bajaj Finance, June 2025); trades and client illustrative.</SampleNote>
-              </div>
-            }
-          />
-          <FeatureBlock
-            title="Positions that explain themselves."
-            body={<p>Holdings lead with the company name, show quantity, average cost, price, gain and weight, and export to Excel with live formulas so a reviewer can reconcile every figure.</p>}
-            points={['Name-first holdings with exchange and ticker', 'Weights of the client’s total value', 'Asset class, sector and market-cap tags', 'Excel export with working formulas']}
-            visual={<HoldingsPreview />}
-            flip
-          />
-        </div>
-      </Section>
-
-      <Section tone="paper" aria-labelledby="imports-title">
+      <section id="ledger" aria-labelledby="ledger-title" className="scroll-mt-24 bg-mist py-20 sm:py-28 lg:py-36">
         <div className="shell">
-          <SectionHeader
-            id="imports-title"
-            title="Imports and reconciliation, without retyping."
-            lede="Bring activity into the ledger from the sources you already have, then check the result against the depository record."
-          />
-          <div className="mt-12">
-            <CapabilityGrid
-              columns={4}
-              items={[
-                { title: 'Contract-note import', body: 'Read trades from broker contract notes in supported formats, with ISINs mapped through exchange security masters.' },
-                { title: 'Mutual fund statements', body: 'Import mutual fund transactions from statements; funds are identified by ISIN and valued at AMFI NAVs.' },
-                { title: 'Zerodha Kite sync', body: 'Connect a client’s Zerodha account to bring the day’s trades into the ledger after the daily Kite sign-in.' },
-                { title: 'Demat reconciliation', body: 'Compare a demat holdings file with the ledger replay and see each difference, then resolve it with a dated entry.' },
-              ]}
-            />
-          </div>
+          <Reveal>
+            <h2 id="ledger-title" className="max-w-[18ch] text-display-lg font-bold text-balance">
+              How 50 shares became 600
+            </h2>
+            <p className="lede mt-5 max-w-measure">Two purchases, a bonus and a split on the same day, then a sale. Scroll through the entries and watch the holding follow.</p>
+          </Reveal>
+          <LedgerStory />
         </div>
-      </Section>
+      </section>
 
-      <Section tone="white" aria-labelledby="ops-title">
+      <Section tone="white" aria-labelledby="tree-title">
         <div className="shell">
-          <SectionHeader id="ops-title" title="Cash, fees and the daily routine" />
-          <div className="mt-12">
-            <CapabilityGrid
-              items={[
-                { title: 'Cash tracking', body: 'Deposits, withdrawals, dividends and trade settlement move the client’s cash balance through the ledger.' },
-                { title: 'Fee schedules', body: 'Per-client fee schedules feed fee reports; a household’s bill sums its members’ own fee rows.' },
-                { title: 'Families & households', body: 'Group mandates into a household for a merged, de-duplicated view and one combined return.' },
-                { title: 'Controlled edits', body: 'Changes go through dated transactions, so the history of a position stays intact.' },
-              ]}
-              columns={4}
-            />
-          </div>
-          <div className="mt-16">
-            <Steps
-              steps={[
-                { title: 'Onboard the client', body: 'Mandate, market, owner, fee schedule and family grouping.' },
-                { title: 'Bring activity in', body: 'Contract notes, statements, broker sync or manual entry.' },
-                { title: 'Reconcile', body: 'Compare against the demat record and resolve each difference.' },
-                { title: 'Value and report', body: 'Daily valuation feeds analytics and client reporting.' },
-              ]}
-            />
-          </div>
+          <Reveal className="max-w-3xl">
+            <h2 id="tree-title" className="text-display-lg font-bold text-balance">
+              Everyone sees their part of the book
+            </h2>
+            <p className="lede mt-5 max-w-measure">Portfolios belong to families, and families to the manager who looks after them. What each person can open follows from that.</p>
+          </Reveal>
+          <Reveal className="mt-14 lg:mt-20">
+            <BookTree />
+          </Reveal>
         </div>
       </Section>
 
-      <CtaBand title="Bring your client books into one ledger." />
+      <Section tone="paper" aria-labelledby="recon-title">
+        <div className="shell grid gap-12 lg:grid-cols-[1.25fr_1fr] lg:items-center lg:gap-20">
+          <Reveal className="order-2 lg:order-1">
+            <Reconciler />
+          </Reveal>
+          <Reveal className="order-1 lg:order-2">
+            <h2 id="recon-title" className="text-display-md font-bold text-balance">
+              Check the book against the demat statement
+            </h2>
+            <p className="lede mt-5">Upload the holdings file from the broker or depository. Orbit 360 compares it with the ledger and shows only what differs. You settle each difference with a dated entry, so the fix is on record too.</p>
+            <TextLink href="/integrations" className="mt-6">
+              Files it can read
+            </TextLink>
+          </Reveal>
+        </div>
+      </Section>
+
+      <Section tone="white" aria-labelledby="also-title">
+        <div className="shell">
+          <SectionHeader id="also-title" title="The rest of the desk" />
+          <Reveal className="mt-12 lg:mt-16">
+            <DefinitionList
+              items={[
+                { term: 'Cash', body: 'Deposits, withdrawals, dividends and settled trades all move one cash balance, so uninvested money is never a guess.' },
+                { term: 'Fees', body: 'Each portfolio has its own fee schedule. A household invoice adds up its members’ own fees and never applies a blended rate.' },
+                { term: 'Corrections', body: 'Fix the entry and the holding is worked out again. A file import can be undone from its history, unless later changes depend on it.' },
+                { term: 'Rupee and dollar books', body: 'Indian portfolios are kept in rupees and US portfolios in dollars. Combined views convert at a rate shown on the page.' },
+              ]}
+            />
+          </Reveal>
+        </div>
+      </Section>
+
+      <CtaBand title="Bring one portfolio. See its whole story." body="Pick a portfolio you know well and we’ll walk through how it looks as a ledger." />
     </>
   );
 }
