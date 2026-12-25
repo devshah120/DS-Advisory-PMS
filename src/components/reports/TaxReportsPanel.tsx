@@ -11,7 +11,7 @@ import { CapitalGainsReport, RealizedGainRow } from '@/types/reports';
 import { Client } from '@/types';
 import { useMarket } from '@/components/layout/MarketContext';
 import { Badge, Button, Card, CardHeader, EmptyState, HoldingLabel, Select, Skeleton, Tabs, useToast } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { clampZero, cn } from '@/lib/utils';
 import { isMutualFundSymbol } from '@/lib/asset-class';
 
 /**
@@ -28,7 +28,7 @@ import { isMutualFundSymbol } from '@/lib/asset-class';
 function useMoney(currency: string) {
   return useCallback(
     (n: number, dp = 2) =>
-      n.toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', {
+      clampZero(n, dp).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', {
         style: 'currency',
         currency: currency || 'USD',
         minimumFractionDigits: dp,

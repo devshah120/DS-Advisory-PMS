@@ -92,7 +92,7 @@ export function MutualFundImportModal({
 }: {
   isOpen: boolean;
   onClose: () => void;
-  clients: Client[];
+  clients: Pick<Client, 'id' | 'name' | 'market' | 'broker' | 'accountNumber'>[];
   onImported: () => void | Promise<void>;
 }) {
   const { toast } = useToast();

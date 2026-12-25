@@ -2,8 +2,9 @@
 
 import { AlertTriangle } from 'lucide-react';
 import { Card, CardHeader, Skeleton } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { clampZero, cn, formatPct } from '@/lib/utils';
 import { signedPct } from '@/lib/returnBasis';
+import { ATTRIBUTION_COLUMNS, bridgeText, tableTotal } from '@/lib/attributionView';
 import { HoldingLabel } from '@/components/ui/HoldingLabel';
 import {
   CLAMP_MARK,
@@ -39,13 +40,13 @@ const fmtDate = (iso: string) =>
 function amount(currency: string) {
   const nf = new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', { maximumFractionDigits: 0 });
   return (n: number) => {
-    const r = Math.round(n);
+    const r = Math.round(clampZero(n, 0));
     return r < 0 ? `-${nf.format(-r)}` : nf.format(r);
   };
 }
 
 const rate = (v: number | null) => (v === null ? EMPTY_CELL : signedPct(v, 2));
-const share = (v: number | null) => (v === null ? EMPTY_CELL : `${(v * 100).toFixed(2)}%`);
+const share = (v: number | null) => (v === null ? EMPTY_CELL : formatPct(v * 100));
 
 const currencyWord = (c: string) =>
   c === 'INR' ? '₹ (Indian Rupees)' : c === 'USD' ? '$ (US Dollars)' : c;
@@ -122,7 +123,7 @@ export function PerformanceMatrixCard({
                   return (
                     <td
                       key={c.key}
-                      title={!c.available ? c.reason : v === null ? c.returnReason : undefined}
+                      title={!c.available ? c.reason : v === null ? (cells[i].annual && c.xirrNote) || c.returnReason : undefined}
                       className={cn(
                         'px-3 py-2 text-right tabular-nums',
                         v === null ? 'text-ink-tertiary' : 'text-ink',
@@ -207,6 +208,14 @@ export function AttributionCard({
         {' '}· Net Gain <span className="font-semibold text-ink">{money(a.portfolioGain)}</span>
         {a.totalContribution !== null && <> ({signedPct(a.totalContribution, 2)} of capital)</>}
       </p>
+      {a.bridge && (
+        <p
+          className="mt-1 text-[12px] leading-relaxed text-ink-tertiary"
+          title="Unrealized P&L is its change over this period. Realized P&L is sale proceeds less the average cost sold."
+        >
+          {bridgeText(a.bridge, money)}
+        </p>
+      )}
       {off && (
         <p className="mt-2 flex items-start gap-2 text-[12px] leading-relaxed text-amber-600">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -217,6 +226,11 @@ export function AttributionCard({
     </Card>
   );
 }
+
+const COLUMN_NOTES: Partial<Record<(typeof ATTRIBUTION_COLUMNS)[number], string>> = {
+  'Security Return': "The holding's own money-weighted return over the time it was held.",
+  '% Contribution': "Net Gain ÷ the portfolio's time-weighted capital. Ranks as Net Gain does.",
+};
 
 function AttributionTable({
   title,
@@ -229,6 +243,7 @@ function AttributionTable({
   money: (n: number) => string;
   empty: string;
 }) {
+  const total = tableTotal(rows);
   return (
     <div className="min-w-0 overflow-x-auto rounded-lg border border-[#CBD5E1]">
       <table className="w-full border-collapse text-[13px]">
@@ -239,11 +254,15 @@ function AttributionTable({
             </th>
           </tr>
           <tr className={cn(ACCENT, 'text-ink')}>
-            <th className="px-3 py-1.5 text-left font-semibold">Holding</th>
-            <th className="px-3 py-1.5 text-right font-semibold">Avg Weight</th>
-            <th className="px-3 py-1.5 text-right font-semibold">Period Return</th>
-            <th className="px-3 py-1.5 text-right font-semibold">Net Gain</th>
-            <th className="px-3 py-1.5 text-right font-semibold">Contribution</th>
+            {ATTRIBUTION_COLUMNS.map((label, i) => (
+              <th
+                key={label}
+                title={COLUMN_NOTES[label]}
+                className={cn('px-3 py-1.5 font-semibold', i === 0 ? 'text-left' : 'text-right')}
+              >
+                {label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -276,6 +295,17 @@ function AttributionTable({
             ))
           )}
         </tbody>
+        {rows.length > 0 && (
+          <tfoot>
+            <tr className={cn(ACCENT, 'border-t border-[#CBD5E1] font-semibold text-ink')}>
+              <td className="px-3 py-2 text-left" colSpan={3}>
+                Total of {rows.length} shown
+              </td>
+              <td className="px-3 py-2 text-right tabular-nums">{money(total.gain)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{rate(total.contribution)}</td>
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

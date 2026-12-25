@@ -2,7 +2,7 @@
 
 import { formatCurrency, formatSignedCurrency, cn } from '@/lib/utils';
 import { Card, CardHeader } from '@/components/ui';
-import { returnBasis, signedPct, type ReturnFigures } from '@/lib/returnBasis';
+import { returnBasis, signedPct, xirrText, type ReturnFigures } from '@/lib/returnBasis';
 
 /**
  * The basis logic lives in lib/returnBasis so the PDF and XLSX exports bind to
@@ -39,6 +39,7 @@ export function ReturnHeadline({
 }) {
   const b = returnBasis(r);
   const value = b.portfolio;
+  const xirr = xirrText(r.annualizedReturnPct, r.xirrNote);
 
   if (value === null) {
     return (
@@ -46,9 +47,11 @@ export function ReturnHeadline({
         <p className="text-[12px] font-medium uppercase tracking-wide text-ink-tertiary">
           {b.headlineLabel}
         </p>
-        <p className="mt-2 text-[18px] font-semibold text-ink-tertiary">Not available</p>
+        <p className="mt-2 text-[18px] font-semibold text-ink-tertiary" title={b.annual ? xirr.title : undefined}>
+          {b.annual ? xirr.text : 'Not available'}
+        </p>
         <p className="mt-1 text-[12px] leading-relaxed text-ink-tertiary">
-          {unavailable ?? 'The return could not be solved for this window.'}
+          {(b.annual ? r.xirrNote : null) ?? unavailable ?? 'The return could not be solved for this window.'}
         </p>
       </div>
     );
@@ -58,8 +61,8 @@ export function ReturnHeadline({
     ? r.returnPct !== null
       ? `Cumulative: ${signedPct(r.returnPct)}`
       : null
-    : r.annualizedReturnPct !== null
-      ? `Annualized XIRR: ${signedPct(r.annualizedReturnPct)}`
+    : r.annualizedReturnPct !== null || r.xirrNote
+      ? `Annualized XIRR: ${xirr.text}`
       : null;
 
   return (
@@ -82,7 +85,10 @@ export function ReturnHeadline({
         {b.suffix && <span className="ml-1 text-[15px] font-medium">{b.suffix.trim()}</span>}
       </p>
       {secondary && (
-        <span className="mt-1.5 inline-block rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink-tertiary">
+        <span
+          title={b.annual ? undefined : xirr.title}
+          className="mt-1.5 inline-block rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink-tertiary"
+        >
           {secondary}
         </span>
       )}
@@ -108,6 +114,7 @@ export function CapitalReconciliation({
   const b = returnBasis(r);
   const gain = r.closingValue - r.openingValue - r.netFlows;
   const window = `${fmtDate(r.from)} – ${fmtDate(r.to)}`;
+  const xirr = xirrText(r.annualizedReturnPct, r.xirrNote);
 
   return (
     <Card>
@@ -146,11 +153,8 @@ export function CapitalReconciliation({
         />
         <Row
           label="Annualized Return (XIRR)"
-          value={
-            r.annualizedReturnPct !== null
-              ? `${signedPct(r.annualizedReturnPct)} p.a.`
-              : 'n/m (< 30 days)'
-          }
+          value={r.annualizedReturnPct !== null ? `${xirr.text} p.a.` : xirr.text}
+          title={xirr.title}
           tone={toneOf(r.annualizedReturnPct)}
           muted={r.annualizedReturnPct === null}
         />
@@ -180,12 +184,15 @@ export function CapitalReconciliation({
 function Row({
   label,
   value,
+  title,
   tone,
   emphasis,
   muted,
 }: {
   label: string;
   value: string;
+  /** Why the value is what it is, on hover. */
+  title?: string;
   tone?: 'pos' | 'neg';
   emphasis?: boolean;
   muted?: boolean;
@@ -202,6 +209,7 @@ function Row({
         {label}
       </span>
       <span
+        title={title}
         className={cn(
           'shrink-0 text-[13px] tabular-nums',
           emphasis && 'font-semibold',

@@ -12,8 +12,8 @@ import { assetClassOf, classValues, formatWeight, overviewAum, shareOf } from '@
 import { AssetClassSummary } from '@/components/holdings/AssetClassSummary';
 import { FlagIcon } from '@/components/ui/FlagIcon';
 import { MARKET_META } from '@/lib/market-scope';
-import { formatCompactCurrency, formatCurrency, formatSignedPct, cn } from '@/lib/utils';
-import { DashboardOverview, MarketQuote, HoldingMover, ClientMover } from '@/types';
+import { clampZero, formatCompactCurrency, formatCurrency, formatDate, formatSignedPct, cn } from '@/lib/utils';
+import { DashboardOverview, MarketQuote, HoldingMover, ClientMover, ClientYtd } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket } from '@/components/layout/MarketContext';
 import { useSession } from '@/components/layout/SessionContext';
@@ -92,6 +92,20 @@ export default function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [market, marketReady, isGlobal]);
 
+  /** Each account's YTD by client id. Undefined while loading, null when it failed. */
+  const [clientYtd, setClientYtd] = useState<Map<string, ClientYtd> | null | undefined>(undefined);
+  useEffect(() => {
+    if (!marketReady) return;
+    let mounted = true;
+    setClientYtd(undefined);
+    Promise.all((isGlobal ? (['INDIA', 'US'] as const) : [market]).map((m) => dashboardApi.clientYtd(m)))
+      .then((books) => mounted && setClientYtd(new Map(books.flat().map((r) => [r.clientId, r]))))
+      .catch(() => mounted && setClientYtd(null));
+    return () => {
+      mounted = false;
+    };
+  }, [market, marketReady, isGlobal]);
+
   /** Tier 1 allocation of both books, in the base currency (allocation.ts rules). */
   const globalClasses = useMemo(
     () =>
@@ -143,6 +157,7 @@ export default function DashboardPage() {
                 label="Total AUM"
                 value={overviewAum(overview)}
                 format={(n) => formatCompactCurrency(n, currency)}
+                title={formatCurrency(overviewAum(overview), currency)}
                 icon={<Landmark className="h-4 w-4" />}
                 accent="brand"
                 sublabel="Holdings + cash"
@@ -152,6 +167,7 @@ export default function DashboardPage() {
                 label="Deployable Cash"
                 value={overview.totalCash}
                 format={(n) => formatCompactCurrency(n, currency)}
+                title={formatCurrency(overview.totalCash, currency)}
                 icon={<PiggyBank className="h-4 w-4" />}
                 accent="neutral"
                 sublabel={
@@ -275,6 +291,7 @@ export default function DashboardPage() {
                   <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-tertiary">Your Portfolio</p>
                   <ClientMoversTable
                     rows={overview?.clientMovers}
+                    ytd={clientYtd}
                     loading={overviewLoading}
                     currency={currency}
                   />
@@ -293,10 +310,11 @@ export default function DashboardPage() {
 
           {!isClientLogin && (
             <Card className="flex flex-col">
-              <CardHeader title="Client Day Change" subtitle="Each client's portfolio, today vs. prior close" />
+              <CardHeader title="Client Day Change" subtitle="Each client's portfolio, today vs. prior close and year-to-date" />
               <div className="mt-4">
                 <ClientMoversTable
                   rows={overview?.clientMovers}
+                  ytd={clientYtd}
                   loading={overviewLoading}
                   currency={currency}
                 />
@@ -433,7 +451,7 @@ function MoverCard({
                 <p className="max-w-[220px] truncate text-xs text-ink-tertiary">{row.company}</p>
               </div>
               <div className="text-right">
-                <p className={cn('text-sm font-semibold tabular-nums', row.changePercent >= 0 ? 'text-success' : 'text-danger')}>
+                <p className={cn('text-sm font-semibold tabular-nums', clampZero(row.changePercent) >= 0 ? 'text-success' : 'text-danger')}>
                   {formatSignedPct(row.changePercent)}
                 </p>
                 <p className="text-xs text-ink-tertiary tabular-nums">
@@ -493,10 +511,12 @@ function QuoteTable({ quotes, loading }: { quotes: MarketQuote[]; loading: boole
 
 function ClientMoversTable({
   rows,
+  ytd,
   loading,
   currency,
 }: {
   rows?: ClientMover[];
+  ytd: ReadonlyMap<string, ClientYtd> | null | undefined;
   loading: boolean;
   currency: string;
 }) {
@@ -512,14 +532,19 @@ function ClientMoversTable({
   if (!rows || rows.length === 0) {
     return <p className="py-4 text-sm text-ink-tertiary">No data available</p>;
   }
+  // The Indian book's year is the financial year, from 1 April; both books
+  // together have no one name for it.
+  const labels = new Set(rows.map((r) => ytd?.get(r.clientId)?.label).filter(Boolean));
+  const yearLabel = labels.size === 1 ? [...labels][0] : 'YTD';
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[280px] text-sm">
+      <table className="w-full min-w-[340px] text-sm">
         <thead>
           <tr className="text-left text-xs font-medium text-ink-secondary">
             <th className="pb-2">Client</th>
-            <th className="pb-2 text-right">Value</th>
+            <th className="pb-2 text-right" title="Invested market value, without cash">Value</th>
             <th className="pb-2 text-right">Day</th>
+            <th className="pb-2 text-right">{yearLabel}</th>
           </tr>
         </thead>
         <tbody>
@@ -535,6 +560,13 @@ function ClientMoversTable({
                 {formatCurrency(r.marketValue, currency)}
               </td>
               <ChangeCell value={r.changePercent} />
+              {ytd === undefined ? (
+                <td className="py-2.5 pl-3">
+                  <Skeleton className="ml-auto h-4 w-12" />
+                </td>
+              ) : (
+                <YtdCell ytd={ytd?.get(r.clientId)} />
+              )}
             </tr>
           ))}
         </tbody>
@@ -543,13 +575,38 @@ function ClientMoversTable({
   );
 }
 
-function ChangeCell({ value }: { value: number | null }) {
+/** An account's year, starred when it is measured from the baseline rather than the year's first day. */
+function YtdCell({ ytd }: { ytd?: ClientYtd }) {
+  if (!ytd || ytd.returnPct === null) {
+    return <ChangeCell value={null} title={ytd?.reason ?? 'Could not be loaded'} />;
+  }
+  const from = ytd.from ? formatDate(ytd.from) : null;
+  return (
+    <ChangeCell
+      value={ytd.returnPct * 100}
+      mark={ytd.clampedToInception ? '*' : undefined}
+      title={
+        ytd.clampedToInception
+          ? `Since inception: measured from ${from}, where this account's record starts, not from the start of the year`
+          : from
+            ? `Measured from ${from}`
+            : undefined
+      }
+    />
+  );
+}
+
+function ChangeCell({ value, title, mark }: { value: number | null; title?: string; mark?: string }) {
   if (value == null) {
-    return <td className="py-2.5 text-right text-ink-tertiary">—</td>;
+    return <td className="py-2.5 text-right text-ink-tertiary" title={title}>—</td>;
   }
   return (
-    <td className={cn('py-2.5 text-right font-semibold tabular-nums', value >= 0 ? 'text-success' : 'text-danger')}>
+    <td
+      title={title}
+      className={cn('py-2.5 text-right font-semibold tabular-nums', clampZero(value) >= 0 ? 'text-success' : 'text-danger')}
+    >
       {formatSignedPct(value)}
+      {mark}
     </td>
   );
 }

@@ -23,6 +23,12 @@ export interface ClientFeeRow {
    */
   portfolioValue: number;
   /**
+   * Capital billed on the average day: each part of the book weighted by the
+   * days it was charged for. The fee is this × annual rate ÷ 4 × days billed ÷
+   * days in quarter (lib/feeFormula.ts). Null when no day was billed.
+   */
+  averageDailyAum?: number | null;
+  /**
    * The book at quarter start. Null on rows frozen before proration shipped.
    *
    * Optional because an API deployed before segmented proration omits the
@@ -120,6 +126,8 @@ export interface FamilyFeeInvoice {
     memberCount: number;
     billedCount: number;
     portfolioValue: number;
+    /** The members' own averages, summed. */
+    averageDailyAum?: number;
     feeAmount: number;
     /**
      * Back-solved from what was billed, against the value-weighted proration.

@@ -1,4 +1,5 @@
 import { apiClient } from './api';
+import type { XirrGap } from './returnBasis';
 import type { PeriodOption, PerformancePeriod } from './portfolio-history.api';
 import { AssetScope, scopeParams } from './asset-class';
 
@@ -28,6 +29,9 @@ export interface FamilyMemberPerformance {
   returnPct: number | null;
   /** The same rate per annum; null under 30 invested days. */
   annualizedReturnPct: number | null;
+  /** Why `annualizedReturnPct` is null: under 30 days of history, or an incomplete ledger. */
+  xirrNote?: string | null;
+  xirrGap?: XirrGap | null;
   returnReason?: string;
   /** Value change over the window, net of that account's own flows. Sums to the household's. */
   gain: number;
@@ -63,6 +67,11 @@ export interface FamilyPeriodReturn {
   /** THE headline: money-weighted (XIRR) return for the household. */
   returnPct: number | null;
   annualizedReturnPct: number | null;
+  /** Why `annualizedReturnPct` is null: under 30 days of history, or an incomplete ledger. */
+  xirrNote?: string | null;
+  xirrGap?: XirrGap | null;
+  /** The day the first of its accounts was funded. */
+  fundedOn?: string | null;
   returnReason?: string;
   /** Reconciliation line only — counts deposits as return. */
   simpleReturnPct: number | null;

@@ -24,6 +24,7 @@
  */
 
 import { isMutualFundSymbol } from './asset-class';
+import { formatPct } from './utils';
 
 export type AssetClass = 'EQUITY' | 'FIXED_INCOME' | 'COMMODITIES' | 'CASH';
 
@@ -213,7 +214,7 @@ export const ALLOCATION_BASIS_STORAGE_KEY = 'atlas:allocation-basis';
 export function formatWeight(pct: number): string {
   if (!Number.isFinite(pct)) return '—';
   if (pct > 0 && pct < 0.005) return '<0.01%';
-  return `${pct.toFixed(2)}%`;
+  return formatPct(pct);
 }
 
 /**

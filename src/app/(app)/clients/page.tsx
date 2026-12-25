@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Users, Wallet, PiggyBank, Plus, Trash2, Pencil } from 'lucide-react';
+import { Users, Wallet, PiggyBank, TrendingUp, Plus, Trash2, Pencil } from 'lucide-react';
 import { clientsApi } from '@/lib/clients.api';
+import { portfolioSummaryApi, type PortfolioSummary } from '@/lib/portfolio-summary.api';
+import { aumWeightedXirr, weightedXirrNote } from '@/lib/aumWeighted';
 import {
+  clampZero,
   formatCurrency,
   formatCompactCurrency,
   formatSignedPct,
@@ -19,6 +22,7 @@ import {
   Badge,
   Button,
   DataTable,
+  Skeleton,
   exportToCsv,
   useToast,
   type Column,
@@ -48,6 +52,8 @@ export default function ClientsPage() {
   const currency = meta.currency;
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
+  /** The book's totals, from the source the Dashboard and Holdings read. Undefined while loading. */
+  const [summary, setSummary] = useState<PortfolioSummary | null | undefined>(undefined);
 
   usePageHeading(
     {
@@ -61,25 +67,42 @@ export default function ClientsPage() {
     }
   );
 
+  // Only the latest request may write: a slow answer for the book just left
+  // must not land on the one now showing.
+  const summaryRequest = useRef(0);
+  const loadSummary = useCallback(async () => {
+    const request = ++summaryRequest.current;
+    const next = await portfolioSummaryApi.get(market).catch(() => null);
+    if (request === summaryRequest.current) setSummary(next);
+  }, [market]);
+
   useEffect(() => {
     if (!marketReady) return;
+    let stale = false;
+    setSummary(undefined);
+    void loadSummary();
     (async () => {
       setLoading(true);
       try {
-        // Only the selected book's mandates — the AUM and cash tiles below sum
-        // these rows, and summing two currencies would be meaningless.
-        setClients(await clientsApi.list({ limit: 100, market }));
+        // Only the selected book's mandates: averaging two currencies' returns
+        // by their assets would be meaningless.
+        const rows = await clientsApi.list({ limit: 100, market });
+        if (!stale) setClients(rows);
       } catch {
-        toast({ tone: 'error', title: 'Failed to load clients' });
+        if (!stale) toast({ tone: 'error', title: 'Failed to load clients' });
       } finally {
-        setLoading(false);
+        if (!stale) setLoading(false);
       }
     })();
+    return () => {
+      stale = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [market, marketReady]);
 
-  const totalAum = clients.reduce((s, c) => s + c.portfolioValue, 0);
-  const totalCash = clients.reduce((s, c) => s + c.cashBalance, 0);
+  const weighted = aumWeightedXirr(clients);
+  const money = (v: number | undefined) => (v === undefined ? '—' : formatCompactCurrency(v, currency));
+  const exact = (v: number | undefined) => (v === undefined ? 'Could not be loaded' : formatCurrency(v, currency));
 
   const handleDelete = async (client: Client) => {
     // A delete is a hard cascade (holdings, ledger, valuations, the client's
@@ -95,6 +118,7 @@ export default function ClientsPage() {
     try {
       await clientsApi.remove(client.id);
       toast({ tone: 'success', title: `${client.name} removed` });
+      void loadSummary();
     } catch {
       setClients(snapshot); // roll back the optimistic removal
       toast({ tone: 'error', title: 'Failed to remove client' });
@@ -172,13 +196,21 @@ export default function ClientsPage() {
     {
       key: 'xirr',
       header: 'XIRR',
-      accessor: (r) => r.xirr,
+      accessor: (r) => r.xirr ?? 'n/a',
       align: 'right',
-      render: (r) => (
-        <span className={cn('font-semibold tabular-nums', r.xirr >= 0 ? 'text-success' : 'text-danger')}>
-          {formatSignedPct(r.xirr)}
-        </span>
-      ),
+      render: (r) =>
+        r.xirr !== null ? (
+          <span className={cn('font-semibold tabular-nums', clampZero(r.xirr) >= 0 ? 'text-success' : 'text-danger')}>
+            {formatSignedPct(r.xirr)}
+          </span>
+        ) : (
+          <span title={r.xirrNote ?? undefined} className="cursor-help tabular-nums">
+            <span className="font-semibold text-ink-tertiary">n/a</span>
+            {r.simpleReturn != null && (
+              <span className="block whitespace-nowrap text-xs text-ink-secondary">{formatSignedPct(r.simpleReturn)} simple</span>
+            )}
+          </span>
+        ),
     },
     {
       key: 'status',
@@ -230,10 +262,29 @@ export default function ClientsPage() {
     <>
       <div className="space-y-6">
         {/* Summary */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <SummaryTile icon={<Users className="h-4 w-4" />} label="Total Clients" value={String(clients.length)} />
-          <SummaryTile icon={<Wallet className="h-4 w-4" />} label="Total AUM" value={formatCompactCurrency(totalAum, currency)} />
-          <SummaryTile icon={<PiggyBank className="h-4 w-4" />} label="Total Cash" value={formatCompactCurrency(totalCash, currency)} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <SummaryTile icon={<Users className="h-4 w-4" />} label="Total Clients" value={String(clients.length)} loading={loading} />
+          <SummaryTile
+            icon={<Wallet className="h-4 w-4" />}
+            label="Total AUM"
+            value={money(summary?.totalAum)}
+            title={exact(summary?.totalAum)}
+            loading={summary === undefined}
+          />
+          <SummaryTile
+            icon={<PiggyBank className="h-4 w-4" />}
+            label="Total Cash"
+            value={money(summary?.cash)}
+            title={exact(summary?.cash)}
+            loading={summary === undefined}
+          />
+          <SummaryTile
+            icon={<TrendingUp className="h-4 w-4" />}
+            label="AUM-Weighted XIRR"
+            value={weighted.percent === null ? 'n/a' : formatSignedPct(weighted.percent)}
+            title={weightedXirrNote(weighted)}
+            loading={loading}
+          />
         </div>
 
         <DataTable
@@ -259,20 +310,28 @@ function SummaryTile({
   icon,
   label,
   value,
+  title,
+  loading,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
+  title?: string;
+  loading?: boolean;
 }) {
   return (
-    <Card padding="md" hover>
+    <Card padding="md" hover title={loading ? undefined : title}>
       <div className="flex items-center gap-3">
         <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-surface-3 text-ink-secondary">
           {icon}
         </span>
         <div className="min-w-0">
           <p className="text-xs font-medium text-ink-secondary">{label}</p>
-          <p className="value-display text-lg font-semibold text-ink">{value}</p>
+          {loading ? (
+            <Skeleton className="mt-1 h-5 w-24" />
+          ) : (
+            <p className="value-display text-lg font-semibold text-ink">{value}</p>
+          )}
         </div>
       </div>
     </Card>

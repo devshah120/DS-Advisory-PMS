@@ -7,7 +7,7 @@ import {
   FamilyPeriodReturn,
 } from '@/lib/family-performance.api';
 import { PeriodOption } from '@/lib/portfolio-history.api';
-import { formatCurrency, formatSignedCurrency, cn } from '@/lib/utils';
+import { formatCurrency, formatPct, formatSignedCurrency, cn } from '@/lib/utils';
 import { useCurrency, useMarket } from '@/components/layout/MarketContext';
 import { Button, Card, CardHeader, Input, Select, Skeleton, useToast } from '@/components/ui';
 import {
@@ -29,7 +29,7 @@ import {
 } from '@/lib/custom-range';
 import { useAssetScope } from '@/components/layout/AssetScopeContext';
 
-const pct = (v: number, dp = 1) => `${(v * 100).toFixed(dp)}%`;
+const pct = (v: number, dp = 1) => formatPct(v * 100, dp);
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', {
@@ -554,9 +554,9 @@ function MemberBreakdown({ r }: { r: FamilyPeriodReturn }) {
                   </td>
                   <td
                     className={cn(td, 'font-semibold', signTone(ret))}
-                    title={ret === null ? m.returnReason : undefined}
+                    title={ret === null ? (annual && m.xirrNote) || m.returnReason : undefined}
                   >
-                    {ret !== null ? signedPct(ret) : annual && m.returnPct !== null ? 'n/m' : '—'}
+                    {ret !== null ? signedPct(ret) : annual && m.xirrNote ? 'n/a' : '—'}
                   </td>
                 </tr>
               );

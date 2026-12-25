@@ -46,6 +46,8 @@ import {
   type Line,
 } from './performanceExport';
 import { returnBasis, signedPct } from './returnBasis';
+import { formatPct } from './utils';
+import { ATTRIBUTION_COLUMNS, bridgeText, tableTotal } from './attributionView';
 import { isMutualFundSymbol } from './asset-class';
 import { equityCurveImage } from './equityCurveChart';
 import { CHART_NAVY, CHART_SLATE } from './chartTheme';
@@ -77,7 +79,7 @@ type Money = (n: number) => string;
 /** Signed, two decimals, everywhere a rate is printed. */
 const rateText = (v: number) => signedPct(v, 2);
 /** Unsigned two decimals, for weights and other shares. */
-const shareText = (v: number) => `${(v * 100).toFixed(2)}%`;
+const shareText = (v: number) => formatPct(v * 100);
 
 /** Shared table styling: Perpetua, ink text, 0.5pt slate rules. */
 const TABLE_STYLES = {
@@ -438,7 +440,7 @@ function drawMatrix(doc: jsPDF, m: PerformanceMatrix, y: number): number {
  */
 function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: number): number {
   // A row carries the name, possibly wrapped, and the ticker beneath it.
-  const tableH = 16 * 2 + 26 * Math.max(1, a.top.length, a.bottom.length) + 30;
+  const tableH = 16 * 3 + 26 * Math.max(1, a.top.length, a.bottom.length) + 42;
   let top = y + SECTION_GAP;
   if (top + tableH > PAGE_H - FOOTER_CLEARANCE) {
     doc.addPage();
@@ -447,17 +449,17 @@ function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: nu
 
   const ret = (v: number | null) => (v === null ? EMPTY_CELL : rateText(v));
   const weight = (v: number | null) => (v === null ? EMPTY_CELL : shareText(v));
-  const columns = ['Holding', 'Avg Weight', 'Period Return', 'Net Gain', 'Contribution'];
   const pad = { top: 3.5, bottom: 3.5, left: 4, right: 4 };
 
   const side = (title: string, rows: SecurityAttributionRow[], x: number, empty: string) => {
+    const total = tableTotal(rows);
     autoTable(doc, {
       startY: top,
       margin: { left: x, right: PAGE_W - x - COL_W, bottom: FOOTER_CLEARANCE },
       tableWidth: COL_W,
       theme: 'plain',
       pageBreak: 'avoid',
-      head: detailHead(title, columns, 1),
+      head: detailHead(title, [...ATTRIBUTION_COLUMNS], 1),
       body: rows.length
         ? rows.map((r) => [
             holdingCell(r.symbol, r.name, pad, { suffix: r.status === 'sold' ? '(sold)' : undefined }),
@@ -467,6 +469,10 @@ function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: nu
             ret(r.contribution),
           ])
         : [[{ content: empty, colSpan: 5, styles: { halign: 'center' as const, textColor: MUTED } }]],
+      foot: rows.length
+        ? [[{ content: `Total of ${rows.length} shown`, colSpan: 3 }, money(total.gain), ret(total.contribution)]]
+        : undefined,
+      footStyles: { fillColor: LIGHT_NAVY, textColor: INK, fontStyle: 'bold', fontSize: 8, halign: 'right' },
       styles: { ...TABLE_STYLES, fontSize: 8, cellPadding: pad },
       headStyles: { fontSize: 8 },
       didDrawCell: drawHoldingCode,
@@ -495,6 +501,10 @@ function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: nu
   doc.setFontSize(8.5);
   doc.setTextColor(...MUTED);
   doc.text(parts.join('   ·   '), MARGIN, cursor);
+  if (a.bridge) {
+    cursor += 12;
+    doc.text(bridgeText(a.bridge, money), MARGIN, cursor);
+  }
   cursor += 4;
   return cursor;
 }

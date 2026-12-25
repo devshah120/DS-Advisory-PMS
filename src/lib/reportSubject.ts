@@ -1,11 +1,12 @@
 import { apiClient } from './api';
-import { clientsApi } from './clients.api';
+import { clientsApi, type RosterClient } from './clients.api';
 import { familiesApi } from './families.api';
-import type { Client, Family, FamilyAggregate, Holding } from '@/types';
+import type { Family, FamilyAggregate, Holding } from '@/types';
 import { ASSET_SCOPE_LABEL, inAssetScope, type AssetScope } from './asset-class';
 import type { Market } from './market-scope';
 import type { RiskPosition } from './riskReportPdf';
 import { assetClassOf } from './allocation';
+import { within } from './within';
 
 /**
  * Loading the subject of a report — one mandate, or one household.
@@ -85,21 +86,41 @@ export function decodeSubject(value: SubjectValue): { kind: SubjectKind; id: str
   return { kind, id };
 }
 
+export interface SubjectOptions {
+  options: SubjectOption[];
+  /** The households could not be read, so only the individual accounts are listed. */
+  householdsMissing: boolean;
+}
+
+/** How long a picker may stay on "Loading…" before it says so and offers to try again. */
+const PICKER_WAIT_MS = 20_000;
+
 /**
- * The subjects a report can be run for, in one book.
+ * The subjects a report can be run for, in one book. Rejects when the accounts
+ * cannot be read, or are not answered in time; a failure to load families
+ * degrades to mandates alone, the individual statement being the report's
+ * primary job.
  *
+ * Read from the unpriced roster. The priced client list works out every
+ * account's value and XIRR first, and the picker sat on "Loading…" until it had.
+ */
+export async function loadSubjectOptions(market: Market): Promise<SubjectOptions> {
+  const [clients, families] = await Promise.all([
+    within(PICKER_WAIT_MS, clientsApi.roster(market)),
+    within(PICKER_WAIT_MS, familiesApi.list(market)).catch(() => null),
+  ]);
+  return { options: subjectOptions(families ?? [], clients), householdsMissing: families === null };
+}
+
+/**
  * Households are listed first: a firm that has grouped accounts into a family
  * almost always reports at that level, and burying the household under thirty
- * individual mandates makes the common case the hard one. A failure to load
- * families degrades to mandates alone rather than failing the picker — the
- * individual statement is the report's primary job.
+ * individual mandates makes the common case the hard one.
  */
-export async function loadSubjectOptions(market: Market): Promise<SubjectOption[]> {
-  const [clients, families] = await Promise.all([
-    clientsApi.list({ limit: 500, market }),
-    familiesApi.list(market).catch(() => [] as Family[]),
-  ]);
-
+export function subjectOptions(
+  families: readonly Pick<Family, 'id' | 'name' | 'memberCount'>[],
+  clients: readonly Pick<RosterClient, 'id' | 'name'>[],
+): SubjectOption[] {
   const familyOptions: SubjectOption[] = families.map((f) => ({
     value: encodeSubject('family', f.id),
     kind: 'family',
@@ -108,7 +129,7 @@ export async function loadSubjectOptions(market: Market): Promise<SubjectOption[
     memberCount: f.memberCount,
   }));
 
-  const clientOptions: SubjectOption[] = clients.map((c: Client) => ({
+  const clientOptions: SubjectOption[] = clients.map((c) => ({
     value: encodeSubject('client', c.id),
     kind: 'client',
     id: c.id,

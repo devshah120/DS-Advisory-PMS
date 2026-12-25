@@ -115,8 +115,17 @@ export interface Client {
   currency: string;
   status: ClientStatus;
   cashBalance: number;
+  /** Holdings at live prices + cash. */
   portfolioValue: number;
-  xirr: number;
+  /** Holdings at live prices alone. */
+  investedValue?: number;
+  /** XIRR p.a. in percent, or null when `xirrNote` says why it is withheld. */
+  xirr: number | null;
+  xirrNote?: string | null;
+  /** The return over the funded span itself, in percent, not annualized. */
+  simpleReturn?: number | null;
+  /** The day the account was first funded, on or after the 30 June 2026 baseline. */
+  fundedOn?: string | null;
   /** Annual management fee, as a percent (e.g. 2 for 2%). Billed quarterly at feeRatePercent / 4. */
   feeRatePercent: number;
   /** The mandate's actual start date — used to prorate the first billing quarter. */
@@ -756,11 +765,26 @@ export interface DashboardOverview {
 export interface ClientMover {
   clientId: string;
   clientName: string;
+  /** Invested market value: the account's securities, without its cash. */
   marketValue: number;
   changePercent: number;
   /** Global view only: the account's book. marketValue is then in the base currency. */
   market?: Market;
   currency?: string;
+}
+
+/** One account's return since its book's year opened. */
+export interface ClientYtd {
+  clientId: string;
+  /** "YTD" on the US book, "FYTD" on the Indian one. */
+  label: string;
+  /** Period return as a fraction, or null when `reason` says why. */
+  returnPct: number | null;
+  /** The date it is measured from. */
+  from: string | null;
+  /** Measured from the 30 June 2026 baseline, because the year opened before it. */
+  clampedToInception: boolean;
+  reason?: string;
 }
 
 export interface TopHolding {

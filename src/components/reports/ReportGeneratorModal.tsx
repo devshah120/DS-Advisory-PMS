@@ -1,12 +1,17 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Download, FileWarning, Info, Sparkles } from 'lucide-react';
+import { AlertTriangle, Download, FileWarning, Info, RefreshCw, Sparkles } from 'lucide-react';
 import { useMarket } from '@/components/layout/MarketContext';
 import { useSession } from '@/components/layout/SessionContext';
 import { AssetScopeSelect, useAssetScope } from '@/components/layout/AssetScopeContext';
-import { Badge, Button, EmptyState, HoldingLabel, Modal, Select, Skeleton, Textarea, useToast } from '@/components/ui';
-import { cn } from '@/lib/utils';
+import { Badge, Button, EmptyState, HoldingLabel, Input, Modal, Select, Skeleton, Textarea, useToast } from '@/components/ui';
+import { clampZero, cn } from '@/lib/utils';
+import { signedPct } from '@/lib/returnBasis';
+import { parseApiError } from '@/lib/clients.api';
+import { isUsableRange, rangeHint, todayIso } from '@/lib/custom-range';
+import { defaultReviewPeriod, reviewPeriods } from '@/lib/reviewPeriods';
+import { within } from '@/lib/within';
 import { formatWeight } from '@/lib/allocation';
 import {
   decodeSubject,
@@ -87,12 +92,35 @@ const REPORTS: Record<ReportId, ReportSpec> = {
 function useMoney(currency: string) {
   return useMemo(
     () => (n: number) =>
-      n.toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', {
+      clampZero(n, 0).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', {
         style: 'currency',
         currency: currency || 'USD',
         maximumFractionDigits: 0,
       }),
     [currency],
+  );
+}
+
+/** Long enough for a book whose prices have to be fetched, short of forever. */
+const PORTFOLIO_WAIT_MS = 60_000;
+
+/** The server's own words when it gave any, else what the browser saw. */
+function failureText(err: unknown): string {
+  return err instanceof Error && !('isAxiosError' in err) ? err.message : parseApiError(err).message;
+}
+
+/** Something this dialog could not load: what, why, and a way to try again. */
+function LoadFailure({ title, detail, onRetry }: { title: string; detail: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[10px] border border-warning/30 bg-warning-soft p-3">
+      <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+      <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-ink-secondary">
+        <span className="font-semibold text-ink">{title}</span> {detail}
+      </p>
+      <Button variant="outline" size="sm" leftIcon={<RefreshCw className="h-3.5 w-3.5" />} onClick={onRetry}>
+        Retry
+      </Button>
+    </div>
   );
 }
 
@@ -113,6 +141,9 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'da
     </div>
   );
 }
+
+/** Below zero as printed, so -0.001% is not coloured as a loss. */
+const isLoss = (v: number | null | undefined) => v != null && clampZero(v, 4) < 0;
 
 /** One read-only commentary paragraph in the AI preview — spec §103. */
 function CommentarySection({ title, text }: { title: string; text?: string | null }) {
@@ -172,15 +203,36 @@ export function ReportGeneratorModal({
   const canApprove = can('approvals');
   const isClientLogin = role === 'viewer';
 
+  /** Null while the subjects are loading, or when `optionsError` says they could not be. */
   const [options, setOptions] = useState<SubjectOption[] | null>(null);
+  const [optionsError, setOptionsError] = useState<string | null>(null);
+  const [householdsMissing, setHouseholdsMissing] = useState(false);
+  const [optionsKey, setOptionsKey] = useState(0);
   const [subjectValue, setSubjectValue] = useState<SubjectValue>('');
   const [bookData, setData] = useState<SubjectData | null>(null);
+  const [dataError, setDataError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const [periods, setPeriods] = useState<PeriodOption[]>([]);
-  const [period, setPeriod] = useState('');
+  /** The subject's own periods; null until they arrive, or if they never do. */
+  const [ownPeriods, setOwnPeriods] = useState<PeriodOption[] | null>(null);
+  const [periodsFailed, setPeriodsFailed] = useState(false);
+  const [periodsKey, setPeriodsKey] = useState(0);
+  /** What the user picked. Until they do, the period is the default for the subject. */
+  const [pickedPeriod, setPickedPeriod] = useState<string | null>(null);
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState(todayIso);
   const [periodReturn, setPeriodReturn] = useState<PeriodReturn | null>(null);
   const [periodLoading, setPeriodLoading] = useState(false);
+  const [returnError, setReturnError] = useState<string | null>(null);
+  const [returnKey, setReturnKey] = useState(0);
+
+  const periods = useMemo(() => reviewPeriods(market, ownPeriods), [market, ownPeriods]);
+  const period = pickedPeriod ?? defaultReviewPeriod(market, ownPeriods);
+  const inceptionIso = periods[0].inceptionIso;
+  const isCustom = period === 'CUSTOM';
+  /** A window that can be measured: any named one, or a custom range once both ends are in. */
+  const periodReady = !isCustom || isUsableRange(customFrom, customTo, inceptionIso);
+  const customHint = isCustom ? rangeHint(customFrom, customTo, inceptionIso) : null;
 
   const [generating, setGenerating] = useState(false);
   /** Bumped after a security is edited from the pre-export check, to reload the subject. */
@@ -211,24 +263,24 @@ export function ReportGeneratorModal({
     if (!isOpen || !marketReady) return;
     let live = true;
     setOptions(null);
+    setOptionsError(null);
+    setHouseholdsMissing(false);
     loadSubjectOptions(market)
-      .then((rows) => {
+      .then(({ options: rows, householdsMissing: missing }) => {
         if (!live) return;
         setOptions(rows);
+        setHouseholdsMissing(missing);
         // Open on the first subject so the dialog shows a real report rather
         // than an empty frame the user has to populate before seeing anything.
         setSubjectValue(rows.length ? rows[0].value : '');
       })
-      .catch(() => {
-        if (!live) return;
-        setOptions([]);
-        toast({ tone: 'error', title: 'Could not load clients' });
+      .catch((err) => {
+        if (live) setOptionsError(failureText(err));
       });
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, market, marketReady]);
+  }, [isOpen, market, marketReady, optionsKey]);
 
   // The selected subject's positions.
   useEffect(() => {
@@ -239,18 +291,18 @@ export function ReportGeneratorModal({
     }
     let live = true;
     setLoading(true);
-    loadSubject(subject, market)
+    setDataError(null);
+    within(PORTFOLIO_WAIT_MS, loadSubject(subject, market))
       .then((d) => live && setData(d))
-      .catch(() => {
+      .catch((err) => {
         if (!live) return;
         setData(null);
-        toast({ tone: 'error', title: 'Could not load the portfolio' });
+        setDataError(failureText(err));
       })
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subjectValue, market, reloadKey]);
 
   const hygiene = useExportHygiene({
@@ -259,82 +311,66 @@ export function ReportGeneratorModal({
   });
 
   /**
-   * The period options, for the review pack only.
-   *
-   * Fetched per subject because the windows are generated from that subject's
-   * own market calendar — an Indian mandate is offered fiscal quarters (Q2 FY27)
-   * and a US one calendar quarters, and offering the wrong set would label the
-   * pack with a period the client's statements never use.
+   * The subject's own periods, for the review pack only: its older quarters,
+   * closed years and inception date, on its own market's calendar. The standard
+   * periods are offered with or without them (see reviewPeriods).
    */
   useEffect(() => {
     const subject = subjectValue ? decodeSubject(subjectValue) : null;
-    if (!spec?.needsPeriod || !subject) {
-      setPeriods([]);
-      setPeriod('');
-      return;
-    }
+    setOwnPeriods(null);
+    setPeriodsFailed(false);
+    if (!spec?.needsPeriod || !subject) return;
     let live = true;
     const fetcher =
       subject.kind === 'family'
         ? familyPerformanceApi.periods(subject.id)
         : portfolioHistoryApi.periods(subject.id);
 
-    fetcher
-      .then((rows) => {
-        if (!live) return;
-        setPeriods(rows);
-        // Default to the first quarter offered, falling back to whatever the
-        // server lists first — this is a QUARTERLY pack, so a quarter is the
-        // right default even though the API leads with QTD/FYTD.
-        const quarter = rows.find((r) => r.group === 'Quarters');
-        setPeriod(quarter?.code ?? rows[0]?.code ?? '');
-      })
-      .catch(() => {
-        if (!live) return;
-        setPeriods([]);
-        setPeriod('');
-      });
+    within(PORTFOLIO_WAIT_MS, fetcher)
+      .then((rows) => live && setOwnPeriods(rows))
+      .catch(() => live && setPeriodsFailed(true));
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subjectValue, spec?.needsPeriod]);
+  }, [subjectValue, spec?.needsPeriod, periodsKey]);
 
   // The selected period's return.
   useEffect(() => {
     const subject = subjectValue ? decodeSubject(subjectValue) : null;
-    if (!spec?.needsPeriod || !subject || !period) {
-      setPeriodReturn(null);
-      return;
-    }
+    // Never the last window's figures under this one's name.
+    setPeriodReturn(null);
+    setReturnError(null);
+    setPeriodLoading(false);
+    if (!spec?.needsPeriod || !subject || !periodReady) return;
     let live = true;
     setPeriodLoading(true);
-    const fetcher =
-      subject.kind === 'family'
-        ? familyPerformanceApi.periodReturn(subject.id, period as any)
-        : portfolioHistoryApi.periodReturn(subject.id, period as any);
+    const api = subject.kind === 'family' ? familyPerformanceApi : portfolioHistoryApi;
+    const fetcher: Promise<unknown> = isCustom
+      ? api.customReturn(subject.id, new Date(customFrom), new Date(customTo))
+      : api.periodReturn(subject.id, period);
 
-    fetcher
-      .then((pr) => live && setPeriodReturn(pr as unknown as PeriodReturn))
-      .catch(() => {
-        if (!live) return;
-        // A missing return is not a failed dialog: the pack still prints, and
-        // says the return was unavailable rather than inventing one.
-        setPeriodReturn(null);
-      })
+    within(PORTFOLIO_WAIT_MS, fetcher)
+      .then((pr) => live && setPeriodReturn(pr as PeriodReturn))
+      // A missing return is not a failed dialog: the pack still prints, and
+      // says the return was unavailable rather than inventing one.
+      .catch((err) => live && setReturnError(failureText(err)))
       .finally(() => live && setPeriodLoading(false));
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subjectValue, period, spec?.needsPeriod]);
+  }, [subjectValue, period, isCustom, periodReady, customFrom, customTo, spec?.needsPeriod, returnKey]);
 
   // A subject chosen in one book must not survive a switch to the other — its
   // report would be denominated in the wrong currency.
   useEffect(() => {
     setSubjectValue('');
     setData(null);
+    setDataError(null);
   }, [market]);
+
+  // Each subject opens on its own default window: a quarter one account can
+  // measure may be older than the next one.
+  useEffect(() => setPickedPeriod(null), [subjectValue]);
 
   // Commentary is per-report-run, not per-subject: carrying one client's
   // paragraph over to the next client's pack is the worst possible bug here.
@@ -342,7 +378,7 @@ export function ReportGeneratorModal({
     setPack(null);
     setStage('idle');
     setEditingCommentary(false);
-  }, [subjectValue, reportId, period]);
+  }, [subjectValue, reportId, period, customFrom, customTo]);
 
   /**
    * Runs the Automated Review Pack workflow — spec §66/§73. The progress
@@ -352,7 +388,7 @@ export function ReportGeneratorModal({
    */
   const handleGenerateCommentary = async () => {
     const decoded = subjectValue ? decodeSubject(subjectValue) : null;
-    if (!decoded || !period) return;
+    if (!decoded || !periodReady) return;
 
     setAiBusy(true);
     setStage('analyzing');
@@ -362,11 +398,12 @@ export function ReportGeneratorModal({
       await new Promise((r) => setTimeout(r, 250));
       setStage('writing');
 
-      const result = await reviewPackApi.generate(decoded.kind, decoded.id, period);
+      const range = isCustom ? { from: customFrom, to: customTo } : undefined;
+      const result = await reviewPackApi.generate(decoded.kind, decoded.id, period, range);
       setPack(result);
       setStage('ready');
-    } catch {
-      toast({ tone: 'error', title: 'Could not generate commentary' });
+    } catch (err) {
+      toast({ tone: 'error', title: 'Could not generate commentary', description: failureText(err) });
       setStage('idle');
     } finally {
       setAiBusy(false);
@@ -426,7 +463,7 @@ export function ReportGeneratorModal({
     try {
       const approved = await reviewPackApi.approve(pack.id);
       setPack(approved);
-      await reviewPackApi.downloadPdf(approved.id, `${data.name.replace(/[^\w]+/g, '_')}-review-${period}.pdf`);
+      await reviewPackApi.downloadPdf(approved.id, `${data.name.replace(/[^\w]+/g, '_')}-review-${approved.periodCode.replace(/[^\w]+/g, '-')}.pdf`);
       toast({ tone: 'success', title: 'Review pack approved', description: `${data.name} · PDF downloaded` });
       onClose();
     } catch {
@@ -524,7 +561,7 @@ export function ReportGeneratorModal({
               disabled={!options || options.length === 0}
               className="w-full"
             >
-              {options === null && <option value="">Loading…</option>}
+              {options === null && <option value="">{optionsError ? 'Not loaded' : 'Loading…'}</option>}
               {options?.length === 0 && <option value="">No clients in this book</option>}
               {options?.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -539,13 +576,7 @@ export function ReportGeneratorModal({
               <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
                 Period
               </span>
-              <Select
-                value={period}
-                onChange={(e) => setPeriod(e.target.value)}
-                disabled={periods.length === 0}
-                className="w-full"
-              >
-                {periods.length === 0 && <option value="">No periods available</option>}
+              <Select value={period} onChange={(e) => setPickedPeriod(e.target.value)} className="w-full">
                 {periods.map((p) => (
                   <option key={p.code} value={p.code}>
                     {p.label}
@@ -553,6 +584,27 @@ export function ReportGeneratorModal({
                 ))}
               </Select>
             </label>
+          )}
+
+          {spec.needsPeriod && isCustom && (
+            <>
+              <Input
+                type="date"
+                label="From"
+                value={customFrom}
+                min={inceptionIso}
+                max={customTo || todayIso()}
+                onChange={(e) => setCustomFrom(e.target.value)}
+              />
+              <Input
+                type="date"
+                label="To"
+                value={customTo}
+                min={customFrom || inceptionIso}
+                max={todayIso()}
+                onChange={(e) => setCustomTo(e.target.value)}
+              />
+            </>
           )}
 
           {reportId !== 'client-review' && (
@@ -574,8 +626,39 @@ export function ReportGeneratorModal({
           </p>
         )}
 
+        {spec.needsPeriod && customHint && <p className="text-[12px] leading-relaxed text-ink-tertiary">{customHint}</p>}
+
+        {optionsError && (
+          <LoadFailure
+            title="The clients could not be loaded."
+            detail={optionsError}
+            onRetry={() => setOptionsKey((k) => k + 1)}
+          />
+        )}
+        {householdsMissing && (
+          <LoadFailure
+            title="The households could not be loaded."
+            detail="Only individual accounts are listed."
+            onRetry={() => setOptionsKey((k) => k + 1)}
+          />
+        )}
+        {dataError && !loading && (
+          <LoadFailure
+            title="The portfolio could not be loaded."
+            detail={dataError}
+            onRetry={() => setReloadKey((k) => k + 1)}
+          />
+        )}
+        {spec.needsPeriod && periodsFailed && (
+          <LoadFailure
+            title="This account's older quarters could not be loaded."
+            detail="The standard periods are still available."
+            onRetry={() => setPeriodsKey((k) => k + 1)}
+          />
+        )}
+
         {/* Preview */}
-        {loading && <Skeleton className="h-52 w-full" />}
+        {(loading || (options === null && !optionsError)) && <Skeleton className="h-52 w-full" />}
 
         {!loading && !data && options?.length === 0 && (
           <EmptyState
@@ -679,32 +762,33 @@ export function ReportGeneratorModal({
                         ? '…'
                         : periodReturn?.returnPct == null
                           ? 'Not available'
-                          : `${periodReturn.returnPct > 0 ? '+' : ''}${(periodReturn.returnPct * 100).toFixed(2)}%`
+                          : signedPct(periodReturn.returnPct)
                     }
-                    tone={
-                      periodReturn?.returnPct != null && periodReturn.returnPct < 0 ? 'danger' : undefined
-                    }
+                    tone={isLoss(periodReturn?.returnPct) ? 'danger' : undefined}
                   />
                   <Stat
                     label="Benchmark"
                     value={
-                      periodReturn?.benchmark?.interim == null
-                        ? '—'
-                        : `${periodReturn.benchmark.interim > 0 ? '+' : ''}${(periodReturn.benchmark.interim * 100).toFixed(2)}%`
+                      periodReturn?.benchmark?.interim == null ? '—' : signedPct(periodReturn.benchmark.interim)
                     }
                   />
                   <Stat
                     label="Difference"
                     value={
-                      periodReturn?.alpha == null
-                        ? '—'
-                        : `${periodReturn.alpha > 0 ? '+' : ''}${(periodReturn.alpha * 100).toFixed(2)}%`
+                      periodReturn?.alpha == null ? '—' : signedPct(periodReturn.alpha)
                     }
-                    tone={periodReturn?.alpha != null && periodReturn.alpha < 0 ? 'danger' : undefined}
+                    tone={isLoss(periodReturn?.alpha) ? 'danger' : undefined}
                   />
                 </div>
 
-                {!periodLoading && periodReturn?.returnPct == null && (
+                {returnError && (
+                  <LoadFailure
+                    title="The return for this period could not be measured."
+                    detail={returnError}
+                    onRetry={() => setReturnKey((k) => k + 1)}
+                  />
+                )}
+                {!periodLoading && !returnError && periodReady && periodReturn?.returnPct == null && (
                   <div className="flex gap-3 rounded-[10px] border border-border bg-surface-2 p-3">
                     <Info className="h-4 w-4 shrink-0 text-ink-tertiary" />
                     <p className="text-[12px] leading-relaxed text-ink-secondary">
@@ -739,7 +823,7 @@ export function ReportGeneratorModal({
                         <Button
                           variant="outline"
                           onClick={handleGenerateCommentary}
-                          disabled={aiBusy || !period}
+                          disabled={aiBusy || !periodReady}
                           leftIcon={<Sparkles className="h-4 w-4" />}
                         >
                           Generate Commentary

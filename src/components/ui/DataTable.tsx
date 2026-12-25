@@ -121,6 +121,9 @@ export function DataTable<T>({
       const av = col.accessor(a);
       const bv = col.accessor(b);
       if (typeof av === 'number' && typeof bv === 'number') return av - bv;
+      // A figure that could not be given ("n/a") ranks below every real one.
+      if (typeof av === 'number') return 1;
+      if (typeof bv === 'number') return -1;
       return String(av).localeCompare(String(bv));
     });
     return sortDir === 'desc' ? arr.reverse() : arr;

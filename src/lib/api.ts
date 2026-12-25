@@ -73,6 +73,9 @@ function handleMock(config: any): any | undefined {
   if (url.endsWith('/clients') && method === 'get') {
     return ok(mockClients);
   }
+  if (url.endsWith('/clients/roster') && method === 'get') {
+    return ok(mockClients.filter((c) => !config.params?.market || c.market === config.params.market));
+  }
   if (url.endsWith('/clients') && method === 'post') {
     // Mirror the backend's validation so mock mode exercises the same paths.
     const required: Record<string, string> = {

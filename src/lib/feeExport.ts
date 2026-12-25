@@ -7,6 +7,7 @@ import {
   proratedTrancheCount,
 } from '@/types/reports';
 import { formatDate } from './utils';
+import { FEE_FORMULA, feeFromAverage } from './feeFormula';
 
 const LABEL_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
 
@@ -137,6 +138,13 @@ export async function buildClientFeeWorkbook(fee: ClientFeeRow): Promise<ExcelJS
   }
 
   rows.push([valueLabel, fee.portfolioValue, money.numFmt]);
+  if (fee.averageDailyAum != null) {
+    rows.push([
+      `Avg daily AUM, ${fee.daysBilled} of ${fee.daysInQuarter} days`,
+      fee.averageDailyAum,
+      money.numFmt,
+    ]);
+  }
 
   /**
    * The day-count line, only when a single number can honestly describe the
@@ -434,6 +442,29 @@ function writeClientWorkingSheet(
     });
   }
 
+  // --- the same fee in one line, live so it can be checked in place ---------
+  const checked = feeFromAverage(fee);
+  if (checked !== null) {
+    sheet.addRow([]);
+    const at = sheet.rowCount + 1;
+    const row = sheet.addRow([
+      'Check: average daily AUM',
+      fee.averageDailyAum,
+      `${fee.daysBilled} of ${fee.daysInQuarter}`,
+      fee.feeRatePercent / 100 / 4,
+      { formula: `B${at}*D${at}*${fee.daysBilled}/${fee.daysInQuarter}`, result: checked },
+      FEE_FORMULA,
+    ]);
+    row.getCell(2).numFmt = money.numFmt;
+    row.getCell(4).numFmt = '0.0000%';
+    row.getCell(5).numFmt = money.numFmt;
+    row.getCell(6).font = { size: 9, color: { argb: 'FF6B7280' } };
+    row.eachCell((cell, col) => {
+      cell.border = THIN_BORDER;
+      cell.alignment = { horizontal: col === 1 || col === 6 ? 'left' : 'right' };
+    });
+  }
+
   // --- provenance, for whoever audits rather than reads --------------------
   sheet.addRow([]);
   const statusRow = sheet.addRow([
@@ -495,7 +526,8 @@ export async function buildFamilyInvoiceWorkbook(
   const sheet = wb.addWorksheet('Invoice', { views: [{ showGridLines: false }] });
   sheet.columns = [
     { width: 32 }, // Account
-    { width: 20 }, // Portfolio value
+    { width: 20 }, // Billable capital
+    { width: 20 }, // Average daily AUM
     { width: 13 }, // Annual rate
     { width: 14 }, // Days billed
     { width: 13 }, // Proration
@@ -504,14 +536,14 @@ export async function buildFamilyInvoiceWorkbook(
 
   const title = sheet.addRow([`Fee Invoice — ${invoice.familyName}`]);
   title.font = { bold: true, size: 14 };
-  sheet.mergeCells(title.number, 1, title.number, 6);
+  sheet.mergeCells(title.number, 1, title.number, 7);
 
   const subtitle = sheet.addRow([
     `${invoice.quarterLabel} · ${formatDate(invoice.quarterStart)} to ${formatDate(invoice.quarterEnd)}` +
       ` · ${invoice.totals.billedCount} of ${invoice.totals.memberCount} accounts billed`,
   ]);
   subtitle.font = { size: 10, color: { argb: 'FF6B7280' } };
-  sheet.mergeCells(subtitle.number, 1, subtitle.number, 6);
+  sheet.mergeCells(subtitle.number, 1, subtitle.number, 7);
 
   /**
    * An open quarter is an estimate, and the invoice says so at the top rather
@@ -520,7 +552,7 @@ export async function buildFamilyInvoiceWorkbook(
    */
   if (invoice.isEstimate) {
     const banner = sheet.addRow([
-      'ESTIMATE — this quarter has not closed. Figures are based on live portfolio values and will change.',
+      'ESTIMATE — this quarter has not closed. Figures run to today and will change.',
     ]);
     banner.font = { bold: true, size: 10, color: { argb: 'FF92400E' } };
     banner.getCell(1).fill = {
@@ -528,7 +560,7 @@ export async function buildFamilyInvoiceWorkbook(
       pattern: 'solid',
       fgColor: { argb: 'FFFEF3C7' },
     };
-    sheet.mergeCells(banner.number, 1, banner.number, 6);
+    sheet.mergeCells(banner.number, 1, banner.number, 7);
   }
 
   sheet.addRow([]);
@@ -537,6 +569,7 @@ export async function buildFamilyInvoiceWorkbook(
   const header = sheet.addRow([
     'Account',
     invoice.isEstimate ? 'Billable capital (to date)' : 'Billable capital',
+    'Avg daily AUM',
     'Annual rate',
     'Days billed',
     'Effective proration',
@@ -549,7 +582,7 @@ export async function buildFamilyInvoiceWorkbook(
     cell.alignment = { vertical: 'middle' };
   });
   header.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
-  for (let c = 2; c <= 6; c++) {
+  for (let c = 2; c <= 7; c++) {
     header.getCell(c).alignment = { horizontal: 'right', vertical: 'middle' };
   }
 
@@ -557,6 +590,7 @@ export async function buildFamilyInvoiceWorkbook(
     const row = sheet.addRow([
       line.clientName,
       line.portfolioValue,
+      line.averageDailyAum ?? '',
       line.feeRatePercent / 100,
       daysBilledLabel(line),
       effectiveProration(line),
@@ -564,10 +598,11 @@ export async function buildFamilyInvoiceWorkbook(
     ]);
 
     row.getCell(2).numFmt = money.numFmt;
-    row.getCell(3).numFmt = '0.00%';
-    row.getCell(5).numFmt = '0.00%';
-    row.getCell(6).numFmt = money.numFmt;
-    row.getCell(6).font = { bold: true };
+    row.getCell(3).numFmt = money.numFmt;
+    row.getCell(4).numFmt = '0.00%';
+    row.getCell(6).numFmt = '0.00%';
+    row.getCell(7).numFmt = money.numFmt;
+    row.getCell(7).font = { bold: true };
 
     row.eachCell((cell, col) => {
       cell.border = THIN_BORDER;
@@ -582,6 +617,7 @@ export async function buildFamilyInvoiceWorkbook(
   const total = sheet.addRow([
     'Total due',
     invoice.totals.portfolioValue,
+    invoice.totals.averageDailyAum ?? '',
     invoice.totals.effectiveAnnualRatePercent !== null
       ? invoice.totals.effectiveAnnualRatePercent / 100
       : '',
@@ -591,8 +627,9 @@ export async function buildFamilyInvoiceWorkbook(
   ]);
   total.font = { bold: true, size: 11 };
   total.getCell(2).numFmt = money.numFmt;
-  if (invoice.totals.effectiveAnnualRatePercent !== null) total.getCell(3).numFmt = '0.00%';
-  total.getCell(6).numFmt = money.numFmt;
+  total.getCell(3).numFmt = money.numFmt;
+  if (invoice.totals.effectiveAnnualRatePercent !== null) total.getCell(4).numFmt = '0.00%';
+  total.getCell(7).numFmt = money.numFmt;
   total.eachCell((cell, col) => {
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
     cell.border = {
@@ -608,13 +645,14 @@ export async function buildFamilyInvoiceWorkbook(
     const note = sheet.addRow([
       '',
       '',
+      '',
       'effective',
       '',
       '',
       '',
     ]);
-    note.getCell(3).font = { size: 8, italic: true, color: { argb: 'FF6B7280' } };
-    note.getCell(3).alignment = { horizontal: 'right' };
+    note.getCell(4).font = { size: 8, italic: true, color: { argb: 'FF6B7280' } };
+    note.getCell(4).alignment = { horizontal: 'right' };
   }
 
   // --- accounts not billed --------------------------------------------------
@@ -629,13 +667,13 @@ export async function buildFamilyInvoiceWorkbook(
     sheet.addRow([]);
     const heading = sheet.addRow(['Accounts not billed this quarter']);
     heading.font = { bold: true, size: 10 };
-    sheet.mergeCells(heading.number, 1, heading.number, 6);
+    sheet.mergeCells(heading.number, 1, heading.number, 7);
 
     for (const u of invoice.unbilled) {
       const row = sheet.addRow([u.clientName, u.reason]);
       row.getCell(1).font = { size: 10 };
       row.getCell(2).font = { size: 10, color: { argb: 'FF6B7280' } };
-      sheet.mergeCells(row.number, 2, row.number, 6);
+      sheet.mergeCells(row.number, 2, row.number, 7);
     }
   }
 
@@ -655,7 +693,7 @@ export async function buildFamilyInvoiceWorkbook(
   ]);
   summed.font = { size: 10, color: { argb: 'FF6B7280' } };
   summed.alignment = { wrapText: true, vertical: 'top' };
-  sheet.mergeCells(summed.number, 1, summed.number, 6);
+  sheet.mergeCells(summed.number, 1, summed.number, 7);
   sheet.getRow(summed.number).height = 30;
 
   const statusRow = sheet.addRow([

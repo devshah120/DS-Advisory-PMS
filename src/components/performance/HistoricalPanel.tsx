@@ -8,13 +8,13 @@ import {
   PeriodReturn,
   PeriodOption,
 } from '@/lib/portfolio-history.api';
-import { formatCurrency, formatSignedCurrency, cn } from '@/lib/utils';
+import { formatCurrency, formatPct, formatSignedCurrency, cn } from '@/lib/utils';
+import { signedPct } from '@/lib/returnBasis';
 import { HoldingLabel } from '@/components/ui/HoldingLabel';
 import { useCurrency } from '@/components/layout/MarketContext';
 import { Badge, Button, Card, CardHeader, Input, Select, Skeleton, useToast } from '@/components/ui';
 
-const signedPct = (v: number, dp = 2) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(dp)}%`;
-const pct = (v: number, dp = 1) => `${(v * 100).toFixed(dp)}%`;
+const pct = (v: number, dp = 1) => formatPct(v * 100, dp);
 
 /**
  * The Legacy Baseline / Reconstruction engine's view: MTD/QTD/YTD/custom

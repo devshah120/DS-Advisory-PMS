@@ -1,5 +1,5 @@
 import { apiClient } from './api';
-import { DashboardOverview, MarketQuote } from '@/types';
+import { ClientYtd, DashboardOverview, MarketQuote } from '@/types';
 import type { Market } from './market-scope';
 
 export const dashboardApi = {
@@ -12,6 +12,12 @@ export const dashboardApi = {
     const res = await apiClient.getClient().get<DashboardOverview>('/dashboard/overview', {
       params: market ? { market } : undefined,
     });
+    return res.data;
+  },
+
+  /** Each account's year-to-date return. Asked for apart from the overview, which it would slow. */
+  async clientYtd(market: Market): Promise<ClientYtd[]> {
+    const res = await apiClient.getClient().get<ClientYtd[]>('/dashboard/client-ytd', { params: { market } });
     return res.data;
   },
 

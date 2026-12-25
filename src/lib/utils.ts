@@ -23,6 +23,17 @@ function localeFor(currency: string): string {
   return CURRENCY_LOCALES[currency] ?? 'en-US';
 }
 
+/**
+ * `value`, or a plain 0 when it prints as zero at `decimals` places.
+ *
+ * -0.0001 rounded to two places is "-0.00%", a loss of nothing, and the same
+ * figure upwards is "+0.00%". Every formatter passes its value through here
+ * first, so whatever prints as zero carries no sign.
+ */
+export function clampZero(value: number, decimals = 2): number {
+  return Math.abs(value) < 0.5 / 10 ** decimals ? 0 : value;
+}
+
 /** Currencies with no minor unit: a whole amount prints with no decimals. */
 const ZERO_DECIMAL = new Set(['JPY', 'KRW']);
 
@@ -32,22 +43,22 @@ export function formatCurrency(value: number, currency = 'USD'): string {
     currency,
     minimumFractionDigits: ZERO_DECIMAL.has(currency) ? 0 : 2,
     maximumFractionDigits: 2,
-  }).format(value);
+  }).format(clampZero(value));
 }
 
 export function formatPercent(value: number, decimals = 2): string {
-  return `${(value * 100).toFixed(decimals)}%`;
+  return formatPct(value * 100, decimals);
 }
 
 /** Percent where the input is already a percentage value (e.g. 14.2 -> "14.2%"). */
 export function formatPct(value: number, decimals = 2): string {
-  return `${value.toFixed(decimals)}%`;
+  return `${clampZero(value, decimals).toFixed(decimals)}%`;
 }
 
 /** Signed percent for deltas (e.g. 1.8 -> "+1.80%", -2 -> "-2.00%"). */
 export function formatSignedPct(value: number, decimals = 2): string {
-  const sign = value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(decimals)}%`;
+  const sign = clampZero(value, decimals) > 0 ? '+' : '';
+  return `${sign}${formatPct(value, decimals)}`;
 }
 
 /**
@@ -67,12 +78,12 @@ export function formatCompactCurrency(value: number, currency = 'USD'): string {
     currency,
     notation: 'compact',
     maximumFractionDigits: 2,
-  }).format(value);
+  }).format(clampZero(value));
 }
 
 /** ₹ in lakh/crore. Sign is handled up front so negatives read "-₹4.82 Cr". */
 function formatCompactInr(value: number): string {
-  const sign = value < 0 ? '-' : '';
+  const sign = clampZero(value) < 0 ? '-' : '';
   const abs = Math.abs(value);
 
   const CRORE = 1e7;
@@ -91,12 +102,12 @@ function formatCompactInr(value: number): string {
 
 /** Signed currency for P&L (e.g. -1200 -> "-$1,200.00"). */
 export function formatSignedCurrency(value: number, currency = 'USD'): string {
-  const sign = value > 0 ? '+' : '';
+  const sign = clampZero(value) > 0 ? '+' : '';
   return `${sign}${formatCurrency(value, currency)}`;
 }
 
 export function formatNumber(value: number, decimals = 2): string {
-  return parseFloat(value.toFixed(decimals)).toLocaleString('en-US');
+  return parseFloat(clampZero(value, decimals).toFixed(decimals)).toLocaleString('en-US');
 }
 
 export function formatDate(date: Date | string): string {
@@ -115,40 +126,6 @@ export function formatDatetime(date: Date | string): string {
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-
-export function calculateXIRR(
-  cashFlows: { date: Date; amount: number }[]
-): number {
-  if (cashFlows.length < 2) return 0;
-
-  const sorted = cashFlows.sort((a, b) => a.date.getTime() - b.date.getTime());
-  const firstDate = sorted[0].date;
-  const lastDate = sorted[sorted.length - 1].date;
-  const days = (lastDate.getTime() - firstDate.getTime()) / (1000 * 60 * 60 * 24);
-  const years = days / 365.25;
-
-  let xirr = 0.1;
-  for (let i = 0; i < 100; i++) {
-    let pv = 0;
-    let derivative = 0;
-
-    for (const flow of sorted) {
-      const daysFromStart =
-        (flow.date.getTime() - firstDate.getTime()) / (1000 * 60 * 60 * 24);
-      const yearsFromStart = daysFromStart / 365.25;
-      const power = Math.pow(1 + xirr, yearsFromStart);
-
-      pv += flow.amount / power;
-      derivative -=
-        (yearsFromStart * flow.amount) / Math.pow(power, 2) / (1 + xirr);
-    }
-
-    if (Math.abs(pv) < 0.01) break;
-    xirr = xirr - pv / derivative;
-  }
-
-  return xirr;
 }
 
 export function getInitials(firstName: string, lastName: string): string {

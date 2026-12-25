@@ -16,6 +16,7 @@ import {
   Globe2,
 } from 'lucide-react';
 import { formatCurrency, formatPct, cn } from '@/lib/utils';
+import { FEE_FORMULA, feeWorking } from '@/lib/feeFormula';
 import { reportsApi } from '@/lib/reports.api';
 import {
   downloadClientFeeWorkbook,
@@ -555,10 +556,10 @@ export default function ReportsPage() {
                   : selectedQuarter
                     ? `${selectedQuarter.label} · ${
                         selectedQuarter.closed
-                          ? 'closed — billed on quarter-end value'
-                          : 'in progress — estimated on live value'
-                      }, prorated by inception date`
-                    : 'Management fees, prorated by inception date'
+                          ? 'closed, as billed'
+                          : 'in progress, accrued to today'
+                      } · Fee = ${FEE_FORMULA}`
+                    : `Management fees · Fee = ${FEE_FORMULA}`
               }
             />
             <div className="flex flex-wrap items-center gap-2">
@@ -647,7 +648,8 @@ export default function ReportsPage() {
                 <tr className="border-y border-border bg-surface-2 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
                   <th className="px-5 py-2.5">Client</th>
                   <th className="px-5 py-2.5 text-right">Annual Rate</th>
-                  <th className="px-5 py-2.5 text-right">Billable Capital</th>
+                  <th className="px-5 py-2.5 text-right" title={BILLABLE_CAPITAL_NOTE}>Billable Capital</th>
+                  <th className="px-5 py-2.5 text-right" title={FEE_FORMULA}>Avg Daily AUM</th>
                   <th className="px-5 py-2.5 text-right">Days Billed</th>
                   <th className="px-5 py-2.5 text-right">Fee Amount</th>
                   <th className="px-5 py-2.5">Status</th>
@@ -657,13 +659,13 @@ export default function ReportsPage() {
               <tbody className="divide-y divide-border">
                 {feesLoading ? (
                   <tr>
-                    <td colSpan={7} className="px-5 py-8 text-center text-[13px] text-ink-tertiary">
+                    <td colSpan={8} className="px-5 py-8 text-center text-[13px] text-ink-tertiary">
                       Loading…
                     </td>
                   </tr>
                 ) : visibleFees.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-5 py-8 text-center text-[13px] text-ink-tertiary">
+                    <td colSpan={8} className="px-5 py-8 text-center text-[13px] text-ink-tertiary">
                       No clients were billable in {selectedQuarter?.label ?? 'this quarter'}.
                     </td>
                   </tr>
@@ -684,6 +686,7 @@ export default function ReportsPage() {
                       <td className="px-5 py-3 text-right text-[13px] tabular-nums text-ink-secondary">
                         {formatCurrency(f.portfolioValue, f.currency ?? currency)}
                       </td>
+                      <AverageAumCell row={f} />
                       <td className="px-5 py-3 text-right text-[13px] tabular-nums text-ink-tertiary">
                         {f.daysBilled} / {f.daysInQuarter}
                         {/*
@@ -724,7 +727,7 @@ export default function ReportsPage() {
               {!feesLoading && visibleFees.length > 0 && (
                 <tfoot>
                   <tr className="border-t-2 border-border bg-surface-2">
-                    <td className="px-5 py-3 text-[13px] font-semibold text-ink" colSpan={4}>
+                    <td className="px-5 py-3 text-[13px] font-semibold text-ink" colSpan={5}>
                       Total
                     </td>
                     <td className="px-5 py-3 text-right text-[13px] font-semibold tabular-nums text-ink">
@@ -741,6 +744,18 @@ export default function ReportsPage() {
         </div>
       </Modal>
     </>
+  );
+}
+
+const BILLABLE_CAPITAL_NOTE =
+  'The book at the start of the quarter, plus capital added and less capital taken out during it. Each part is charged for its own days.';
+
+/** The average a fee is charged on, with the row's whole working on hover. */
+function AverageAumCell({ row }: { row: ClientFeeRow }) {
+  return (
+    <td className="cursor-help px-5 py-3 text-right text-[13px] tabular-nums text-ink-secondary" title={feeWorking(row) ?? undefined}>
+      {row.averageDailyAum == null ? '—' : formatCurrency(row.averageDailyAum, row.currency)}
+    </td>
   );
 }
 
@@ -787,8 +802,7 @@ function FamilyInvoiceView({
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <p className="text-[12px] leading-relaxed text-amber-900">
             <span className="font-semibold">Estimate</span> — {invoice.quarterLabel} has not
-            closed. These figures use live portfolio values and will change before the quarter is
-            billed.
+            closed. These figures run to today and will change before the quarter is billed.
           </p>
         </div>
       )}
@@ -799,7 +813,8 @@ function FamilyInvoiceView({
             <tr className="border-y border-border bg-surface-2 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
               <th className="px-5 py-2.5">Account</th>
               <th className="px-5 py-2.5 text-right">Annual Rate</th>
-              <th className="px-5 py-2.5 text-right">Billable Capital</th>
+              <th className="px-5 py-2.5 text-right" title={BILLABLE_CAPITAL_NOTE}>Billable Capital</th>
+              <th className="px-5 py-2.5 text-right" title={FEE_FORMULA}>Avg Daily AUM</th>
               <th className="px-5 py-2.5 text-right">Days Billed</th>
               <th className="px-5 py-2.5 text-right">Fee Amount</th>
             </tr>
@@ -807,7 +822,7 @@ function FamilyInvoiceView({
           <tbody className="divide-y divide-border">
             {invoice.lines.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-5 py-8 text-center text-[13px] text-ink-tertiary">
+                <td colSpan={6} className="px-5 py-8 text-center text-[13px] text-ink-tertiary">
                   No account in this household was billable for {invoice.quarterLabel}.
                 </td>
               </tr>
@@ -821,6 +836,7 @@ function FamilyInvoiceView({
                   <td className="px-5 py-3 text-right text-[13px] tabular-nums text-ink-secondary">
                     {formatCurrency(line.portfolioValue, line.currency || money)}
                   </td>
+                  <AverageAumCell row={line} />
                   <td className="px-5 py-3 text-right text-[13px] tabular-nums text-ink-tertiary">
                     {line.daysBilled} / {line.daysInQuarter}
                     {/* See the fee table: the count is the opening book's alone. */}
@@ -853,6 +869,9 @@ function FamilyInvoiceView({
                 <td />
                 <td className="px-5 py-3 text-right text-[13px] font-semibold tabular-nums text-ink">
                   {formatCurrency(invoice.totals.portfolioValue, money)}
+                </td>
+                <td className="px-5 py-3 text-right text-[13px] font-semibold tabular-nums text-ink">
+                  {invoice.totals.averageDailyAum == null ? '—' : formatCurrency(invoice.totals.averageDailyAum, money)}
                 </td>
                 <td />
                 <td className="px-5 py-3 text-right text-[14px] font-semibold tabular-nums text-ink">

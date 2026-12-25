@@ -1,4 +1,5 @@
 import { apiClient } from './api';
+import type { XirrGap } from './returnBasis';
 import { AllocationSlice } from '@/types';
 import { AssetScope, scopeParams, scopePositions } from './asset-class';
 
@@ -143,6 +144,11 @@ export interface PeriodReturn {
   returnPct: number | null;
   /** The same rate annualized. Null on windows under 30 days. */
   annualizedReturnPct: number | null;
+  /** Why `annualizedReturnPct` is null: under 30 days of history, or an incomplete ledger. */
+  xirrNote?: string | null;
+  xirrGap?: XirrGap | null;
+  /** The day the account's money arrived. Null while it holds nothing. */
+  fundedOn?: string | null;
   /** Why the solver found no rate, when it didn't. */
   returnReason?: string;
   /**

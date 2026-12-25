@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, ArrowDown, ArrowUp, Rows3, List } from 'lucide-react';
-import { cn, formatCurrency, formatSignedCurrency } from '@/lib/utils';
+import { cn, formatCurrency, formatSignedCurrency, formatSignedPct } from '@/lib/utils';
 import { SLEEVE_LABEL, SLEEVE_PILL, isMutualFundSymbol, sleeveOf } from '@/lib/asset-class';
 import {
   ALLOCATION_BASIS_STORAGE_KEY,
@@ -42,10 +42,6 @@ export interface GroupedHoldingRow {
 export type HoldingsLayout = 'grouped' | 'flat';
 
 type SortKey = 'alloc' | 'pnl' | 'pnlPct' | 'value';
-
-function fmtPct(v: number): string {
-  return `${v.toFixed(2)}%`;
-}
 
 function fmtQty(v: number): string {
   return v.toLocaleString('en-IN', { maximumFractionDigits: 3 });
@@ -308,7 +304,7 @@ export function GroupedHoldingsTable({
           {formatSignedCurrency(pnl, currency)}
         </td>
         <td className={cn('px-3 py-2 text-right tabular-nums', pnl >= 0 ? 'text-success' : 'text-danger', strong && 'font-semibold')}>
-          {cost ? `${pnl >= 0 ? '+' : ''}${fmtPct((pnl / cost) * 100)}` : '—'}
+          {cost ? formatSignedPct((pnl / cost) * 100) : '—'}
         </td>
       </>
     );

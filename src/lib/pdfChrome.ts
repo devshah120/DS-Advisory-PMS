@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import type { CellDef, CellHookData, Styles } from 'jspdf-autotable';
 import { holdingCode, holdingName } from './asset-class';
+import { clampZero, formatPct } from './utils';
 
 /**
  * The firm's PDF furniture — the masthead, the identity block, the footer and
@@ -155,7 +156,8 @@ export function moneyFormatter(currency: string): (n: number) => string {
   const locale = currency === 'INR' ? 'en-IN' : 'en-US';
   const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const prefix = currencyPrefix(currency);
-  return (n: number) => {
+  return (raw: number) => {
+    const n = clampZero(raw, 0);
     // Parentheses for negatives, the accounting convention the workbooks use.
     const body = `${prefix}${nf.format(Math.abs(n))}`;
     return n < 0 ? `(${body})` : body;
@@ -171,7 +173,7 @@ export function amountFormatter(currency: string): (n: number) => string {
   const locale = currency === 'INR' ? 'en-IN' : 'en-US';
   const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   return (n: number) => {
-    const rounded = Math.round(n);
+    const rounded = Math.round(clampZero(n, 0));
     return rounded < 0 ? `-${nf.format(-rounded)}` : nf.format(rounded);
   };
 }
@@ -183,7 +185,7 @@ export function currencyPrefix(currency: string): string {
   return `${currency} `;
 }
 
-export const pct = (v: number, dp = 2) => `${(v * 100).toFixed(dp)}%`;
+export const pct = (v: number, dp = 2) => formatPct(v * 100, dp);
 
 export const fmtDate = (d: Date | string) =>
   new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });

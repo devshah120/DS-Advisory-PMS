@@ -20,7 +20,7 @@ import {
   type AssetClass,
 } from '@/lib/allocation';
 import { inAssetScope } from '@/lib/asset-class';
-import { cn, formatCompactCurrency, formatCurrency, formatSignedCurrency } from '@/lib/utils';
+import { cn, formatCompactCurrency, formatCurrency, formatSignedCurrency, formatSignedPct } from '@/lib/utils';
 import { MARKET_META } from '@/lib/market-scope';
 import {
   consolidatedApi,
@@ -320,8 +320,7 @@ function PositionRow({ p, base, weight }: { p: ConsolidatedPosition; base: strin
       <td className={cn('px-3 py-2.5 text-right tabular-nums', pnlTone)}>
         {formatSignedCurrency(p.unrealizedPnL, p.currency)}
         <span className="block text-[11px]">
-          {p.unrealizedPnLPercent >= 0 ? '+' : ''}
-          {p.unrealizedPnLPercent.toFixed(2)}%
+          {formatSignedPct(p.unrealizedPnLPercent)}
         </span>
       </td>
       <td className="px-5 py-2.5 text-right tabular-nums text-ink">{formatWeight(weight)}</td>

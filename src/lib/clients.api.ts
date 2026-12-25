@@ -118,7 +118,19 @@ export function parseApiError(err: unknown): ApiFieldErrors {
   return fallback;
 }
 
+/** A client as a picker or a cash total needs it: nothing priced, so it answers at once. */
+export type RosterClient = Pick<
+  Client,
+  'id' | 'name' | 'broker' | 'accountNumber' | 'market' | 'currency' | 'status' | 'cashBalance' | 'family'
+>;
+
 export const clientsApi = {
+  /** Every client of the book, unpriced. Use `list` where a value or a return is shown. */
+  async roster(market?: Market) {
+    const res = await apiClient.getClient().get<RosterClient[]>('/clients/roster', { params: { market } });
+    return res.data;
+  },
+
   /** `market` narrows the list to one book; omit it to list every client. */
   async list(params?: { page?: number; limit?: number; market?: Market }) {
     const res = await apiClient

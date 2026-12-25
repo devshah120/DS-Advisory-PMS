@@ -3,13 +3,15 @@
 import { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { clampZero, cn } from '@/lib/utils';
 import { AnimatedNumber } from './AnimatedNumber';
 
 interface StatCardProps {
   label: string;
   value: number;
   format: (n: number) => string;
+  /** Tooltip on the figure: the exact amount behind a compact one. */
+  title?: string;
   icon?: ReactNode;
   delta?: number; // percentage delta, e.g. +1.8
   deltaLabel?: string;
@@ -31,6 +33,7 @@ export function StatCard({
   label,
   value,
   format,
+  title,
   icon,
   delta,
   deltaLabel,
@@ -39,7 +42,7 @@ export function StatCard({
   accent = 'neutral',
   index = 0,
 }: StatCardProps) {
-  const deltaUp = (delta ?? 0) >= 0;
+  const deltaUp = clampZero(delta ?? 0) >= 0;
 
   return (
     <motion.div
@@ -62,7 +65,7 @@ export function StatCard({
         )}
       </div>
 
-      <div className="mt-3 flex items-end justify-between gap-2">
+      <div className="mt-3 flex items-end justify-between gap-2" title={title}>
         <AnimatedNumber
           value={value}
           format={format}

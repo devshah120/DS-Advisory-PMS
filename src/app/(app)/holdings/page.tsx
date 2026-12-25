@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
@@ -25,7 +25,8 @@ import {
 import { EditSecurityModal, type EditableSecurity } from '@/components/holdings/EditSecurityModal';
 import { useExportHygiene } from '@/components/holdings/ExportHygieneGate';
 import { apiClient } from '@/lib/api';
-import { clientsApi } from '@/lib/clients.api';
+import { clientsApi, type RosterClient } from '@/lib/clients.api';
+import type { Market } from '@/lib/market-scope';
 import { holdingsApi } from '@/lib/holdings.api';
 import { transactionsApi } from '@/lib/transactions.api';
 import { familiesApi } from '@/lib/families.api';
@@ -96,6 +97,7 @@ import {
   exportToCsv,
   useToast,
   HoldingLabel,
+  Skeleton,
   type Column,
 } from '@/components/ui';
 
@@ -543,7 +545,12 @@ function BookHoldingsPage() {
    * a client with an empty book contributes no rows at all, so they would be
    * invisible precisely when they are the most obvious deployment target.
    */
-  const [allClients, setAllClients] = useState<Client[]>([]);
+  const [allClients, setAllClients] = useState<RosterClient[]>([]);
+  /** The book whose roster, and so whose cash, has arrived. */
+  const [rosterFor, setRosterFor] = useState<Market | null>(null);
+  /** The book on screen now, so a slow answer for the one just left is dropped. */
+  const marketNow = useRef(market);
+  marketNow.current = market;
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<'symbols' | 'clients' | 'sectors' | 'all'>('symbols');
   // Client-portal logins (role `viewer`) see only their own book, so a
@@ -674,29 +681,36 @@ function BookHoldingsPage() {
       // portfolios and must never appear in one table, not least because their
       // market values are in different currencies.
       const res = await apiClient.getClient().get('/holdings', { params: { market } });
-      setHoldings(openPositions(res.data));
+      if (marketNow.current === market) setHoldings(openPositions(res.data));
     } catch {
-      toast({ tone: 'error', title: 'Failed to load holdings' });
+      if (marketNow.current === market) toast({ tone: 'error', title: 'Failed to load holdings' });
     } finally {
-      setLoading(false);
+      if (marketNow.current === market) setLoading(false);
     }
   }
 
   /**
-   * The roster powers only the "not held by" panel inside the symbol drawer, so
-   * a failure here must not take the page down with it — holdings are what this
-   * screen is for. On failure the panel degrades to an explanatory empty state
-   * rather than silently showing a short list, which would read as "everyone
-   * already owns this" and is the one wrong answer worth guarding against.
+   * The roster carries every account's cash, half of the Total AUM, and the
+   * "not held by" panel inside the symbol drawer. A failure must not take the
+   * page down with it: the panel degrades to an explanatory empty state, and
+   * the AUM falls back to the cash joined onto the holdings and says so.
    */
   async function loadClients() {
     try {
-      // limit is deliberately high: this is a book of a handful of mandates and
-      // the panel is only correct if it sees every one of them. A default page
-      // size would quietly truncate the roster and under-report non-holders.
-      setAllClients(await clientsApi.list({ limit: 500, market }));
+      // The unpriced roster, not the priced list: this page values the positions
+      // itself, and waiting for every account's XIRR held the total back.
+      const roster = await clientsApi.roster(market);
+      if (marketNow.current === market) setAllClients(roster);
     } catch {
+      if (marketNow.current !== market) return;
       setAllClients([]);
+      toast({
+        tone: 'error',
+        title: 'Some cash balances could not be loaded',
+        description: 'Total AUM leaves out accounts that hold only cash.',
+      });
+    } finally {
+      if (marketNow.current === market) setRosterFor(market);
     }
   }
 
@@ -731,6 +745,7 @@ function BookHoldingsPage() {
   useEffect(() => {
     if (!marketReady) return;
     setLoading(true);
+    setRosterFor(null);
     loadHoldings();
     loadClients();
     loadFamilies();
@@ -1002,6 +1017,8 @@ function BookHoldingsPage() {
     [allHoldings, bookCash, classOfTicker],
   );
   const bookAum = totalOf(pageClassValues);
+  /** Holdings and cash have both arrived. Either alone is a wrong total, not a partial one. */
+  const totalsReady = !loading && rosterFor === market;
 
   const symbolRows: SymbolRow[] = useMemo(() => {
     const map = new Map<string, SymbolRow>();
@@ -2655,13 +2672,19 @@ function BookHoldingsPage() {
       <div className="space-y-6">
         {/* Tier 1: total AUM (holdings + cash) and every asset class against it.
             The one place this page states its AUM and its cash. */}
-        {!loading && bookAum > 0 && (
-          <AssetClassSummary values={pageClassValues} currency={currency} note={wholeBookNote} />
+        {!totalsReady ? (
+          <Card padding="md">
+            <Skeleton className="h-3 w-40" />
+            <Skeleton className="mt-4 h-2.5 w-full" />
+            <Skeleton className="mt-5 h-10 w-full" />
+          </Card>
+        ) : (
+          bookAum > 0 && <AssetClassSummary values={pageClassValues} currency={currency} note={wholeBookNote} />
         )}
 
         {/* Equities against mutual funds. Shown once the book holds funds at
             all; a pure-equity book has nothing to split. */}
-        {sleeves.MF.count > 0 && (
+        {totalsReady && sleeves.MF.count > 0 && (
           <AssetSummaryStrip
             equityValue={sleeves.EQUITY.value}
             mfValue={sleeves.MF.value}
@@ -2679,9 +2702,10 @@ function BookHoldingsPage() {
             label="Unrealized P&L"
             value={formatSignedCurrency(totalPnl, currency)}
             tone={totalPnl >= 0 ? 'success' : 'danger'}
+            loading={loading}
           />
-          <SummaryTile icon={<Briefcase className="h-4 w-4" />} label="Positions" value={String(holdings.length)} />
-          <SummaryTile icon={<Layers className="h-4 w-4" />} label="Unique Symbols" value={String(symbolRows.length)} />
+          <SummaryTile icon={<Briefcase className="h-4 w-4" />} label="Positions" value={String(holdings.length)} loading={loading} />
+          <SummaryTile icon={<Layers className="h-4 w-4" />} label="Unique Symbols" value={String(symbolRows.length)} loading={loading} />
         </div>
 
         {/* View switch */}
@@ -3665,6 +3689,7 @@ function SummaryTile({
   value,
   tone,
   hint,
+  loading,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -3672,6 +3697,7 @@ function SummaryTile({
   tone?: 'success' | 'danger';
   /** Optional secondary line, e.g. a share-of-assets figure under the value. */
   hint?: string;
+  loading?: boolean;
 }) {
   return (
     <Card padding="md" hover>
@@ -3690,7 +3716,7 @@ function SummaryTile({
               tone === 'success' ? 'text-success' : tone === 'danger' ? 'text-danger' : 'text-ink'
             )}
           >
-            {value}
+            {loading ? <Skeleton className="my-1 h-5 w-24" /> : value}
           </p>
           {hint && <p className="text-2xs text-ink-tertiary">{hint}</p>}
         </div>

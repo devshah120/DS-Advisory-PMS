@@ -9,7 +9,7 @@ import { useMarket } from '@/components/layout/MarketContext';
 import { AssetScopeSelect, useAssetScope } from '@/components/layout/AssetScopeContext';
 import { SubjectSelect } from '@/components/holdings/ConsolidatedHoldings';
 import { CapitalReconciliation, ReturnHeadline, returnBasis, signedPct } from '@/components/performance/ReturnBasis';
-import { cn, formatCurrency, formatSignedCurrency } from '@/lib/utils';
+import { cn, formatCurrency, formatSignedCurrency, formatSignedPct } from '@/lib/utils';
 import { MARKET_BENCHMARKS, MARKET_META, baseMarketFor } from '@/lib/market-scope';
 import { DEFAULT_INCEPTION_ISO, isUsableRange, rangeHint, todayIso } from '@/lib/custom-range';
 import type { PeriodOption } from '@/lib/portfolio-history.api';
@@ -357,7 +357,7 @@ function CurrencySplit({ r }: { r: ConsolidatedPeriodReturn }) {
   const total = annual ? r.annualizedReturnPct : r.returnPct;
   const base = r.baseCurrency;
   const usd = r.fx.usdChangePct;
-  const pts = (v: number) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(2)} pts`;
+  const pts = (v: number) => `${formatSignedPct(v * 100).slice(0, -1)} pts`;
 
   return (
     <Card>
@@ -463,6 +463,7 @@ function AccountBreakdown({ r }: { r: ConsolidatedPeriodReturn }) {
   const th = 'pb-2 text-right font-medium';
   const td = 'py-2.5 text-right tabular-nums text-ink-secondary';
   const totalGain = r.members.reduce((s, m) => s + m.gain, 0);
+  const withheld = (m: ConsolidatedPeriodReturn['members'][number]) => (annual && m.xirrNote) || m.returnReason;
   return (
     <Card>
       <CardHeader
@@ -502,11 +503,11 @@ function AccountBreakdown({ r }: { r: ConsolidatedPeriodReturn }) {
                   <td className={td}>{formatCurrency(m.closingValue, base)}</td>
                   <td className={td}>{(m.weight * 100).toFixed(1)}%</td>
                   <td className={cn(td, 'font-semibold', tone(m.gain))}>{formatSignedCurrency(m.gain, base)}</td>
-                  <td className={cn(td, tone(local))} title={local === null ? m.returnReason : undefined}>
-                    {local !== null ? signedPct(local) : '—'}
+                  <td className={cn(td, tone(local))} title={local === null ? withheld(m) : undefined}>
+                    {local !== null ? signedPct(local) : annual ? 'n/a' : '—'}
                   </td>
-                  <td className={cn(td, 'font-semibold', tone(inBase))} title={inBase === null ? m.returnReason : undefined}>
-                    {inBase !== null ? signedPct(inBase) : '—'}
+                  <td className={cn(td, 'font-semibold', tone(inBase))} title={inBase === null ? withheld(m) : undefined}>
+                    {inBase !== null ? signedPct(inBase) : annual ? 'n/a' : '—'}
                   </td>
                 </tr>
               );

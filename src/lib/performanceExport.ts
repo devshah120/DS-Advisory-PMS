@@ -2,7 +2,9 @@ import ExcelJS from 'exceljs';
 import { PerformanceOk, PerformanceResponse } from './performance.api';
 import { PeriodReturn, PortfolioAsOf } from './portfolio-history.api';
 import { FamilyMemberPerformance, FamilyPeriodReturn } from './family-performance.api';
-import { returnBasis } from './returnBasis';
+import { returnBasis, xirrGapText } from './returnBasis';
+import { ATTRIBUTION_COLUMNS, bridgeLine, tableTotal } from './attributionView';
+import { clampZero } from './utils';
 import {
   CLAMP_MARK,
   EMPTY_CELL,
@@ -335,7 +337,8 @@ function writeLine(sheet: ExcelJS.Worksheet, row: number, col: number, line: Lin
   labelCell.alignment = { horizontal: 'left', vertical: 'middle' };
 
   const valueCell = sheet.getCell(row, col + 1);
-  valueCell.value = line.value;
+  valueCell.value =
+    typeof line.value === 'number' && line.kind !== 'text' ? clampZero(line.value, line.kind === 'money' ? 0 : 4) : line.value;
   valueCell.font = font;
   valueCell.fill = fill;
   valueCell.border = BORDER;
@@ -464,6 +467,9 @@ function metricLines(r: PeriodReturn | FamilyPeriodReturn): Line[] {
       ];
 
   // Why a rate is missing belongs beside where the rate would have been.
+  const withheld = r.annualizedReturnPct == null ? xirrGapText(r.xirrGap) : null;
+  const annualized = lines.find((l) => l.label.startsWith('Annualized Return'));
+  if (withheld && annualized) annualized.value = withheld;
   if (b.portfolio == null && r.returnReason) {
     lines.push({ label: 'Return unavailable', value: r.returnReason, kind: 'text', input: true });
   }
@@ -1019,8 +1025,6 @@ function writeMatrixSheet(wb: ExcelJS.Workbook, m: PerformanceMatrix): void {
   }
 }
 
-const ATTRIBUTION_HEADERS = ['Holding', 'Avg Weight', 'Period Return', 'Net Gain', 'Contribution'];
-
 /**
  * Attribution: Top 5 Contributors (A–E) beside Bottom 5 Detractors (G–K), each
  * under a navy bar with a light-navy column header, as on the PDF.
@@ -1045,7 +1049,7 @@ function writeAttributionSheet(
     bar.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
     sheet.getRow(3).height = 21;
 
-    ATTRIBUTION_HEADERS.forEach((h, i) => {
+    ATTRIBUTION_COLUMNS.forEach((h, i) => {
       const cell = sheet.getCell(4, col + i);
       cell.value = h;
       cell.font = { name: FONT, size: EXCEL_BODY_SIZE, bold: true, color: { argb: INK } };
@@ -1068,6 +1072,23 @@ function writeAttributionSheet(
       bodyCell(sheet.getCell(at, col + 3), r.gain, { align: 'right', numFmt: MONEY, fill });
       bodyCell(sheet.getCell(at, col + 4), r.contribution ?? EMPTY_CELL, { align: 'right', numFmt: PERCENT, fill });
     });
+
+    // The rows above it as printed, so the foot is what a reader adds up to.
+    const at = 5 + rows.length;
+    const fill = solid(LIGHT_NAVY);
+    const total = tableTotal(rows);
+    const sumOf = (offset: number, dp: number, result: number) => {
+      const c = sheet.getColumn(col + offset).letter;
+      return { formula: `SUMPRODUCT(ROUND(${c}5:${c}${at - 1},${dp}))`, result };
+    };
+    bodyCell(sheet.getCell(at, col), `Total of ${rows.length} shown`, { align: 'left', bold: true, fill });
+    for (const c of [1, 2]) bodyCell(sheet.getCell(at, col + c), '', { align: 'right', fill });
+    bodyCell(sheet.getCell(at, col + 3), sumOf(3, 0, total.gain), { align: 'right', numFmt: MONEY, bold: true, fill });
+    bodyCell(
+      sheet.getCell(at, col + 4),
+      total.contribution === null ? EMPTY_CELL : sumOf(4, 4, total.contribution),
+      { align: 'right', numFmt: PERCENT, bold: true, fill },
+    );
   };
 
   block(1, 'TOP 5 CONTRIBUTORS', a.top, 'No security gained over this period');
@@ -1099,8 +1120,8 @@ function writeSecurityDetailSheet(
     { label: 'Closing Value', width: 16, kind: 'money' },
     { label: 'Net Gain', width: 15, kind: 'money' },
     { label: 'Avg Weight', width: 12, kind: 'share' },
-    { label: 'Period Return', width: 14, kind: 'rate' },
-    { label: 'Contribution', width: 14, kind: 'rate' },
+    { label: 'Security Return', width: 15, kind: 'rate' },
+    { label: '% Contribution', width: 15, kind: 'rate' },
   ];
   const sheet = detailSheet(wb, 'Security Detail', headers.map((h) => h.width), 3);
   writeTitleBar(sheet, headers.length, 'SECURITY-LEVEL ATTRIBUTION');
@@ -1193,4 +1214,26 @@ function writeSecurityDetailSheet(
   bodyCell(sheet.getCell(baseRow, 1), 'Capital Base (time-weighted)', { align: 'left', fill: white });
   bodyCell(sheet.getCell(baseRow, 2), '', { align: 'right', fill: white });
   bodyCell(sheet.getCell(baseRow, 3), a.capitalBase ?? EMPTY_CELL, { align: 'right', numFmt: MONEY, fill: white });
+
+  // The same Net Gain by source instead of by security.
+  if (!a.bridge) return;
+  const { parts, netGain } = bridgeLine(a.bridge);
+  const top = baseRow + 2;
+  bodyCell(sheet.getCell(top, 1), 'NET GAIN BY SOURCE', { align: 'left', bold: true, fill: total });
+  blank(top, 2, 3);
+  parts.forEach((p, i) => {
+    const fill = bandFill(bandOf(i));
+    bodyCell(sheet.getCell(top + 1 + i, 1), p.label, { align: 'left', fill });
+    bodyCell(sheet.getCell(top + 1 + i, 2), '', { align: 'right', fill });
+    bodyCell(sheet.getCell(top + 1 + i, 3), p.value, { align: 'right', numFmt: MONEY, fill });
+  });
+  const end = top + 1 + parts.length;
+  bodyCell(sheet.getCell(end, 1), 'NET GAIN', { align: 'left', bold: true, fill: total });
+  blank(end, 2, 2);
+  bodyCell(sheet.getCell(end, 3), { formula: `SUM(C${top + 1}:C${end - 1})`, result: netGain }, {
+    align: 'right',
+    numFmt: MONEY,
+    bold: true,
+    fill: total,
+  });
 }

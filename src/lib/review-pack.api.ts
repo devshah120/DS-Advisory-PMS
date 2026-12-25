@@ -50,12 +50,18 @@ function subjectTypeParam(kind: SubjectKind): 'client' | 'family' {
 }
 
 export const reviewPackApi = {
-  async generate(kind: SubjectKind, subjectId: string, periodCode: string, regenerate = false): Promise<ReviewPack> {
+  /** `range` (YYYY-MM-DD) goes with periodCode CUSTOM. */
+  async generate(
+    kind: SubjectKind,
+    subjectId: string,
+    periodCode: string,
+    range?: { from: string; to: string },
+  ): Promise<ReviewPack> {
     const res = await apiClient.getClient().post<ReviewPack>('/review-packs/generate', {
       subjectType: subjectTypeParam(kind),
       subjectId,
       periodCode,
-      regenerate,
+      ...range,
     });
     return res.data;
   },

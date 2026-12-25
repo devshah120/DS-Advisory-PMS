@@ -31,6 +31,8 @@ export interface MatrixColumn {
   netFlows: number;
   returnPct: number | null;
   annualizedReturnPct: number | null;
+  /** Why there is no XIRR p.a. */
+  xirrNote?: string | null;
   returnReason?: string;
   benchmark: { code: string; name: string; xirr: number | null; interim: number | null } | null;
   alpha: number | null;
@@ -41,6 +43,8 @@ export interface PerformanceMatrix {
   asOf: string;
   market: string;
   benchmark: { code: string; name: string } | null;
+  /** The day the money arrived. A horizon that opens before it is blank. */
+  fundedOn?: string | null;
   columns: MatrixColumn[];
 }
 
@@ -66,6 +70,19 @@ export interface SecurityAttributionRow {
   status: 'held' | 'bought' | 'sold';
 }
 
+/** The window's Net Gain by source. */
+export interface GainBridge {
+  /** Unrealized P&L at the close less unrealized P&L at the open. */
+  unrealizedChange: number;
+  realized: number;
+  income: number;
+  /** Positive amount. */
+  fees: number;
+  /** Cost restated between the two valuations. */
+  adjustments: number;
+  netGain: number;
+}
+
 export interface SecurityAttribution {
   from: string;
   to: string;
@@ -78,6 +95,8 @@ export interface SecurityAttribution {
   unattributedGain: number;
   /** portfolioGain − securitiesGain − unattributedGain; zero when the books tie. */
   residual: number;
+  /** Null, or absent from an older API, when a valuation carries no cost. */
+  bridge?: GainBridge | null;
   totalContribution: number | null;
   rows: SecurityAttributionRow[];
   top: SecurityAttributionRow[];
@@ -223,6 +242,10 @@ export function matrixNotes(m: PerformanceMatrix): string[] {
       `${CLAMP_MARK} ${clamped.label} is measured from inception (${longDate(clamped.from)}), ` +
         `${clamped.daysClamped} days after the year opened.`,
     );
+  }
+  const unfunded = m.columns.some((c) => !c.available && c.reason?.startsWith('Not funded'));
+  if (unfunded && m.fundedOn) {
+    notes.push(`${EMPTY_CELL} The account was funded on ${longDate(m.fundedOn)}, after this period opened.`);
   }
   return notes;
 }

@@ -9,7 +9,7 @@ import {
   PeriodOption,
   scopeAsOf,
 } from '@/lib/portfolio-history.api';
-import { formatCurrency, formatSignedCurrency, cn } from '@/lib/utils';
+import { formatCurrency, formatPct, formatSignedCurrency, cn } from '@/lib/utils';
 import { HoldingLabel } from '@/components/ui/HoldingLabel';
 import { useCurrency, useMarket } from '@/components/layout/MarketContext';
 import { MARKET_BENCHMARKS } from '@/lib/market-scope';
@@ -32,7 +32,7 @@ import {
 } from '@/lib/custom-range';
 import { useAssetScope } from '@/components/layout/AssetScopeContext';
 
-const pct = (v: number, dp = 1) => `${(v * 100).toFixed(dp)}%`;
+const pct = (v: number, dp = 1) => formatPct(v * 100, dp);
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', {
@@ -561,6 +561,7 @@ export function PeriodPerformance({
                 label="Unrealized gain"
                 value={formatSignedCurrency(asOf.unrealizedGain, currency)}
                 tone={asOf.unrealizedGain >= 0 ? 'pos' : 'neg'}
+                hint="Against cost, since purchase"
               />
             </div>
             {asOf.cashShortfall > 0 && (

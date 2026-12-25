@@ -19,7 +19,8 @@ import { Client, Family } from '@/types';
 import { useMarket } from '@/components/layout/MarketContext';
 import { AssetScopeSelect, useAssetScope } from '@/components/layout/AssetScopeContext';
 import { isUsableRange, rangeHint, todayIso, DEFAULT_INCEPTION_ISO } from '@/lib/custom-range';
-import { cn } from '@/lib/utils';
+import { clampZero, cn } from '@/lib/utils';
+import { signedPct } from '@/lib/returnBasis';
 import { Badge, Button, Input, Modal, Select, Skeleton, useToast } from '@/components/ui';
 
 /**
@@ -45,7 +46,6 @@ import { Badge, Button, Input, Modal, Select, Skeleton, useToast } from '@/compo
 /** What the statement is about: one mandate, or one household. */
 type Subject = { kind: 'client'; id: string } | { kind: 'family'; id: string };
 
-const signedPct = (v: number, dp = 2) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(dp)}%`;
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', {
@@ -267,7 +267,7 @@ export function PerformanceSummaryModal({
 
   const money = useCallback(
     (n: number) =>
-      n.toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', {
+      clampZero(n, 0).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', {
         style: 'currency',
         currency: currency || 'USD',
         maximumFractionDigits: 0,
