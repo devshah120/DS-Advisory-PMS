@@ -174,7 +174,7 @@ export function AttributionCard({
   if (!attribution) {
     return (
       <Card>
-        <CardHeader title="Top contributors & detractors" />
+        <CardHeader title="Top contributors & draggers" />
         <p className="mt-3 text-[13px] text-ink-tertiary">Security attribution could not be loaded.</p>
       </Card>
     );
@@ -189,7 +189,7 @@ export function AttributionCard({
   return (
     <Card>
       <CardHeader
-        title="Top contributors & detractors"
+        title="Top contributors & draggers"
         subtitle={`${fmtDate(a.from)} → ${fmtDate(a.to)} · contribution = net gain ÷ time-weighted capital`}
         action={
           <span className="whitespace-nowrap text-[12px] italic text-ink-tertiary">
@@ -199,7 +199,7 @@ export function AttributionCard({
       />
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
         <AttributionTable title="Top 5 Contributors" rows={a.top} money={money} empty="No security gained over this period." />
-        <AttributionTable title="Bottom 5 Detractors" rows={a.bottom} money={money} empty="No security lost over this period." />
+        <AttributionTable title="Bottom 5 Draggers" rows={a.bottom} money={money} empty="No security lost over this period." />
       </div>
 
       <p className="mt-3 text-[12px] leading-relaxed text-ink-tertiary">

@@ -258,6 +258,26 @@ export function newDoc(orientation: 'portrait' | 'landscape' = 'portrait'): jsPD
   return doc;
 }
 
+/**
+ * Breaks text into lines no wider than `width`, measured at the size and style
+ * it will be drawn in, and leaves the document set to them.
+ *
+ * `splitTextToSize` measures at whatever size happens to be current. The review
+ * pack wrapped its commentary while the size was still the 7pt of a caption and
+ * drew it at 9pt, so every line ran out through the side of its box.
+ */
+export function wrapText(
+  doc: jsPDF,
+  text: string,
+  width: number,
+  size: number,
+  style: FontStyle = 'normal',
+): string[] {
+  doc.setFont(PDF_FONT, style);
+  doc.setFontSize(size);
+  return doc.splitTextToSize(text, width) as string[];
+}
+
 /* ── Furniture ──────────────────────────────────────────────────────────── */
 
 /**
@@ -285,6 +305,9 @@ export function drawBanner(doc: jsPDF, docType?: string): number {
   return h + 20;
 }
 
+/** jsPDF's own line spacing at the 14pt the subject's name is set in. */
+const NAME_LINE_H = 14 * 1.15;
+
 /**
  * Who the statement is for, when it was struck, and the window it covers.
  * The sub-line is wrapped rather than clipped.
@@ -297,19 +320,22 @@ export function drawIdentity(
   y: number,
   stamp = 'Statement as at',
 ): number {
-  doc.setFont(PDF_FONT, 'bold');
-  doc.setFontSize(14);
-  doc.setTextColor(...INK);
-  doc.text(subject, MARGIN, y);
-
   doc.setFont(PDF_FONT, 'normal');
   doc.setFontSize(10);
   doc.setTextColor(...MUTED);
-  doc.text(`${stamp} ${fmtDate(asOf)}`, pageW(doc) - MARGIN, y, { align: 'right' });
+  const stamped = `${stamp} ${fmtDate(asOf)}`;
+  doc.text(stamped, pageW(doc) - MARGIN, y, { align: 'right' });
 
-  let cursor = y + 15;
+  // A long name wraps before it reaches the date.
+  const nameW = pageW(doc) - MARGIN * 2 - doc.getTextWidth(stamped) - 16;
+  const name = wrapText(doc, subject, nameW, 14, 'bold');
+  doc.setTextColor(...INK);
+  doc.text(name, MARGIN, y);
 
-  const wrapped = doc.splitTextToSize(subLine, pageW(doc) - MARGIN * 2);
+  let cursor = y + 15 + (name.length - 1) * NAME_LINE_H;
+
+  const wrapped = wrapText(doc, subLine, pageW(doc) - MARGIN * 2, 10);
+  doc.setTextColor(...MUTED);
   doc.text(wrapped, MARGIN, cursor);
   cursor += wrapped.length * 12;
 
@@ -402,9 +428,7 @@ export function drawFooter(
 ): void {
   const lines: string[] = [...notes, DISCLAIMER];
 
-  doc.setFont(PDF_FONT, 'italic');
-  doc.setFontSize(8);
-  const wrapped = lines.flatMap((l) => doc.splitTextToSize(l, pageW(doc) - MARGIN * 2) as string[]);
+  const wrapped = lines.flatMap((l) => wrapText(doc, l, pageW(doc) - MARGIN * 2, 8, 'italic'));
   const needed = wrapped.length * 10 + 20;
 
   let cursor = y + 14;

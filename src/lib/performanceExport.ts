@@ -1026,7 +1026,7 @@ function writeMatrixSheet(wb: ExcelJS.Workbook, m: PerformanceMatrix): void {
 }
 
 /**
- * Attribution: Top 5 Contributors (A–E) beside Bottom 5 Detractors (G–K), each
+ * Attribution: Top 5 Contributors (A–E) beside Bottom 5 Draggers (G–K), each
  * under a navy bar with a light-navy column header, as on the PDF.
  */
 function writeAttributionSheet(
@@ -1037,7 +1037,7 @@ function writeAttributionSheet(
 ): void {
   const widths = [30, 13, 14, 16, 14];
   const sheet = detailSheet(wb, 'Attribution', [...widths, 3, ...widths], 4);
-  writeTitleBar(sheet, 11, 'TOP CONTRIBUTORS & BOTTOM DETRACTORS');
+  writeTitleBar(sheet, 11, 'TOP CONTRIBUTORS & BOTTOM DRAGGERS');
   writeSubtitle(sheet, 11, window, amountsCaption(currency));
 
   const block = (col: number, title: string, rows: SecurityAttributionRow[], empty: string) => {
@@ -1092,7 +1092,7 @@ function writeAttributionSheet(
   };
 
   block(1, 'TOP 5 CONTRIBUTORS', a.top, 'No security gained over this period');
-  block(7, 'BOTTOM 5 DETRACTORS', a.bottom, 'No security lost over this period');
+  block(7, 'BOTTOM 5 DRAGGERS', a.bottom, 'No security lost over this period');
 }
 
 /**

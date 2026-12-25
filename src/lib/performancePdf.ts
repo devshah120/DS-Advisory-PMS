@@ -434,7 +434,7 @@ function drawMatrix(doc: jsPDF, m: PerformanceMatrix, y: number): number {
 }
 
 /**
- * Top 5 Contributors and Bottom 5 Detractors, side by side under a navy bar
+ * Top 5 Contributors and Bottom 5 Draggers, side by side under a navy bar
  * each, then the one line that ties them to the statement: every security's
  * gain, the account-level charges, and the Net Gain they sum to.
  */
@@ -491,7 +491,7 @@ function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: nu
   };
 
   const leftY = side('TOP 5 CONTRIBUTORS', a.top, MARGIN, 'No security gained over this period');
-  const rightY = side('BOTTOM 5 DETRACTORS', a.bottom, MARGIN + COL_W + GUTTER, 'No security lost over this period');
+  const rightY = side('BOTTOM 5 DRAGGERS', a.bottom, MARGIN + COL_W + GUTTER, 'No security lost over this period');
 
   let cursor = Math.max(leftY, rightY) + 12;
   const parts = [`All ${a.rows.length} securities ${money(a.securitiesGain)}`];

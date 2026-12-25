@@ -3,7 +3,7 @@ import { bridgeLine, bridgeText, tableTotal } from './attributionView';
 const row = (gain: number, contribution: number | null) => ({ gain, contribution });
 const sum = (values: number[]) => values.reduce((s, v) => s + v, 0);
 
-describe('contributors and detractors', () => {
+describe('contributors and draggers', () => {
   it('total to exactly the sum of the rows as printed', () => {
     // Exactly 2,701.35 and 1.80%: rounded once at the end, each would print one off its rows.
     const rows = [row(1500.45, 0.010046), row(900.45, 0.006046), row(300.45, 0.002046)];
@@ -12,7 +12,7 @@ describe('contributors and detractors', () => {
     expect((total.contribution! * 100).toFixed(2)).toBe(sum([1.0, 0.6, 0.2]).toFixed(2));
   });
 
-  it('total a detractors table the same way, and leave a missing share out', () => {
+  it('total a draggers table the same way, and leave a missing share out', () => {
     expect(tableTotal([row(-120.4, -0.0021), row(-80.4, null)])).toEqual({ gain: -200, contribution: -0.0021 });
     expect(tableTotal([row(-80.4, null)]).contribution).toBeNull();
   });

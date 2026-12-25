@@ -1,7 +1,7 @@
 import type { GainBridge, SecurityAttributionRow } from './performance-insights.api';
 
 /**
- * The totals under the contributors and detractors tables, and the line that
+ * The totals under the contributors and draggers tables, and the line that
  * walks from unrealized P&L to the period's Net Gain. The sheet, the PDF and
  * the workbook all read them from here.
  *

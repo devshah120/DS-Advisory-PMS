@@ -34,7 +34,9 @@ import type { MarketCapQuote } from '@/lib/market.api';
 import { useExportHygiene } from '@/components/holdings/ExportHygieneGate';
 import { portfolioHistoryApi, type PeriodOption, type PeriodReturn } from '@/lib/portfolio-history.api';
 import { familyPerformanceApi } from '@/lib/family-performance.api';
-import { reviewPackApi, type ReviewPack } from '@/lib/review-pack.api';
+import { reviewPackApi, type MacroEdit, type MacroPreview, type PackSelection, type ReviewPack } from '@/lib/review-pack.api';
+import { normaliseMacro, sameMacro } from '@/lib/macroCommentary';
+import { MacroCommentaryEditor } from './MacroCommentaryEditor';
 
 /**
  * The generate dialog behind the Holdings Statement, Client Review Pack and
@@ -151,7 +153,7 @@ function CommentarySection({ title, text }: { title: string; text?: string | nul
   return (
     <div>
       <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">{title}</p>
-      <p className="text-[13px] leading-relaxed text-ink-secondary">{text}</p>
+      <p className="whitespace-pre-line text-[13px] leading-relaxed text-ink-secondary">{text}</p>
     </div>
   );
 }
@@ -244,7 +246,17 @@ export function ReportGeneratorModal({
   const [stage, setStage] = useState<'idle' | 'analyzing' | 'macro' | 'writing' | 'ready'>('idle');
   const [aiBusy, setAiBusy] = useState(false);
   const [editingCommentary, setEditingCommentary] = useState(false);
-  const [draftEdits, setDraftEdits] = useState({ portfolioCommentary: '', macroCommentary: '', positioningCommentary: '' });
+  const [draftEdits, setDraftEdits] = useState({ portfolioCommentary: '', positioningCommentary: '' });
+
+  /** The Market & Macro section: what it opened on, and what it says now. */
+  const [macroPreview, setMacroPreview] = useState<MacroPreview | null>(null);
+  const [macro, setMacro] = useState<MacroEdit | null>(null);
+  const [macroLoading, setMacroLoading] = useState(false);
+  const [macroError, setMacroError] = useState<string | null>(null);
+  const [macroKey, setMacroKey] = useState(0);
+  const [saveMacroForAll, setSaveMacroForAll] = useState(false);
+  /** Differs from what the pack holds or, before there is one, from what the editor opened on. */
+  const macroEdited = macro !== null && !sameMacro(macro, pack?.macro ?? macroPreview);
 
   const spec = reportId ? REPORTS[reportId] : null;
   const isOpen = reportId !== null;
@@ -380,6 +392,61 @@ export function ReportGeneratorModal({
     setEditingCommentary(false);
   }, [subjectValue, reportId, period, customFrom, customTo]);
 
+  /** The pack the dialog is set to, or null while something is still to be chosen. */
+  const selection = useMemo<PackSelection | null>(() => {
+    const subject = subjectValue ? decodeSubject(subjectValue) : null;
+    if (reportId !== 'client-review' || !subject || !periodReady) return null;
+    return {
+      kind: subject.kind,
+      subjectId: subject.id,
+      periodCode: period,
+      range: isCustom ? { from: customFrom, to: customTo } : undefined,
+    };
+  }, [reportId, subjectValue, period, periodReady, isCustom, customFrom, customTo]);
+
+  // The period's market commentary. Cleared first: one period's figures must
+  // never sit under another's name while the new ones load.
+  useEffect(() => {
+    setMacroPreview(null);
+    setMacro(null);
+    setMacroError(null);
+    setSaveMacroForAll(false);
+    setMacroLoading(false);
+    if (!selection || isClientLogin) return;
+    let live = true;
+    setMacroLoading(true);
+    within(PORTFOLIO_WAIT_MS, reviewPackApi.getMacro(selection))
+      .then((preview) => {
+        if (!live) return;
+        setMacroPreview(preview);
+        // A pack may already be open by the time this arrives; its text wins.
+        setMacro((current) => current ?? { format: preview.format, highlights: preview.highlights });
+      })
+      .catch((err) => live && setMacroError(failureText(err)))
+      .finally(() => live && setMacroLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [selection, isClientLogin, macroKey]);
+
+  /** Shows a pack the server returned, with the editor on that pack's own market section. */
+  const showPack = (next: ReviewPack) => {
+    setPack(next);
+    if (next.macro) setMacro({ format: next.macro.format, highlights: next.macro.highlights });
+  };
+
+  /** Files the market section for the whole period when the box is ticked. True when it did. */
+  const saveMacroNote = async (): Promise<boolean> => {
+    if (!saveMacroForAll || !macro || !selection || normaliseMacro(macro).highlights.length === 0) return false;
+    setMacroPreview(await reviewPackApi.saveMacro(selection, normaliseMacro(macro)));
+    setSaveMacroForAll(false);
+    return true;
+  };
+
+  /** What a toast adds when the text was also saved for the period. */
+  const savedFor = (saved: boolean) =>
+    saved ? `Market commentary saved for all clients in ${macroPreview?.periodLabel ?? 'this period'}.` : undefined;
+
   /**
    * Runs the Automated Review Pack workflow — spec §66/§73. The progress
    * copy is cosmetic (the backend call is one round trip), but a manager
@@ -387,8 +454,7 @@ export function ReportGeneratorModal({
    * doing something rather than staring at a spinner for a few seconds.
    */
   const handleGenerateCommentary = async () => {
-    const decoded = subjectValue ? decodeSubject(subjectValue) : null;
-    if (!decoded || !periodReady) return;
+    if (!selection) return;
 
     setAiBusy(true);
     setStage('analyzing');
@@ -398,10 +464,17 @@ export function ReportGeneratorModal({
       await new Promise((r) => setTimeout(r, 250));
       setStage('writing');
 
-      const range = isCustom ? { from: customFrom, to: customTo } : undefined;
-      const result = await reviewPackApi.generate(decoded.kind, decoded.id, period, range);
-      setPack(result);
+      const saved = await saveMacroNote();
+      const sent = macro ? normaliseMacro(macro) : undefined;
+      let result = await reviewPackApi.generate(selection, sent);
+      // A pack that was already stored comes back as it was. Text the advisor
+      // changed before opening it still has to reach it.
+      if (sent && macroEdited && !sameMacro(result.macro, sent)) {
+        result = await reviewPackApi.editCommentary(result.id, { macro: sent });
+      }
+      showPack(result);
       setStage('ready');
+      if (saved) toast({ tone: 'success', title: 'Review pack ready', description: savedFor(saved) });
     } catch (err) {
       toast({ tone: 'error', title: 'Could not generate commentary', description: failureText(err) });
       setStage('idle');
@@ -415,14 +488,15 @@ export function ReportGeneratorModal({
     setAiBusy(true);
     setStage('writing');
     try {
-      const result = await reviewPackApi.regenerate(pack.id);
-      setPack(result);
-      setStage('ready');
+      const saved = await saveMacroNote();
+      showPack(await reviewPackApi.regenerate(pack.id, macro ? normaliseMacro(macro) : undefined));
       setEditingCommentary(false);
-      toast({ tone: 'success', title: 'Commentary regenerated' });
-    } catch {
-      toast({ tone: 'error', title: 'Could not regenerate commentary' });
+      toast({ tone: 'success', title: 'Commentary regenerated', description: savedFor(saved) });
+    } catch (err) {
+      toast({ tone: 'error', title: 'Could not regenerate commentary', description: failureText(err) });
     } finally {
+      // Back to the pack either way: a failure leaves the old one in place.
+      setStage('ready');
       setAiBusy(false);
     }
   };
@@ -431,18 +505,32 @@ export function ReportGeneratorModal({
     if (!pack) return;
     setDraftEdits({
       portfolioCommentary: pack.portfolioCommentary ?? '',
-      macroCommentary: pack.macroCommentary ?? '',
       positioningCommentary: pack.positioningCommentary ?? '',
     });
     setEditingCommentary(true);
+  };
+
+  /** Writes the market section into the open pack, and for the period when the box is ticked. */
+  const updateMacro = async () => {
+    if (!pack || !macro) return;
+    setAiBusy(true);
+    try {
+      const saved = await saveMacroNote();
+      if (macroEdited) showPack(await reviewPackApi.editCommentary(pack.id, { macro: normaliseMacro(macro) }));
+      toast({ tone: 'success', title: 'Market commentary updated', description: savedFor(saved) });
+    } catch (err) {
+      toast({ tone: 'error', title: 'Could not save the market commentary', description: failureText(err) });
+    } finally {
+      setAiBusy(false);
+    }
   };
 
   const saveCommentaryEdits = async () => {
     if (!pack) return;
     setAiBusy(true);
     try {
-      const result = await reviewPackApi.editCommentary(pack.id, draftEdits);
-      setPack(result);
+      // Not showPack: the market editor may hold changes of its own, still unsaved.
+      setPack(await reviewPackApi.editCommentary(pack.id, draftEdits));
       setEditingCommentary(false);
       toast({ tone: 'success', title: 'Commentary updated' });
     } catch {
@@ -461,8 +549,11 @@ export function ReportGeneratorModal({
     if (!pack || !data) return;
     setAiBusy(true);
     try {
+      // What is on screen is what gets approved, unsaved market edits included.
+      await saveMacroNote();
+      if (macro && macroEdited) await reviewPackApi.editCommentary(pack.id, { macro: normaliseMacro(macro) });
       const approved = await reviewPackApi.approve(pack.id);
-      setPack(approved);
+      showPack(approved);
       await reviewPackApi.downloadPdf(approved.id, `${data.name.replace(/[^\w]+/g, '_')}-review-${approved.periodCode.replace(/[^\w]+/g, '-')}.pdf`);
       toast({ tone: 'success', title: 'Review pack approved', description: `${data.name} · PDF downloaded` });
       onClose();
@@ -798,6 +889,21 @@ export function ReportGeneratorModal({
                   </div>
                 )}
 
+                {!isClientLogin && selection && (
+                  <MacroCommentaryEditor
+                    value={macro}
+                    preview={macroPreview}
+                    loading={macroLoading}
+                    error={macroError}
+                    onRetry={() => setMacroKey((k) => k + 1)}
+                    onChange={setMacro}
+                    edited={macroEdited}
+                    saveForAll={saveMacroForAll}
+                    onSaveForAll={setSaveMacroForAll}
+                    disabled={aiBusy}
+                  />
+                )}
+
                 <div className="rounded-[10px] border border-border bg-surface-2 p-4">
                   <div className="mb-3 flex items-center justify-between">
                     <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
@@ -843,6 +949,28 @@ export function ReportGeneratorModal({
 
                   {stage === 'ready' && pack && !editingCommentary && (
                     <div className="space-y-3">
+                      {pack.outdated && (
+                        <div className="flex gap-3 rounded-[10px] border border-warning/30 bg-warning-soft p-3">
+                          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+                          <p className="text-[12px] leading-relaxed text-ink-secondary">
+                            <span className="font-semibold text-ink">This pack needs regenerating.</span> It was written
+                            before its figures were matched to the Performance page, so its contributions and trades
+                            may be wrong. If a client already has it, check their copy.
+                          </p>
+                        </div>
+                      )}
+                      {(macroEdited || saveMacroForAll) && (
+                        <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border bg-surface p-3">
+                          <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-ink-secondary">
+                            {macroEdited
+                              ? 'Your market commentary changes are not in this pack yet.'
+                              : `The market commentary will be saved for all clients in ${macroPreview?.periodLabel}.`}
+                          </p>
+                          <Button variant="outline" size="sm" onClick={updateMacro} loading={aiBusy}>
+                            {macroEdited ? 'Update pack' : 'Save'}
+                          </Button>
+                        </div>
+                      )}
                       {pack.headline && <p className="text-[13px] font-semibold text-ink">{pack.headline}</p>}
 
                       <CommentarySection title="Portfolio Commentary" text={pack.portfolioCommentary} />
@@ -897,16 +1025,6 @@ export function ReportGeneratorModal({
                           rows={4}
                           value={draftEdits.portfolioCommentary}
                           onChange={(e) => setDraftEdits((d) => ({ ...d, portfolioCommentary: e.target.value }))}
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">
-                          Market &amp; Macro
-                        </span>
-                        <Textarea
-                          rows={3}
-                          value={draftEdits.macroCommentary}
-                          onChange={(e) => setDraftEdits((d) => ({ ...d, macroCommentary: e.target.value }))}
                         />
                       </label>
                       <label className="block">
