@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Users, Wallet, TrendingUp, PiggyBank, Plus, Trash2, Pencil } from 'lucide-react';
+import { Users, Wallet, PiggyBank, Plus, Trash2, Pencil } from 'lucide-react';
 import { clientsApi } from '@/lib/clients.api';
 import {
   formatCurrency,
@@ -80,9 +80,6 @@ export default function ClientsPage() {
 
   const totalAum = clients.reduce((s, c) => s + c.portfolioValue, 0);
   const totalCash = clients.reduce((s, c) => s + c.cashBalance, 0);
-  const avgXirr = clients.length
-    ? clients.reduce((s, c) => s + c.xirr, 0) / clients.length
-    : 0;
 
   const handleDelete = async (client: Client) => {
     // A delete is a hard cascade (holdings, ledger, valuations, the client's
@@ -233,16 +230,10 @@ export default function ClientsPage() {
     <>
       <div className="space-y-6">
         {/* Summary */}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <SummaryTile icon={<Users className="h-4 w-4" />} label="Total Clients" value={String(clients.length)} />
           <SummaryTile icon={<Wallet className="h-4 w-4" />} label="Total AUM" value={formatCompactCurrency(totalAum, currency)} />
           <SummaryTile icon={<PiggyBank className="h-4 w-4" />} label="Total Cash" value={formatCompactCurrency(totalCash, currency)} />
-          <SummaryTile
-            icon={<TrendingUp className="h-4 w-4" />}
-            label="Average XIRR"
-            value={`${avgXirr.toFixed(1)}%`}
-            tone={avgXirr >= 0 ? 'success' : 'danger'}
-          />
         </div>
 
         <DataTable
@@ -268,12 +259,10 @@ function SummaryTile({
   icon,
   label,
   value,
-  tone,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
-  tone?: 'success' | 'danger';
 }) {
   return (
     <Card padding="md" hover>
@@ -283,14 +272,7 @@ function SummaryTile({
         </span>
         <div className="min-w-0">
           <p className="text-xs font-medium text-ink-secondary">{label}</p>
-          <p
-            className={cn(
-              'value-display text-lg font-semibold',
-              tone === 'success' ? 'text-success' : tone === 'danger' ? 'text-danger' : 'text-ink'
-            )}
-          >
-            {value}
-          </p>
+          <p className="value-display text-lg font-semibold text-ink">{value}</p>
         </div>
       </div>
     </Card>
