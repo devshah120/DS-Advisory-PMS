@@ -57,7 +57,7 @@ export function TopHoldingsList({ holdings }: { holdings: TopHolding[] }) {
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full" style={{ background: REST_COLOR }}>
               <span className="h-1.5 w-1.5 rounded-full bg-white" />
             </span>
-            <span>Rest of portfolio ({rest.length} holdings)</span>
+            <span>Rest of holdings ({rest.length} holdings)</span>
           </span>
           <span className={cn('shrink-0 font-semibold tabular-nums text-ink-secondary')}>
             {(restWeight * 100).toFixed(1)}%

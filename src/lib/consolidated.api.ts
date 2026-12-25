@@ -49,7 +49,10 @@ export interface ConsolidatedOverview {
   baseCurrency: BaseCurrency;
   currency: BaseCurrency;
   fx: FxSpot;
+  /** Holdings plus cash. Read it through `overviewAum` (lib/allocation.ts). */
   totalAUM: number;
+  /** The securities alone. Absent from an API whose totalAUM left cash out. */
+  holdingsValue?: number;
   totalCash: number;
   numClients: number;
   numHoldings: number;

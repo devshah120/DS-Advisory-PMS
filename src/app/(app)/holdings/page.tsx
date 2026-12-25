@@ -8,7 +8,6 @@ import {
   TrendingUp,
   Layers,
   Wallet,
-  PiggyBank,
   Trash2,
   Pencil,
   Users,
@@ -963,10 +962,46 @@ function BookHoldingsPage() {
     );
   }
 
+  /**
+   * Each account's idle cash, once per account. The roster is the source, since
+   * an account with cash and no positions has no holding row; the balance
+   * joined onto the holdings covers a roster that is late or failed to load.
+   */
+  const cashByClient = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const h of allHoldings) map.set(h.clientId, Number(h.client?.cashBalance) || 0);
+    // Only this book's accounts: just after a book switch the roster can still
+    // be the other book's, and rupees must never be added to dollars.
+    for (const c of allClients) if (c.market === market) map.set(c.id, Number(c.cashBalance) || 0);
+    return map;
+  }, [allHoldings, allClients, market]);
+
+  /** Each account's securities at market, whatever the Asset View. */
+  const heldByClient = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const h of allHoldings) map.set(h.clientId, (map.get(h.clientId) ?? 0) + h.marketValue);
+    return map;
+  }, [allHoldings]);
+
+  /** An account's total AUM: its securities plus its cash. The Asset View never changes it. */
+  const aumOfClient = (id: string) => (heldByClient.get(id) ?? 0) + (cashByClient.get(id) ?? 0);
+
   /** Idle cash across every client in the book: the Cash sleeve's balance line. */
-  const bookCash = useMemo(() => allClients.reduce((s, c) => s + (Number(c.cashBalance) || 0), 0), [allClients]);
-  /** Cash belongs to the whole book, so a one-vehicle Asset View carries none. */
+  const bookCash = useMemo(() => [...cashByClient.values()].reduce((s, v) => s + v, 0), [cashByClient]);
+  /** The cash LINE belongs to the whole book, so a one-vehicle Asset View lists none. */
   const viewCash = scope === 'ALL' ? bookCash : 0;
+
+  /**
+   * Tier 1: the whole book by asset class, cash in the Cash class. Always the
+   * whole book, so its total is the AUM (holdings plus cash) and the cash
+   * allocation reads the same under every Asset View.
+   */
+  const pageClassValues: ClassValues = useMemo(
+    () => classValues(allHoldings, (h) => ({ assetClass: classOf(h.ticker, h.company, h.sector), value: h.marketValue }), bookCash),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- classOf reads classOfTicker
+    [allHoldings, bookCash, classOfTicker],
+  );
+  const bookAum = totalOf(pageClassValues);
 
   const symbolRows: SymbolRow[] = useMemo(() => {
     const map = new Map<string, SymbolRow>();
@@ -997,9 +1032,8 @@ function BookHoldingsPage() {
     });
     const rows = [...map.values()];
     const sleeves = classValues(rows, (r) => ({ assetClass: r.assetClass, value: r.totalMarketValue }), viewCash);
-    const whole = totalOf(sleeves);
     for (const r of rows) {
-      r.allocPercent = basis === 'sleeve' ? shareOf(r.totalMarketValue, sleeves[r.assetClass]) : shareOf(r.totalMarketValue, whole);
+      r.allocPercent = basis === 'sleeve' ? shareOf(r.totalMarketValue, sleeves[r.assetClass]) : shareOf(r.totalMarketValue, bookAum);
     }
     // The Indian book is discussed by company name — a manager says "Finolex
     // Cables", not "FINCABLES.NS" — so it reads as an alphabetical roster of
@@ -1008,14 +1042,7 @@ function BookHoldingsPage() {
       ? rows.sort((a, b) => (a.company ?? '').localeCompare(b.company ?? '', 'en-IN'))
       : rows.sort((a, b) => b.totalMarketValue - a.totalMarketValue);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- classOf reads classOfTicker
-  }, [holdings, market, basis, viewCash, classOfTicker]);
-
-  /** Tier 1: the viewed book by asset class, cash in the Cash class. */
-  const pageClassValues: ClassValues = useMemo(
-    () => classValues(holdings, (h) => ({ assetClass: classOf(h.ticker, h.company, h.sector), value: h.marketValue }), viewCash),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- classOf reads classOfTicker
-    [holdings, viewCash, classOfTicker],
-  );
+  }, [holdings, market, basis, viewCash, bookAum, classOfTicker]);
 
   const clientRows: ClientRow[] = useMemo(() => {
     const map = new Map<string, ClientRow>();
@@ -1028,11 +1055,8 @@ function BookHoldingsPage() {
           holdings: 0,
           marketValue: 0,
           pnl: 0,
-          // Cash is a property of the client, not the position — read once off the
-          // joined record. Portfolio value is derived live (holdings + cash) rather
-          // than read from the stale stored column, which is known to drift to $0.
           portfolioValue: 0,
-          cashBalance: h.client?.cashBalance ?? 0,
+          cashBalance: 0,
           cashWeight: 0,
         };
       cur.holdings += 1;
@@ -1040,18 +1064,35 @@ function BookHoldingsPage() {
       cur.pnl += h.unrealizedPnL;
       map.set(h.clientId, cur);
     });
-    // Finalize the derived columns once every position has been summed.
+    // An account holding only cash is still AUM: without it the table would
+    // not add up to the total above.
+    if (scope === 'ALL') {
+      for (const c of allClients) {
+        if (map.has(c.id) || !((cashByClient.get(c.id) ?? 0) > 0) || c.market !== market) continue;
+        map.set(c.id, {
+          clientId: c.id,
+          clientName: c.name,
+          holdings: 0,
+          marketValue: 0,
+          pnl: 0,
+          portfolioValue: 0,
+          cashBalance: 0,
+          cashWeight: 0,
+        });
+      }
+    }
+    // Portfolio value is derived live (all holdings + cash) rather than read from
+    // the stale stored column, which is known to drift to $0. Market Value follows
+    // the Asset View; portfolio value and Cash % are the account's own, always.
     return [...map.values()]
       .map((c) => {
-        const portfolioValue = c.marketValue + c.cashBalance;
-        return {
-          ...c,
-          portfolioValue,
-          cashWeight: portfolioValue > 0 ? (c.cashBalance / portfolioValue) * 100 : 0,
-        };
+        const cashBalance = cashByClient.get(c.clientId) ?? 0;
+        const portfolioValue = aumOfClient(c.clientId);
+        return { ...c, cashBalance, portfolioValue, cashWeight: shareOf(cashBalance, portfolioValue) };
       })
-      .sort((a, b) => b.marketValue - a.marketValue);
-  }, [holdings]);
+      .sort((a, b) => b.marketValue - a.marketValue || b.cashBalance - a.cashBalance);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- aumOfClient reads the two maps
+  }, [holdings, scope, market, allClients, cashByClient, heldByClient]);
 
   /**
    * Household summary rows for the By Client table.
@@ -1099,15 +1140,10 @@ function BookHoldingsPage() {
       map.set(family.id, cur);
     }
 
-    // Cash comes from the roster, not the lots: a member holding cash but no
-    // positions contributes no holding rows at all, and their balance is still
-    // the household's buying power.
-    const cashOf = new Map(allClients.map((c) => [c.id, c.cashBalance ?? 0]));
-
     return families
       .map((family) => {
         const acc = map.get(family.id);
-        const cashBalance = family.members.reduce((s, m) => s + (cashOf.get(m.id) ?? 0), 0);
+        const cashBalance = family.members.reduce((s, m) => s + (cashByClient.get(m.id) ?? 0), 0);
         const marketValue = acc?.marketValue ?? 0;
         return {
           familyId: family.id,
@@ -1118,17 +1154,14 @@ function BookHoldingsPage() {
           marketValue,
           pnl: acc?.pnl ?? 0,
           cashBalance,
-          portfolioValue: marketValue + cashBalance,
+          portfolioValue: family.members.reduce((s, m) => s + aumOfClient(m.id), 0),
         };
       })
       .sort((a, b) => b.marketValue - a.marketValue);
-  }, [families, holdings, allClients]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- aumOfClient reads the two maps
+  }, [families, holdings, cashByClient, heldByClient]);
 
-  const totalMv = holdings.reduce((s, h) => s + h.marketValue, 0);
   const totalPnl = holdings.reduce((s, h) => s + h.unrealizedPnL, 0);
-  // House-wide idle cash, summed per client (never per position, or a client's
-  // balance would be counted once for every holding they own).
-  const totalCash = clientRows.reduce((s, c) => s + c.cashBalance, 0);
   // Sleeve values for the asset strip, from the WHOLE book whatever the view.
   const sleeves = useMemo(
     () => sleeveTotals(allHoldings, (h) => ({ ticker: h.ticker, value: h.marketValue, cost: h.marketValue - h.unrealizedPnL })),
@@ -1205,7 +1238,7 @@ function BookHoldingsPage() {
    */
   async function exportOwnHoldingsWorkbook(keep: (h: HoldingRow) => boolean) {
     const own = clientRows[0];
-    if (!own) {
+    if (!own?.holdings) {
       toast({ tone: 'warning', title: 'Nothing to export', description: 'There are no open positions.' });
       return;
     }
@@ -1342,16 +1375,16 @@ function BookHoldingsPage() {
     return Math.abs(lotTotals.netQuantity - activeLotPosition.quantity) > 1e-6;
   }, [activeLotPosition, lotsLoading, lotsError, lots.length, lotTotals.netQuantity]);
 
-  /** Tier 1 for the open client: their book by asset class, cash in the Cash class. */
+  /** Tier 1 for the open client: their whole account by asset class, cash included, under every Asset View. */
   const clientClassValues: ClassValues = useMemo(
     () =>
       classValues(
-        clientPositions,
-        (r) => ({ assetClass: classOf(r.symbol, r.name, r.sector), value: r.currentValue }),
-        scope === 'ALL' ? activeClient?.cashBalance ?? 0 : 0,
+        activeClient ? allHoldings.filter((h) => h.clientId === activeClient.clientId) : [],
+        (h) => ({ assetClass: classOf(h.ticker, h.company, h.sector), value: h.quantity * h.currentPrice }),
+        activeClient?.cashBalance ?? 0,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- classOf reads classOfTicker
-    [clientPositions, activeClient, scope, classOfTicker],
+    [allHoldings, activeClient, classOfTicker],
   );
 
   /**
@@ -1365,24 +1398,35 @@ function BookHoldingsPage() {
       (r) => ({ assetClass: classOf(r.symbol, r.name, r.sector), value: r.currentValue }),
       0,
       basis,
+      totalOf(clientClassValues),
     );
     return clientPositions.map((r, i) => ({ ...r, allocPercent: weights[i] }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- classOf reads classOfTicker
-  }, [clientPositions, basis, classOfTicker]);
+  }, [clientPositions, clientClassValues, basis, classOfTicker]);
 
   /** The household's merged positions with each one's asset class. */
   const familyClassOf = (p: FamilyPosition) => classOf(p.ticker, p.company, p.sector);
 
-  /** Tier 1 for the open household, cash in the Cash class. */
-  const familyClassValues: ClassValues | null = useMemo(() => {
+  /** Tier 1 for the open household: every member's holdings and cash, under every Asset View. */
+  const familyBookClasses: ClassValues | null = useMemo(() => {
     if (!familyAggregate) return null;
+    return classValues(
+      familyAggregate.positions,
+      (p) => ({ assetClass: familyClassOf(p), value: p.marketValue }),
+      familyAggregate.totals.cashBalance,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- familyClassOf reads classOfTicker
+  }, [familyAggregate, classOfTicker]);
+
+  /** The same for the selected Asset View alone: what a one-vehicle export's sleeves divide by. */
+  const familyClassValues: ClassValues | null = useMemo(() => {
+    if (!familyAggregate || scope === 'ALL') return familyBookClasses;
     return classValues(
       familyAggregate.positions.filter((p) => inAssetScope(p.ticker, scope)),
       (p) => ({ assetClass: familyClassOf(p), value: p.marketValue }),
-      scope === 'ALL' ? familyAggregate.totals.cashBalance : 0,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- familyClassOf reads classOfTicker
-  }, [familyAggregate, scope, classOfTicker]);
+  }, [familyAggregate, familyBookClasses, scope, classOfTicker]);
 
   /**
    * The household's Equity Sector Allocation: equities only, each sector a
@@ -1408,7 +1452,7 @@ function BookHoldingsPage() {
   const familyPositionsShown: FamilyPosition[] = useMemo(() => {
     if (!familyAggregate) return [];
     const rows = familyAggregate.positions.filter((p) => inAssetScope(p.ticker, scope));
-    const weights = weightsByBasis(rows, (p) => ({ assetClass: familyClassOf(p), value: p.marketValue }), 0, basis);
+    const weights = weightsByBasis(rows, (p) => ({ assetClass: familyClassOf(p), value: p.marketValue }), 0, basis, familyAggregate.totals.portfolioValue);
     return rows.map((p, i) => ({ ...p, weight: weights[i] }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- familyClassOf reads classOfTicker
   }, [familyAggregate, scope, basis, classOfTicker]);
@@ -2559,6 +2603,10 @@ function BookHoldingsPage() {
     },
   ];
 
+  /** Said on the summary while an Asset View narrows the tables but not the AUM. */
+  const wholeBookNote =
+    scope === 'ALL' ? undefined : `Whole portfolio, cash included. The positions listed below are ${ASSET_SCOPE_LABEL[scope].toLowerCase()} only.`;
+
   usePageHeading(
     {
       title: "Holdings & Allocations",
@@ -2605,33 +2653,27 @@ function BookHoldingsPage() {
   return (
     <>
       <div className="space-y-6">
-        {/* The book by asset class. Shown once the book holds funds at all; a
-            pure-equity book has nothing to split. */}
+        {/* Tier 1: total AUM (holdings + cash) and every asset class against it.
+            The one place this page states its AUM and its cash. */}
+        {!loading && bookAum > 0 && (
+          <AssetClassSummary values={pageClassValues} currency={currency} note={wholeBookNote} />
+        )}
+
+        {/* Equities against mutual funds. Shown once the book holds funds at
+            all; a pure-equity book has nothing to split. */}
         {sleeves.MF.count > 0 && (
           <AssetSummaryStrip
             equityValue={sleeves.EQUITY.value}
             mfValue={sleeves.MF.value}
-            cash={bookCash}
+            aum={bookAum}
             currency={currency}
             scope={scope}
             onScope={setScope}
           />
         )}
 
-        {/* Tier 1: every asset class against the whole portfolio (100%). */}
-        {!loading && totalOf(pageClassValues) > 0 && (
-          <AssetClassSummary values={pageClassValues} currency={currency} />
-        )}
-
         {/* Summary */}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-          <SummaryTile icon={<Wallet className="h-4 w-4" />} label="Total Market Value" value={formatCompactCurrency(totalMv, currency)} />
-          <SummaryTile
-            icon={<PiggyBank className="h-4 w-4" />}
-            label="Deployable Cash"
-            value={formatCompactCurrency(totalCash, currency)}
-            hint={totalMv + totalCash > 0 ? `${formatPct((totalCash / (totalMv + totalCash)) * 100)} of assets` : undefined}
-          />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <SummaryTile
             icon={<TrendingUp className="h-4 w-4" />}
             label="Unrealized P&L"
@@ -2890,8 +2932,7 @@ function BookHoldingsPage() {
         description={
           activeFamily
             ? `${activeFamily.accounts} account${activeFamily.accounts === 1 ? '' : 's'} combined · ` +
-              `${activeFamily.positions} unique position${activeFamily.positions === 1 ? '' : 's'} · ` +
-              `${formatCurrency(activeFamily.portfolioValue, currency)} total`
+              `${activeFamily.positions} unique position${activeFamily.positions === 1 ? '' : 's'}`
             : ''
         }
         width={1180}
@@ -2913,7 +2954,12 @@ function BookHoldingsPage() {
 
             {!familyLoading && familyAggregate && (
               <>
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+                {/* Tier 1: the household's AUM (holdings + cash) by asset class. */}
+                {familyBookClasses && totalOf(familyBookClasses) > 0 && (
+                  <AssetClassSummary values={familyBookClasses} currency={currency} note={wholeBookNote} />
+                )}
+
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                   <SummaryTile
                     icon={<Wallet className="h-4 w-4" />}
                     label="Cost Basis"
@@ -2923,13 +2969,6 @@ function BookHoldingsPage() {
                     icon={<TrendingUp className="h-4 w-4" />}
                     label="Market Value"
                     value={formatCurrency(familyAggregate.totals.marketValue, currency)}
-                    hint={`${formatCurrency(familyAggregate.totals.portfolioValue, currency)} incl. cash`}
-                  />
-                  <SummaryTile
-                    icon={<PiggyBank className="h-4 w-4" />}
-                    label="Cash"
-                    value={formatCurrency(familyAggregate.totals.cashBalance, currency)}
-                    hint="Across every member account"
                   />
                   <SummaryTile
                     icon={<Briefcase className="h-4 w-4" />}
@@ -2967,11 +3006,6 @@ function BookHoldingsPage() {
                     ))}
                   </div>
                 </Card>
-
-                {/* Tier 1: the household by asset class (100% of the portfolio). */}
-                {familyClassValues && totalOf(familyClassValues) > 0 && (
-                  <AssetClassSummary values={familyClassValues} currency={currency} />
-                )}
 
                 {/* Combined sector allocation: equities only, % of Equity */}
                 {familyEquitySectors.length > 0 && (
@@ -3108,11 +3142,7 @@ function BookHoldingsPage() {
         title={activeClient ? `${activeClient.clientName} — Holdings` : ''}
         description={
           activeClient
-            ? `${clientPositions.length} position${clientPositions.length === 1 ? '' : 's'} · ${formatCurrency(
-                clientTotals.currentValue
-              , currency)} invested · ${formatCurrency(activeClient.cashBalance, currency)} cash (${formatPct(
-                activeClient.cashWeight
-              )} of portfolio)`
+            ? `${clientPositions.length} position${clientPositions.length === 1 ? '' : 's'}`
             : ''
         }
         width={1180}
@@ -3120,23 +3150,17 @@ function BookHoldingsPage() {
       >
         {activeClient && (
           <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+            {/* Tier 1: the client's AUM (holdings + cash) by asset class. */}
+            {totalOf(clientClassValues) > 0 && (
+              <AssetClassSummary values={clientClassValues} currency={currency} note={wholeBookNote} />
+            )}
+
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <SummaryTile icon={<Wallet className="h-4 w-4" />} label="Cost Basis" value={formatCurrency(clientTotals.costBasisTotal, currency)} />
               <SummaryTile
                 icon={<Briefcase className="h-4 w-4" />}
                 label="Current Value"
                 value={formatCurrency(clientTotals.currentValue, currency)}
-                hint={
-                  activeClient.cashBalance > 0
-                    ? `${formatCurrency(clientTotals.currentValue + activeClient.cashBalance, currency)} incl. cash`
-                    : undefined
-                }
-              />
-              <SummaryTile
-                icon={<PiggyBank className="h-4 w-4" />}
-                label="Cash Available"
-                value={formatCurrency(activeClient.cashBalance, currency)}
-                hint={`${formatPct(activeClient.cashWeight)} of portfolio · deploy or hold`}
               />
               <SummaryTile
                 icon={<TrendingUp className="h-4 w-4" />}
@@ -3180,9 +3204,6 @@ function BookHoldingsPage() {
                 </div>
               </div>
             </div>
-
-            {/* Tier 1: the client's book by asset class (100% of the portfolio). */}
-            {totalOf(clientClassValues) > 0 && <AssetClassSummary values={clientClassValues} currency={currency} />}
 
             <div className="flex flex-wrap items-center justify-end gap-2">
               <AllocationBasisToggle value={basis} onChange={setBasis} />

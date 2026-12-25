@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { Card } from '@/components/ui';
 import { cn, formatCurrency } from '@/lib/utils';
 import { classSummary, formatWeight, totalOf, type AssetClass, type ClassValues } from '@/lib/allocation';
@@ -20,19 +21,28 @@ const CLASS_COLOR: Record<AssetClass, string> = {
  * portfolio, cash included, so the four lines sum to 100%. Every class is
  * listed, an empty one at 0.00%, since "no fixed income" is itself an answer.
  *
- * One card the width of the page: the total, a single bar split by class,
- * and a column per class with its value and share. Tier 2, each position
- * inside its class, is the grouped holdings table below.
+ * One card the width of the page: total AUM (holdings plus cash), a single bar
+ * split by class, and a column per class with its value and share. Tier 2, each
+ * position inside its class, is the grouped holdings table below.
+ *
+ * This card is where a page states its AUM and its cash. Do not repeat either
+ * in a tile beside it; where the page already headlines the AUM (the
+ * Dashboard), pass `showTotal={false}`.
  */
 export function AssetClassSummary({
   values,
   currency,
   title = 'Asset Class Summary',
+  note,
+  showTotal = true,
   className,
 }: {
   values: ClassValues;
   currency: string;
   title?: string;
+  /** A line under the title: what the figures cover, or the rate they used. */
+  note?: ReactNode;
+  showTotal?: boolean;
   className?: string;
 }) {
   const lines = classSummary(values);
@@ -41,12 +51,16 @@ export function AssetClassSummary({
   return (
     <Card padding="md" className={className}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-ink-secondary">{title}</p>
-        <p className="text-xs text-ink-tertiary">
-          Total Portfolio{' '}
-          <span className="value-display text-base font-semibold text-ink">{formatCurrency(total, currency)}</span>
-          <span className="ml-1.5 tabular-nums">· {formatWeight(total > 0 ? 100 : 0)}</span>
-        </p>
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-ink-secondary">{title}</p>
+          {note && <p className="mt-0.5 text-xs text-ink-tertiary">{note}</p>}
+        </div>
+        {showTotal && (
+          <p className="text-xs text-ink-tertiary">
+            Total AUM (holdings + cash){' '}
+            <span className="value-display ml-1 text-xl font-semibold text-ink">{formatCurrency(total, currency)}</span>
+          </p>
+        )}
       </div>
 
       {/* One bar, the whole portfolio, split by class. */}

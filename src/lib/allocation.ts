@@ -2,6 +2,9 @@
  * Two-tier, sleeve-based allocation: the house rule for every holdings table,
  * allocation table and export.
  *
+ * Total AUM is always holdings PLUS cash. It is the one denominator for the
+ * cash allocation, for every asset class and for "% of total".
+ *
  *   Tier 1 (the asset class summary): each asset class as a share of the WHOLE
  *   portfolio, cash included. Cash, Commodities, Fixed Income and Equity sum
  *   to 100%.
@@ -164,6 +167,15 @@ export function shareOf(part: number, whole: number): number {
   return whole > 0 ? (part / whole) * 100 : 0;
 }
 
+/**
+ * A dashboard rollup's AUM: securities plus cash. An API from before AUM
+ * counted cash sends no `holdingsValue`, and its `totalAUM` is the securities
+ * alone, so this reads right against either version.
+ */
+export function overviewAum(o: { totalAUM: number; totalCash: number; holdingsValue?: number }): number {
+  return (o.holdingsValue ?? o.totalAUM) + o.totalCash;
+}
+
 export interface ClassSummaryLine {
   assetClass: AssetClass;
   label: string;
@@ -213,16 +225,18 @@ export const EXCEL_WEIGHT_FORMAT = '[=0]0.00%;[<0.00005]"<0.01%";0.00%';
 /**
  * Each row's allocation, 0–100, in the rows' own order: against its asset
  * class ('sleeve') or against the whole (`'total'`), with `cash` counted in
- * the Cash sleeve and in the whole.
+ * the Cash sleeve and in the whole. When `rows` are only part of the portfolio
+ * (an Asset View), pass its total AUM as `aum`: "% of total" divides by that.
  */
 export function weightsByBasis<T>(
   rows: T[],
   pick: (row: T) => { assetClass: AssetClass; value: number },
   cash: number,
   basis: AllocationBasis,
+  aum?: number,
 ): number[] {
   const sleeves = classValues(rows, pick, cash);
-  const whole = totalOf(sleeves);
+  const whole = aum ?? totalOf(sleeves);
   return rows.map((row) => {
     const { assetClass, value } = pick(row);
     return basis === 'sleeve' ? shareOf(value, sleeves[assetClass]) : shareOf(value, whole);

@@ -8,7 +8,7 @@ import {
   type ConsolidatedHoldings,
   type ConsolidatedOverview,
 } from '@/lib/consolidated.api';
-import { assetClassOf, classValues } from '@/lib/allocation';
+import { assetClassOf, classValues, formatWeight, overviewAum, shareOf } from '@/lib/allocation';
 import { AssetClassSummary } from '@/components/holdings/AssetClassSummary';
 import { FlagIcon } from '@/components/ui/FlagIcon';
 import { MARKET_META } from '@/lib/market-scope';
@@ -141,10 +141,11 @@ export default function DashboardPage() {
               <StatCard
                 index={0}
                 label="Total AUM"
-                value={overview.totalAUM}
+                value={overviewAum(overview)}
                 format={(n) => formatCompactCurrency(n, currency)}
                 icon={<Landmark className="h-4 w-4" />}
                 accent="brand"
+                sublabel="Holdings + cash"
               />
               <StatCard
                 index={1}
@@ -154,8 +155,8 @@ export default function DashboardPage() {
                 icon={<PiggyBank className="h-4 w-4" />}
                 accent="neutral"
                 sublabel={
-                  overview.totalAUM + overview.totalCash > 0
-                    ? `${((overview.totalCash / (overview.totalAUM + overview.totalCash)) * 100).toFixed(1)}% of assets`
+                  overviewAum(overview) > 0
+                    ? `${formatWeight(shareOf(overview.totalCash, overviewAum(overview)))} of AUM`
                     : undefined
                 }
               />
@@ -192,6 +193,8 @@ export default function DashboardPage() {
                 values={globalClasses}
                 currency={currency}
                 title={`Asset Class Summary · Both books in ${currency}`}
+                // Total AUM already heads the page.
+                showTotal={false}
               />
             ) : (
               <div className="card p-5">
@@ -242,7 +245,7 @@ export default function DashboardPage() {
           <Card className="flex h-full flex-col">
             <CardHeader
               title="Top Holdings"
-              subtitle="Top 10 stocks by combined market value across every client"
+              subtitle="Top 10 stocks across every client, as a share of total AUM"
             />
             <div className="mt-4 flex-1">
               {overviewLoading || !overview ? (
@@ -307,9 +310,10 @@ export default function DashboardPage() {
 }
 
 /**
- * The Global view's headline split: each book in its own currency and in the
- * base currency, its share of the whole, and the rate every figure on the page
- * was converted at, so nobody has to wonder which rate that was.
+ * The Global view's split by book: each book in its own currency and in the
+ * base currency, its share of total AUM, and the rate every figure on the page
+ * was converted at, so nobody has to wonder which rate that was. The total
+ * itself is the Total AUM card above, and is not repeated here.
  */
 function NetWorthSplit({ overview, loading }: { overview: ConsolidatedOverview | null; loading: boolean }) {
   if (loading || !overview) {
@@ -322,14 +326,13 @@ function NetWorthSplit({ overview, loading }: { overview: ConsolidatedOverview |
     );
   }
   const base = overview.currency;
-  const total = overview.totalAUM + overview.totalCash;
   const fx = overview.fx;
   return (
     <Card padding="md">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-secondary">
           <Globe2 className="h-3.5 w-3.5 text-brand" />
-          Consolidated Net Worth
+          Net Worth by Book · Holdings + cash in {base}
         </p>
         <p className="text-xs text-ink-tertiary" title={fx.source}>
           USD/INR <span className="font-semibold tabular-nums text-ink">{fx.rate.toFixed(2)}</span>
@@ -338,8 +341,6 @@ function NetWorthSplit({ overview, loading }: { overview: ConsolidatedOverview |
           </span>
         </p>
       </div>
-      <p className="value-display mt-2 text-[26px] font-semibold text-ink">{formatCurrency(total, base)}</p>
-      <p className="text-xs text-ink-tertiary">Holdings and cash, both books, in {base}</p>
 
       <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-surface-3">
         {overview.books.map((b, i) => (

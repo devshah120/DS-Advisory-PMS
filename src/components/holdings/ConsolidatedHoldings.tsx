@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Globe2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button, Card, EmptyState, Select, Skeleton, useToast } from '@/components/ui';
 import { FlagIcon } from '@/components/ui/FlagIcon';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
@@ -16,6 +16,7 @@ import {
   classValues,
   formatWeight,
   shareOf,
+  totalOf,
   type AssetClass,
 } from '@/lib/allocation';
 import { inAssetScope } from '@/lib/asset-class';
@@ -153,17 +154,36 @@ export function ConsolidatedHoldings() {
   // Sleeves for the table: the shown rows, plus cash when the whole book is shown.
   const cash = scope === 'ALL' ? data.totals.cash : 0;
   const sleeves = classValues(rows, (r) => ({ assetClass: r.assetClass, value: r.p.marketValueBase }), cash);
-  const whole = Object.values(sleeves).reduce((s, v) => s + v, 0);
+  /** What the table lists; the whole portfolio when no Asset View narrows it. */
+  const shownValue = totalOf(sleeves);
+  /** Total AUM, holdings plus cash, whatever the Asset View: what "% of Total" divides by. */
+  const whole = data.totals.portfolioValue;
   const weightOf = (r: (typeof rows)[number]) =>
     basis === 'sleeve' ? shareOf(r.p.marketValueBase, sleeves[r.assetClass]) : shareOf(r.p.marketValueBase, whole);
 
   return (
     <div className="space-y-6">
-      <SummaryStrip data={data} />
-
       {summary && (
-        <AssetClassSummary values={summary} currency={base} title={`Asset Class Summary · ${data.subject.name} in ${base}`} />
+        <AssetClassSummary
+          values={summary}
+          currency={base}
+          title={`Asset Class Summary · ${data.subject.name} in ${base}`}
+          note={
+            <span title={data.fx.source}>
+              Converted at USD/INR{' '}
+              <span className="font-semibold tabular-nums text-ink">{data.fx.rate.toFixed(2)}</span> (
+              {data.fx.status === 'live'
+                ? 'live spot'
+                : data.fx.status === 'stale'
+                  ? `stale, ${data.fx.rateDate}`
+                  : `close ${data.fx.rateDate}`}
+              )
+            </span>
+          }
+        />
       )}
+
+      <BookCards data={data} />
 
       <Card padding="none">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
@@ -250,14 +270,14 @@ export function ConsolidatedHoldings() {
                   <td className="px-5 py-3" colSpan={4}>
                     Total{scope !== 'ALL' ? ' (this Asset View)' : ''}
                   </td>
-                  <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(whole, base)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(shownValue, base)}</td>
                   <td className="px-3 py-3 text-right tabular-nums">
                     {formatSignedCurrency(
                       rows.reduce((s, r) => s + r.p.unrealizedPnLBase, 0),
                       base,
                     )}
                   </td>
-                  <td className="px-5 py-3 text-right tabular-nums">{formatWeight(whole > 0 ? 100 : 0)}</td>
+                  <td className="px-5 py-3 text-right tabular-nums">{formatWeight(basis === 'sleeve' ? (shownValue > 0 ? 100 : 0) : shareOf(shownValue, whole))}</td>
                 </tr>
               </tfoot>
             </table>
@@ -309,27 +329,11 @@ function PositionRow({ p, base, weight }: { p: ConsolidatedPosition; base: strin
   );
 }
 
-/** Total, securities, cash, the book split and the rate every figure was converted at. */
-function SummaryStrip({ data }: { data: ConsolidatedHoldingsData }) {
+/** The AUM split by book, each in the base currency and its own. The total is on the summary card. */
+function BookCards({ data }: { data: ConsolidatedHoldingsData }) {
   const base = data.currency;
-  const fx = data.fx;
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <Card padding="md">
-        <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-secondary">
-          <Globe2 className="h-3.5 w-3.5 text-brand" />
-          {data.subject.name} · Net worth
-        </p>
-        <p className="value-display mt-2 text-[24px] font-semibold text-ink">{formatCurrency(data.totals.portfolioValue, base)}</p>
-        <p className="mt-1 text-[12px] text-ink-tertiary">
-          Securities {formatCompactCurrency(data.totals.marketValue, base)} · Cash{' '}
-          {formatCompactCurrency(data.totals.cash, base)}
-        </p>
-        <p className="mt-3 text-[12px] text-ink-tertiary" title={fx.source}>
-          Converted at USD/INR <span className="font-semibold tabular-nums text-ink">{fx.rate.toFixed(2)}</span>{' '}
-          ({fx.status === 'live' ? 'live spot' : fx.status === 'stale' ? `stale, ${fx.rateDate}` : `close ${fx.rateDate}`})
-        </p>
-      </Card>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {data.books.map((b) => (
         <Card key={b.market} padding="md">
           <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-ink-secondary">
@@ -402,18 +406,19 @@ export function SubjectSelect({
 function HoldingsSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
+      <div className="card p-5">
+        <Skeleton className="h-3 w-40" />
+        <Skeleton className="mt-4 h-2.5 w-full" />
+        <Skeleton className="mt-6 h-10 w-full" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {Array.from({ length: 2 }).map((_, i) => (
           <div key={i} className="card p-5">
             <Skeleton className="h-3 w-32" />
             <Skeleton className="mt-4 h-7 w-40" />
             <Skeleton className="mt-3 h-3 w-24" />
           </div>
         ))}
-      </div>
-      <div className="card p-5">
-        <Skeleton className="h-3 w-40" />
-        <Skeleton className="mt-4 h-2.5 w-full" />
       </div>
       <div className="card p-5">
         {Array.from({ length: 8 }).map((_, i) => (

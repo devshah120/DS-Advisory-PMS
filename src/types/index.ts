@@ -735,7 +735,10 @@ export interface DashboardOverview {
   market: Market;
   /** ISO 4217 for `market` — 'USD' or 'INR'. Drives every currency format here. */
   currency: string;
+  /** Holdings plus cash. Read it through `overviewAum` (lib/allocation.ts). */
   totalAUM: number;
+  /** The securities alone. Absent from an API whose totalAUM left cash out. */
+  holdingsValue?: number;
   /** House-wide idle cash across every client — deployable buying power, not deployed capital. */
   totalCash: number;
   numClients: number;
