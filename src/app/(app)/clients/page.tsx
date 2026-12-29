@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Users, Wallet, PiggyBank, TrendingUp, Plus, Trash2, Pencil } from 'lucide-react';
+import { Users, Wallet, PiggyBank, Plus, Trash2, Pencil } from 'lucide-react';
 import { clientsApi } from '@/lib/clients.api';
 import { portfolioSummaryApi, type PortfolioSummary } from '@/lib/portfolio-summary.api';
-import { aumWeightedXirr, weightedXirrNote } from '@/lib/aumWeighted';
 import {
   clampZero,
   formatCurrency,
@@ -100,7 +99,6 @@ export default function ClientsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [market, marketReady]);
 
-  const weighted = aumWeightedXirr(clients);
   const money = (v: number | undefined) => (v === undefined ? '—' : formatCompactCurrency(v, currency));
   const exact = (v: number | undefined) => (v === undefined ? 'Could not be loaded' : formatCurrency(v, currency));
 
@@ -262,7 +260,7 @@ export default function ClientsPage() {
     <>
       <div className="space-y-6">
         {/* Summary */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <SummaryTile icon={<Users className="h-4 w-4" />} label="Total Clients" value={String(clients.length)} loading={loading} />
           <SummaryTile
             icon={<Wallet className="h-4 w-4" />}
@@ -277,13 +275,6 @@ export default function ClientsPage() {
             value={money(summary?.cash)}
             title={exact(summary?.cash)}
             loading={summary === undefined}
-          />
-          <SummaryTile
-            icon={<TrendingUp className="h-4 w-4" />}
-            label="AUM-Weighted XIRR"
-            value={weighted.percent === null ? 'n/a' : formatSignedPct(weighted.percent)}
-            title={weightedXirrNote(weighted)}
-            loading={loading}
           />
         </div>
 
