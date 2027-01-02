@@ -1,9 +1,9 @@
 import type { GainBridge, SecurityAttributionRow } from './performance-insights.api';
 
 /**
- * The totals under the contributors and draggers tables, and the line that
- * walks from unrealized P&L to the period's Net Gain. The sheet, the PDF and
- * the workbook all read them from here.
+ * The totals under the contributors and draggers tables, read by the screen,
+ * the PDF and the workbook, and the walk from unrealized P&L to the period's
+ * Net Gain, which only the workbook shows.
  *
  * Every figure is totalled as it is PRINTED. Rounding each row and then the
  * exact sum separately leaves a table whose rows add up to one more or less
@@ -55,15 +55,6 @@ export function bridgeLine(b: GainBridge): BridgeLine {
   const largest = parts.reduce((max, p) => (Math.abs(p.value) > Math.abs(max.value) ? p : max));
   largest.value += netGain - parts.reduce((s, p) => s + p.value, 0);
   return { parts, netGain };
-}
-
-/** The bridge in words: "Unrealized P&L 1,200 + Realized P&L -150 + Dividends/Income 40 - Fees/FX/Cash Adj 25 = Net Gain 1,065". */
-export function bridgeText(b: GainBridge, money: (n: number) => string): string {
-  const { parts, netGain } = bridgeLine(b);
-  const costs = parts[parts.length - 1];
-  const sources = parts.slice(0, -1).map((p) => `${p.label} ${money(p.value)}`);
-  // `|| 0`: a book with no costs subtracts 0, not -0.
-  return `${sources.join(' + ')} - ${costs.label} ${money(-costs.value || 0)} = Net Gain ${money(netGain)}`;
 }
 
 /** Column headings, in table order. "Security Return" is the holding's own; "% Contribution" is its share of the book's. */

@@ -47,7 +47,7 @@ import {
 } from './performanceExport';
 import { returnBasis, signedPct } from './returnBasis';
 import { formatPct } from './utils';
-import { ATTRIBUTION_COLUMNS, bridgeText, tableTotal } from './attributionView';
+import { ATTRIBUTION_COLUMNS, tableTotal } from './attributionView';
 import { isMutualFundSymbol } from './asset-class';
 import { equityCurveImage } from './equityCurveChart';
 import { CHART_NAVY, CHART_SLATE } from './chartTheme';
@@ -435,12 +435,12 @@ function drawMatrix(doc: jsPDF, m: PerformanceMatrix, y: number): number {
 
 /**
  * Top 5 Contributors and Bottom 5 Draggers, side by side under a navy bar
- * each, then the one line that ties them to the statement: every security's
- * gain, the account-level charges, and the Net Gain they sum to.
+ * each. The working that ties them to the Net Gain stays in the workbook's
+ * Security Detail sheet.
  */
 function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: number): number {
   // A row carries the name, possibly wrapped, and the ticker beneath it.
-  const tableH = 16 * 3 + 26 * Math.max(1, a.top.length, a.bottom.length) + 42;
+  const tableH = 16 * 3 + 26 * Math.max(1, a.top.length, a.bottom.length) + 14;
   let top = y + SECTION_GAP;
   if (top + tableH > PAGE_H - FOOTER_CLEARANCE) {
     doc.addPage();
@@ -493,20 +493,7 @@ function drawAttribution(doc: jsPDF, a: SecurityAttribution, money: Money, y: nu
   const leftY = side('TOP 5 CONTRIBUTORS', a.top, MARGIN, 'No security gained over this period');
   const rightY = side('BOTTOM 5 DRAGGERS', a.bottom, MARGIN + COL_W + GUTTER, 'No security lost over this period');
 
-  let cursor = Math.max(leftY, rightY) + 12;
-  const parts = [`All ${a.rows.length} securities ${money(a.securitiesGain)}`];
-  if (Math.round(a.unattributedGain) !== 0) parts.push(`Fees & charges ${money(a.unattributedGain)}`);
-  parts.push(`Net Gain ${money(a.portfolioGain)}`);
-  doc.setFont(PDF_FONT, 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(...MUTED);
-  doc.text(parts.join('   ·   '), MARGIN, cursor);
-  if (a.bridge) {
-    cursor += 12;
-    doc.text(bridgeText(a.bridge, money), MARGIN, cursor);
-  }
-  cursor += 4;
-  return cursor;
+  return Math.max(leftY, rightY);
 }
 
 const HOLDINGS_PAD = { top: 4, bottom: 4, left: 4, right: 4 };

@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { Card, CardHeader, Skeleton } from '@/components/ui';
 import { clampZero, cn, formatPct } from '@/lib/utils';
 import { signedPct } from '@/lib/returnBasis';
-import { ATTRIBUTION_COLUMNS, bridgeText, tableTotal } from '@/lib/attributionView';
+import { ATTRIBUTION_COLUMNS, tableTotal } from '@/lib/attributionView';
 import { HoldingLabel } from '@/components/ui/HoldingLabel';
 import {
   CLAMP_MARK,
@@ -202,22 +202,8 @@ export function AttributionCard({
         <AttributionTable title="Bottom 5 Draggers" rows={a.bottom} money={money} empty="No security lost over this period." />
       </div>
 
-      <p className="mt-3 text-[12px] leading-relaxed text-ink-tertiary">
-        All {a.rows.length} securities {money(a.securitiesGain)}
-        {Math.round(a.unattributedGain) !== 0 && <> · fees &amp; charges {money(a.unattributedGain)}</>}
-        {' '}· Net Gain <span className="font-semibold text-ink">{money(a.portfolioGain)}</span>
-        {a.totalContribution !== null && <> ({signedPct(a.totalContribution, 2)} of capital)</>}
-      </p>
-      {a.bridge && (
-        <p
-          className="mt-1 text-[12px] leading-relaxed text-ink-tertiary"
-          title="Unrealized P&L is its change over this period. Realized P&L is sale proceeds less the average cost sold."
-        >
-          {bridgeText(a.bridge, money)}
-        </p>
-      )}
       {off && (
-        <p className="mt-2 flex items-start gap-2 text-[12px] leading-relaxed text-amber-600">
+        <p className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed text-amber-600">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           The securities do not foot to this period&apos;s Net Gain: a difference of {money(a.residual)}.
           A valuation is missing a position the ledger traded. Refresh to re-read it.

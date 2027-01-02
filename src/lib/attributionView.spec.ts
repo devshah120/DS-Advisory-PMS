@@ -1,4 +1,4 @@
-import { bridgeLine, bridgeText, tableTotal } from './attributionView';
+import { bridgeLine, tableTotal } from './attributionView';
 
 const row = (gain: number, contribution: number | null) => ({ gain, contribution });
 const sum = (values: number[]) => values.reduce((s, v) => s + v, 0);
@@ -30,8 +30,5 @@ describe('the bridge to Net Gain', () => {
 
   it('takes fees off rather than adding them', () => {
     expect(bridgeLine(bridge).parts[3].value).toBe(-25);
-    expect(bridgeText(bridge, String)).toBe(
-      'Unrealized P&L 1200 + Realized P&L -150 + Dividends/Income 40 - Fees/FX/Cash Adj 25 = Net Gain 1065',
-    );
   });
 });
