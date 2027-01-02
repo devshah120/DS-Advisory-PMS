@@ -5,13 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Users, Wallet, PiggyBank, Plus, Trash2, Pencil } from 'lucide-react';
 import { clientsApi } from '@/lib/clients.api';
 import { portfolioSummaryApi, type PortfolioSummary } from '@/lib/portfolio-summary.api';
-import {
-  clampZero,
-  formatCurrency,
-  formatCompactCurrency,
-  formatSignedPct,
-  cn,
-} from '@/lib/utils';
+import { formatCurrency, formatCompactCurrency } from '@/lib/utils';
 import { Client, RiskProfile, ClientStatus } from '@/types';
 import { usePageHeading } from '@/components/layout/PageHeaderContext';
 import { useMarket } from '@/components/layout/MarketContext';
@@ -83,8 +77,7 @@ export default function ClientsPage() {
     (async () => {
       setLoading(true);
       try {
-        // Only the selected book's mandates: averaging two currencies' returns
-        // by their assets would be meaningless.
+        // Only the selected book's mandates: the table is in one currency.
         const rows = await clientsApi.list({ limit: 100, market });
         if (!stale) setClients(rows);
       } catch {
@@ -190,25 +183,6 @@ export default function ClientsPage() {
           </div>
         );
       },
-    },
-    {
-      key: 'xirr',
-      header: 'XIRR',
-      accessor: (r) => r.xirr ?? 'n/a',
-      align: 'right',
-      render: (r) =>
-        r.xirr !== null ? (
-          <span className={cn('font-semibold tabular-nums', clampZero(r.xirr) >= 0 ? 'text-success' : 'text-danger')}>
-            {formatSignedPct(r.xirr)}
-          </span>
-        ) : (
-          <span title={r.xirrNote ?? undefined} className="cursor-help tabular-nums">
-            <span className="font-semibold text-ink-tertiary">n/a</span>
-            {r.simpleReturn != null && (
-              <span className="block whitespace-nowrap text-xs text-ink-secondary">{formatSignedPct(r.simpleReturn)} simple</span>
-            )}
-          </span>
-        ),
     },
     {
       key: 'status',
