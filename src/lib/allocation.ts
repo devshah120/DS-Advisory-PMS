@@ -23,6 +23,7 @@
  * with no category recorded still lands in Fixed Income.
  */
 
+import type { AllocationSlice } from '@/types';
 import { isMutualFundSymbol } from './asset-class';
 import { formatPct } from './utils';
 
@@ -222,6 +223,41 @@ export function formatWeight(pct: number): string {
  * two decimals, "<0.01%" for a sliver, and a true zero still 0.00%.
  */
 export const EXCEL_WEIGHT_FORMAT = '[=0]0.00%;[<0.00005]"<0.01%";0.00%';
+
+/**
+ * Weights (fractions) as one-decimal percentages whose printed figures add up
+ * to the printed total. Rounding each alone can leave a column at 99.9% or
+ * 100.1%, so the spare tenths go to the rows that lost most to rounding down.
+ * Cash is rounded on its own, so it reads the same on every card it appears on.
+ */
+export function roundedShares(slices: Array<Pick<AllocationSlice, 'key' | 'weight'>>): number[] {
+  const tenths = slices.map((s) => s.weight * 1000);
+  const shares = tenths.map((t, i) => (slices[i].key === 'Cash' ? Math.round(t) : Math.floor(t)));
+  const spare = Math.round(tenths.reduce((s, t) => s + t, 0)) - shares.reduce((s, t) => s + t, 0);
+  tenths
+    .map((t, i) => ({ i, lost: t - shares[i] }))
+    .filter(({ i }) => slices[i].key !== 'Cash')
+    .sort((a, b) => b.lost - a.lost)
+    .slice(0, spare)
+    .forEach(({ i }) => (shares[i] += 1));
+  return shares.map((t) => t / 10);
+}
+
+/**
+ * Country allocation of a US book. Everything in it is bought on a US
+ * exchange, so every stock and ETF counts as United States, including funds
+ * that invest abroad or in commodities (user decision 2027-01-02).
+ */
+export function usCountryAllocation(book: { holdingsValue: number; cash: number }): AllocationSlice[] {
+  const total = book.holdingsValue + book.cash;
+  return [
+    { key: 'United States', value: book.holdingsValue },
+    { key: 'Cash', value: book.cash },
+  ]
+    .filter((s) => s.value > 0)
+    .map((s) => ({ ...s, weight: s.value / total }))
+    .sort((a, b) => b.value - a.value);
+}
 
 /**
  * Each row's allocation, 0–100, in the rows' own order: against its asset

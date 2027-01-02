@@ -38,7 +38,6 @@ import {
   memberReturn,
   NOT_AVAILABLE,
   periodLeftPanels,
-  periodNotes,
   periodRightLines,
   periodTimeFrameLabel,
   scopedFileLabel,
@@ -268,20 +267,6 @@ function drawTwoColumns(
   });
 
   return Math.max(leftY, rightY);
-}
-
-/** Material caveats, if any, set small beneath the panels. */
-function drawNotes(doc: jsPDF, y: number, notes: string[]): void {
-  if (!notes.length) return;
-  doc.setFont(PDF_FONT, 'italic');
-  doc.setFontSize(8.5);
-  doc.setTextColor(...MUTED);
-  let cursor = y + 16;
-  for (const note of notes) {
-    const wrapped = doc.splitTextToSize(note, CONTENT_W) as string[];
-    doc.text(wrapped, MARGIN, cursor);
-    cursor += wrapped.length * 10;
-  }
 }
 
 /**
@@ -643,8 +628,7 @@ export function buildPeriodPerformancePdf(
   y = drawAmountsCaption(doc, currency, y);
   y = drawTwoColumns(doc, y, periodLeftPanels(pr, asOf), periodRightLines(pr), money);
   if (insights?.attribution) y = drawAttribution(doc, insights.attribution, money, y);
-  if (asOf && asOf.positions.length) y = drawHoldingsTable(doc, asOf, money, y);
-  drawNotes(doc, y, periodNotes(pr, asOf));
+  if (asOf && asOf.positions.length) drawHoldingsTable(doc, asOf, money, y);
 
   stampPageNumbers(doc, STATEMENT_FOOTER);
   return doc;

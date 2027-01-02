@@ -13,6 +13,8 @@ import { formatCurrency, formatPct, formatSignedCurrency, cn } from '@/lib/utils
 import { HoldingLabel } from '@/components/ui/HoldingLabel';
 import { useCurrency, useMarket } from '@/components/layout/MarketContext';
 import { MARKET_BENCHMARKS } from '@/lib/market-scope';
+import { roundedShares, usCountryAllocation } from '@/lib/allocation';
+import type { AllocationSlice } from '@/types';
 import { clientsApi } from '@/lib/clients.api';
 import { Badge, Button, Card, CardHeader, Input, Select, Skeleton, useToast } from '@/components/ui';
 import {
@@ -564,23 +566,15 @@ export function PeriodPerformance({
                 hint="Against cost, since purchase"
               />
             </div>
-            {asOf.cashShortfall > 0 && (
-              <p className="mt-3 text-[12px] leading-relaxed text-amber-600">
-                Cash is shown as zero: replaying the ledger to this date left it{' '}
-                {formatCurrency(asOf.cashShortfall, currency)} below zero. The replay starts from the
-                account&rsquo;s opening balance and applies every trade, so a shortfall means it never
-                saw the money these purchases were funded with — most often an opening balance or
-                deposits that were never recorded, or a trade entered twice. Position values and
-                allocation weights are unaffected; the cash line is what cannot be trusted until the
-                gap is closed.
-              </p>
-            )}
           </Card>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <AllocationCard title="Sector Allocation" allocation={asOf.sectorAllocation} />
-            <AllocationCard title="Country Allocation" allocation={asOf.countryAllocation} />
-            <AllocationCard title="Asset Allocation" allocation={asOf.assetAllocation} />
+          {/* Indian mandates invest only in India, so they get no country card. */}
+          <div className={cn('grid grid-cols-1 gap-6', market === 'US' ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>
+            <AllocationCard title="Sector Allocation" slices={asOf.sectorAllocation.slices} />
+            {market === 'US' && (
+              <AllocationCard title="Country Allocation" slices={usCountryAllocation(asOf)} />
+            )}
+            <AllocationCard title="Asset Allocation" slices={asOf.assetAllocation.slices} />
           </div>
 
           <Card>
@@ -753,42 +747,40 @@ function StatTile({
   );
 }
 
-function AllocationCard({
-  title,
-  allocation,
-}: {
-  title: string;
-  allocation: {
-    slices: Array<{ key: string; value: number; weight: number }>;
-    unclassifiedWeight: number;
-  };
-}) {
+/** Every slice, never a top few: the rows have to add up to the Total beneath them. */
+function AllocationCard({ title, slices }: { title: string; slices: AllocationSlice[] }) {
+  const shares = roundedShares(slices);
+  const total = shares.reduce((sum, share) => sum + share, 0);
+
   return (
     <Card>
       <CardHeader title={title} />
       <div className="mt-4 space-y-2.5">
-        {allocation.slices.length === 0 ? (
+        {slices.length === 0 ? (
           <p className="text-[13px] text-ink-tertiary">No data.</p>
         ) : (
-          allocation.slices.slice(0, 8).map((s) => (
-            <div key={s.key} className="flex items-center gap-3">
-              <span className="w-24 shrink-0 truncate text-[13px] font-medium text-ink">{s.key}</span>
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3">
-                <div
-                  className="h-full rounded-full bg-brand"
-                  style={{ width: `${Math.min(100, s.weight * 100)}%` }}
-                />
+          <>
+            {slices.map((s, i) => (
+              <div key={s.key} className="flex items-center gap-3">
+                <span title={s.key} className="w-24 shrink-0 truncate text-[13px] font-medium text-ink">
+                  {s.key}
+                </span>
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3">
+                  <div
+                    className="h-full rounded-full bg-brand"
+                    style={{ width: `${Math.min(100, s.weight * 100)}%` }}
+                  />
+                </div>
+                <span className="w-14 shrink-0 text-right text-[13px] font-semibold tabular-nums text-ink-secondary">
+                  {formatPct(shares[i], 1)}
+                </span>
               </div>
-              <span className="w-12 shrink-0 text-right text-[13px] font-semibold tabular-nums text-ink-secondary">
-                {pct(s.weight)}
-              </span>
+            ))}
+            <div className="flex items-center justify-between border-t border-border pt-2.5 text-[13px] font-semibold text-ink">
+              <span>Total</span>
+              <span className="tabular-nums">{formatPct(total, 1)}</span>
             </div>
-          ))
-        )}
-        {allocation.unclassifiedWeight > 0 && (
-          <p className="pt-1 text-[12px] text-amber-600">
-            {pct(allocation.unclassifiedWeight)} unclassified.
-          </p>
+          </>
         )}
       </div>
     </Card>

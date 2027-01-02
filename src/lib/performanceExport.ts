@@ -531,18 +531,6 @@ export function periodLeftPanels(
   return panels;
 }
 
-/**
- * Caveats that change how the figures must be read. Only a ledger gap remains:
- * the window clamp is stated on the period line itself, and the old
- * methodology notes are replaced by the one-line footer.
- */
-export function periodNotes(_pr: PeriodReturn, asOf: PortfolioAsOf | null): string[] {
-  if (asOf && asOf.cashShortfall > 0) {
-    return ['Cash balance was floored at zero during this period; the ledger is incomplete for this window.'];
-  }
-  return [];
-}
-
 export function buildPeriodPerformanceWorkbook(
   clientName: string,
   pr: PeriodReturn,
@@ -576,7 +564,7 @@ export function buildPeriodPerformanceWorkbook(
     row += left[1].lines.length;
   }
 
-  writeFooter(sheet, Math.max(row, FIRST_BODY_ROW + right.length) + 1, periodNotes(pr, asOf));
+  writeFooter(sheet, Math.max(row, FIRST_BODY_ROW + right.length) + 1, []);
 
   writeInsightSheets(wb, insights, periodTimeFrameLabel(pr), currency);
   if (asOf && asOf.positions.length) writeHoldingsSheet(wb, asOf, currency);
