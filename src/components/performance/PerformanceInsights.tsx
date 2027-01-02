@@ -88,7 +88,7 @@ export function PerformanceMatrixCard({
     <Card>
       <CardHeader
         title="Multi-period performance"
-        subtitle={`As of ${fmtDate(matrix.asOf)} · money-weighted, cash-flow matched benchmark`}
+        subtitle={`As of ${fmtDate(matrix.asOf)}`}
       />
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse text-[13px]">
@@ -190,7 +190,7 @@ export function AttributionCard({
     <Card>
       <CardHeader
         title="Top contributors & draggers"
-        subtitle={`${fmtDate(a.from)} → ${fmtDate(a.to)} · contribution = net gain ÷ time-weighted capital`}
+        subtitle={`${fmtDate(a.from)} → ${fmtDate(a.to)}`}
         action={
           <span className="whitespace-nowrap text-[12px] italic text-ink-tertiary">
             Amounts in {currencyWord(currency)}

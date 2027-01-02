@@ -46,7 +46,7 @@ export function EquityCurveCard({
     <Card>
       <CardHeader
         title={title}
-        subtitle={`${fmtDate(curve.points[0].date)} → ${fmtDate(curve.to)} · money-weighted, cash-flow matched benchmark`}
+        subtitle={`${fmtDate(curve.points[0].date)} → ${fmtDate(curve.to)}`}
       />
       <CurveChart curve={curve} />
     </Card>

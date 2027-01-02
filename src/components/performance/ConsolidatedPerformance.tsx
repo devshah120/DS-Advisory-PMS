@@ -280,13 +280,12 @@ export function ConsolidatedPerformancePage() {
                       : 'None set'
                 }
                 valueTone={tone(returnBasis(r).benchmark)}
-                hint={r.benchmark ? `Cash-flow matched, in ${r.baseCurrency}` : undefined}
+                hint={r.benchmark ? `In ${r.baseCurrency}` : undefined}
               />
               <Tile
                 label="Alpha"
                 value={returnBasis(r).alpha !== null ? `${signedPct(returnBasis(r).alpha!)}${returnBasis(r).suffix}` : 'Not available'}
                 valueTone={tone(returnBasis(r).alpha)}
-                hint={returnBasis(r).alpha !== null ? 'Total return in base currency over benchmark' : undefined}
               />
               <Tile
                 label="Net worth (securities)"
@@ -308,7 +307,6 @@ export function ConsolidatedPerformancePage() {
             r={r}
             currency={r.baseCurrency}
             benchmarkLabel={r.benchmark ? benchmarkLabel(r.benchmark.code) : null}
-            consolidated
           />
         </>
       )}

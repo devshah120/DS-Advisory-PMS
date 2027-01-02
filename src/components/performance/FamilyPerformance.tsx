@@ -436,7 +436,6 @@ export function FamilyPerformance({
           r={r}
           currency={currency}
           benchmarkLabel={r.benchmark ? benchmarkLabel(r.benchmark.code) : null}
-          consolidated
         />
       )}
     </div>
@@ -619,13 +618,11 @@ function HeadlineRow({
               : 'None set'
         }
         tone={tone(basis.benchmark)}
-        hint={r.benchmark ? 'Cash-flow matched' : undefined}
       />
       <StatTile
         label="Alpha"
         value={basis.alpha !== null ? `${signedPct(basis.alpha)}${basis.suffix}` : 'Not available'}
         tone={tone(basis.alpha)}
-        hint={basis.alpha !== null ? 'Excess return over benchmark' : undefined}
       />
       <StatTile
         label="Household assets"

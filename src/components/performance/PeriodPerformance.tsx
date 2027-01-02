@@ -709,19 +709,16 @@ function HeadlineRow({
               : 'None set'
         }
         tone={tone(basis.benchmark)}
-        hint={r.benchmark ? 'Cash-flow matched' : undefined}
       />
       <StatTile
         label="Alpha"
         value={basis.alpha !== null ? `${signedPct(basis.alpha)}${basis.suffix}` : 'Not available'}
         tone={tone(basis.alpha)}
-        hint={basis.alpha !== null ? 'Excess return over benchmark' : undefined}
       />
       <StatTile
         label="Net gain"
         value={formatSignedCurrency(gain, currency)}
         tone={tone(gain)}
-        hint="Net of capital flows"
       />
     </div>
   );

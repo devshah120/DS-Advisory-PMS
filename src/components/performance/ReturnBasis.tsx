@@ -104,28 +104,25 @@ export function CapitalReconciliation({
   r,
   currency,
   benchmarkLabel,
-  consolidated,
 }: {
   r: ReturnFigures;
   currency: string;
   benchmarkLabel: string | null;
-  consolidated?: boolean;
 }) {
   const b = returnBasis(r);
   const gain = r.closingValue - r.openingValue - r.netFlows;
-  const window = `${fmtDate(r.from)} – ${fmtDate(r.to)}`;
   const xirr = xirrText(r.annualizedReturnPct, r.xirrNote);
 
   return (
     <Card>
       <CardHeader
         title="Capital & Return Reconciliation"
-        subtitle={`${consolidated ? 'Consolidated cash' : 'Cash'} flow schedule and return methodology (${window})`}
+        subtitle={`${fmtDate(r.from)} – ${fmtDate(r.to)}`}
       />
 
       <div className="mt-4 divide-y divide-border">
         <Row
-          label={`Opening Portfolio Value (${fmtDate(r.from)})`}
+          label="Opening Portfolio Value"
           value={formatCurrency(r.openingValue, currency)}
         />
         <Row
@@ -138,7 +135,7 @@ export function CapitalReconciliation({
           tone={toneOf(gain)}
         />
         <Row
-          label={`Closing Portfolio Value (${fmtDate(r.to)})`}
+          label="Closing Portfolio Value"
           value={formatCurrency(r.closingValue, currency)}
           emphasis
         />
@@ -146,20 +143,20 @@ export function CapitalReconciliation({
 
       <div className="mt-1 divide-y divide-border border-t-2 border-border">
         <Row
-          label="Period Money-Weighted Return (Absolute MWRR)"
+          label="Period Return"
           value={r.returnPct !== null ? signedPct(r.returnPct) : 'Not available'}
           tone={toneOf(r.returnPct)}
           emphasis
         />
         <Row
-          label="Annualized Return (XIRR)"
+          label="Annualized Return"
           value={r.annualizedReturnPct !== null ? `${xirr.text} p.a.` : xirr.text}
           title={xirr.title}
           tone={toneOf(r.annualizedReturnPct)}
           muted={r.annualizedReturnPct === null}
         />
         <Row
-          label={`Benchmark Return (${benchmarkLabel ?? 'Benchmark'} Cash-Flow Matched${b.annual ? ', p.a.' : ''})`}
+          label={`${benchmarkLabel ?? 'Benchmark'} Return`}
           value={
             b.benchmark !== null
               ? `${signedPct(b.benchmark)}${b.suffix}`
@@ -171,7 +168,7 @@ export function CapitalReconciliation({
           muted={b.benchmark === null}
         />
         <Row
-          label={`Net Alpha (Excess Return${b.annual ? ', p.a.' : ''})`}
+          label="Alpha"
           value={b.alpha !== null ? `${signedPct(b.alpha)}${b.suffix}` : 'Not available'}
           tone={toneOf(b.alpha)}
           muted={b.alpha === null}
