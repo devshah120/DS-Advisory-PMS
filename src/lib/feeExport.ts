@@ -7,9 +7,9 @@ import {
   proratedTrancheCount,
 } from '@/types/reports';
 import { formatDate } from './utils';
-import { FEE_FORMULA, feeFromAverage } from './feeFormula';
-
-const LABEL_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
+import { FEE_FORMULA, feeFromAverage, feeNotes } from './feeFormula';
+import { INK, LIGHT_NAVY, MUTED, NAVY, ZEBRA } from './performanceExport';
+import { BORDER, PERCENT, saveWorkbook, solid } from './taxExportStyle';
 
 /**
  * Where the OPENING book came from — the base the fee prorates forward from.
@@ -78,154 +78,145 @@ function effectiveProration(line: ClientFeeRow): number | string {
   return line.feeAmount / fullQuarter;
 }
 
-/**
- * One client's fee statement: a summary page, plus the working on its own sheet.
- *
- * The summary is a bordered label/value box — the same shape as the firm's
- * reference workbook — answering "what do I owe". The arithmetic that justifies
- * it lives on 'Fee Calculation', because a client who accepts the number should
- * not have to read a page of machinery to reach it, and a client who queries it
- * needs more than the summary could ever hold.
- */
-export async function buildClientFeeWorkbook(fee: ClientFeeRow): Promise<ExcelJS.Workbook> {
-  // The unit this mandate is billed in — an Indian client's statement is in
-  // rupees, with Indian digit grouping, not dollars.
-  const money = currencyFormat(fee.currency);
+const WHITE = 'FFFFFFFF';
+const TOTAL_BORDER: Partial<ExcelJS.Borders> = {
+  ...BORDER,
+  top: { style: 'medium', color: { argb: NAVY } },
+};
 
+function newWorkbook(): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Orbit360';
   wb.created = new Date();
+  return wb;
+}
 
-  const sheet = wb.addWorksheet('Fee Schedule', {
-    views: [{ showGridLines: false }],
-  });
-  sheet.columns = [{ width: 34 }, { width: 22 }];
-
-  const title = sheet.addRow([`Fee Schedule — ${fee.clientName}`]);
-  title.font = { bold: true, size: 14 };
-  sheet.mergeCells(title.number, 1, title.number, 2);
+/**
+ * The top of both client-facing documents: what it is, for which quarter, and,
+ * while the quarter is open, that it is an estimate. That is said before the
+ * figures because a bill mistaken for a final one gets paid.
+ */
+function writeFeeHead(
+  sheet: ExcelJS.Worksheet,
+  width: number,
+  heading: string,
+  period: { quarterLabel: string; quarterStart: string; quarterEnd: string; isEstimate: boolean },
+): void {
+  const title = sheet.addRow([heading]);
+  title.font = { bold: true, size: 16, color: { argb: INK } };
+  title.height = 24;
+  sheet.mergeCells(title.number, 1, title.number, width);
 
   const subtitle = sheet.addRow([
-    `${fee.quarterLabel} · ${formatDate(fee.quarterStart)} to ${formatDate(fee.quarterEnd)}`,
+    `${period.quarterLabel} · ${formatDate(period.quarterStart)} to ${formatDate(period.quarterEnd)}`,
   ]);
-  subtitle.font = { size: 10, color: { argb: 'FF6B7280' } };
-  sheet.mergeCells(subtitle.number, 1, subtitle.number, 2);
+  subtitle.font = { size: 11, color: { argb: MUTED } };
+  sheet.mergeCells(subtitle.number, 1, subtitle.number, width);
+
+  if (period.isEstimate) {
+    const banner = sheet.addRow(['Estimate: this quarter is still open, so these figures will change.']);
+    banner.font = { bold: true, size: 11, color: { argb: INK } };
+    banner.getCell(1).fill = solid(LIGHT_NAVY);
+    sheet.mergeCells(banner.number, 1, banner.number, width);
+  }
 
   sheet.addRow([]);
+}
 
-  // A closed quarter's figures are locked; an open one runs to today.
-  // Labelling the row tells the reader which they are looking at, so an
-  // estimate is never mistaken for an invoice.
-  const valueLabel = fee.isEstimate
-    ? 'Billable capital (quarter in progress)'
-    : 'Billable capital';
+/** The short notes under the figures, one per line. `charsPerLine` sizes the wrapped rows. */
+function writeFeeNotes(
+  sheet: ExcelJS.Worksheet,
+  width: number,
+  charsPerLine: number,
+  notes: string[],
+): void {
+  sheet.addRow([]);
+  for (const text of notes) {
+    const row = sheet.addRow([text]);
+    row.font = { size: 11, color: { argb: MUTED } };
+    row.alignment = { wrapText: true, vertical: 'top' };
+    row.height = 16 * Math.ceil(text.length / charsPerLine);
+    sheet.mergeCells(row.number, 1, row.number, width);
+  }
+}
+
+/** One A4 page wide, so a printed or PDF'd bill is never split across pages. */
+function fitToPage(sheet: ExcelJS.Worksheet): void {
+  sheet.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+}
+
+/**
+ * One client's fee statement: the average capital, the rate and the fee.
+ *
+ * Deliberately nothing else. Those three figures multiply out to the amount
+ * charged, so the client can check it; tranches, day-counts and proration are
+ * the firm's working and live in `buildClientFeeWorkingWorkbook`, which is sent
+ * only when a client asks for it.
+ */
+export async function buildClientFeeWorkbook(fee: ClientFeeRow): Promise<ExcelJS.Workbook> {
+  // The unit this mandate is billed in: an Indian client's statement is in
+  // rupees, with Indian digit grouping, not dollars.
+  const money = currencyFormat(fee.currency);
+
+  const wb = newWorkbook();
+  const sheet = wb.addWorksheet('Fee Statement', { views: [{ showGridLines: false }] });
+  sheet.columns = [{ width: 36 }, { width: 26 }];
+  fitToPage(sheet);
+
+  writeFeeHead(sheet, 2, `Fee Statement — ${fee.clientName}`, fee);
 
   const rows: Array<[string, string | number, string?]> = [
-    ['Annual fee rate', fee.feeRatePercent / 100, '0.00%'],
-    ['Quarterly rate (annual ÷ 4)', fee.feeRatePercent / 100 / 4, '0.0000%'],
+    ['Average daily AUM', fee.averageDailyAum ?? '—', money.numFmt],
+    ['Annual fee rate', fee.feeRatePercent / 100, PERCENT],
   ];
-
-  /**
-   * The opening book, only when there was one.
-   *
-   * Loose != catches both null (a pre-proration frozen row) and undefined (an
-   * API deployed before the field existed). Zero is excluded too: a mandate
-   * that began mid-quarter opened with nothing, and printing "Opening book ₹0"
-   * reads as a missing figure rather than as an accurate one.
-   */
-  if (fee.openingValue != null && fee.openingValue !== 0) {
-    rows.push(['Opening book (start of quarter)', fee.openingValue, money.numFmt]);
-  }
-
-  rows.push([valueLabel, fee.portfolioValue, money.numFmt]);
-  if (fee.averageDailyAum != null) {
-    rows.push([
-      `Avg daily AUM, ${fee.daysBilled} of ${fee.daysInQuarter} days`,
-      fee.averageDailyAum,
-      money.numFmt,
-    ]);
-  }
-
-  /**
-   * The day-count line, only when a single number can honestly describe the
-   * fee — i.e. when nothing was invested mid-quarter.
-   *
-   * With tranches, `daysBilled` covers the opening book alone, and putting it
-   * on the summary beside the total is precisely the misreading this whole
-   * change exists to prevent: it invites "so my new money was charged 72 days
-   * too". The per-tranche day-counts are on the working sheet, where each sits
-   * next to the capital it actually applies to.
-   */
-  if (proratedTrancheCount(fee) === 0) {
-    rows.push(['Days billed', `${fee.daysBilled} / ${fee.daysInQuarter}`]);
+  // Said only when it changes the fee: a full quarter needs no day-count.
+  if (fee.daysBilled < fee.daysInQuarter) {
+    rows.push(['Days charged', `${fee.daysBilled} of ${fee.daysInQuarter}`]);
   }
 
   for (const [label, value, format] of rows) {
     const row = sheet.addRow([label, value]);
-    row.getCell(1).fill = LABEL_FILL;
-    row.getCell(1).font = { bold: true, size: 10 };
-    row.getCell(2).alignment = { horizontal: 'right' };
+    row.height = 20;
+    row.eachCell((cell, col) => {
+      cell.font = { size: 11, color: { argb: INK } };
+      cell.border = BORDER;
+      cell.alignment = { horizontal: col === 1 ? 'left' : 'right', vertical: 'middle' };
+    });
     if (format) row.getCell(2).numFmt = format;
-    row.getCell(1).border = THIN_BORDER;
-    row.getCell(2).border = THIN_BORDER;
   }
 
-  const totalRow = sheet.addRow(['Fee amount', fee.feeAmount]);
-  totalRow.getCell(1).fill = LABEL_FILL;
-  totalRow.getCell(1).font = { bold: true, size: 11 };
-  totalRow.getCell(2).font = { bold: true, size: 11 };
-  totalRow.getCell(2).numFmt = money.numFmt;
-  totalRow.getCell(2).alignment = { horizontal: 'right' };
-  totalRow.getCell(1).border = { ...THIN_BORDER, top: { style: 'medium', color: { argb: 'FF111827' } } };
-  totalRow.getCell(2).border = { ...THIN_BORDER, top: { style: 'medium', color: { argb: 'FF111827' } } };
+  const total = sheet.addRow([fee.isEstimate ? 'Fee to date' : 'Fee for the quarter', fee.feeAmount]);
+  total.height = 24;
+  total.eachCell((cell, col) => {
+    cell.font = { bold: true, size: 12, color: { argb: INK } };
+    cell.fill = solid(LIGHT_NAVY);
+    cell.border = TOTAL_BORDER;
+    cell.alignment = { horizontal: col === 1 ? 'left' : 'right', vertical: 'middle' };
+  });
+  total.getCell(2).numFmt = money.numFmt;
 
-  // Status stays on the summary — whether this is a bill or an estimate
-  // changes what the reader should DO with the total, so it belongs next to
-  // it. The valuation provenance moves to the working sheet: it matters to
-  // whoever audits the fee, not to whoever pays it.
-  sheet.addRow([]);
-  const statusRow = sheet.addRow([
-    'Status',
-    fee.isEstimate ? 'Estimate (quarter in progress)' : 'Final — billed',
-  ]);
-  statusRow.getCell(1).font = { size: 9, color: { argb: 'FF6B7280' } };
-  statusRow.getCell(2).font = { size: 9, color: { argb: 'FF6B7280' } };
-
-  /**
-   * The one line of method that belongs on the front page.
-   *
-   * A client who added money late in the quarter looks at the summary first,
-   * and the question in their head is "was my new money charged for the whole
-   * quarter?". Answering it here — in one sentence, pointing at the sheet that
-   * proves it — is what stops the total being disputed before the working is
-   * ever opened. Everything else lives on 'Fee Calculation'.
-   */
-  if (proratedTrancheCount(fee) > 0) {
-    sheet.addRow([]);
-    const note = sheet.addRow([
-      'Capital added during the quarter is charged only for the days it was invested, ' +
-        'not for the full quarter. See the Fee Calculation sheet for the full working.',
-    ]);
-    note.font = { size: 9, italic: true, color: { argb: 'FF6B7280' } };
-    note.alignment = { wrapText: true, vertical: 'top' };
-    sheet.mergeCells(note.number, 1, note.number, 2);
-    sheet.getRow(note.number).height = 28;
-  }
-
-  writeClientWorkingSheet(wb, fee, money);
+  writeFeeNotes(sheet, 2, 62, feeNotes([fee]));
 
   return wb;
 }
 
 /**
- * The full working, on its own sheet.
+ * The line-by-line calculation behind one client's fee, as a file of its own.
+ * For the firm, and for a client who asks how the fee was worked out.
+ */
+export async function buildClientFeeWorkingWorkbook(fee: ClientFeeRow): Promise<ExcelJS.Workbook> {
+  const wb = newWorkbook();
+  writeClientWorkingSheet(wb, fee, currencyFormat(fee.currency));
+  return wb;
+}
+
+/**
+ * One client's full working.
  *
- * Kept off the summary deliberately: the front page answers "what do I owe",
- * and a client who accepts the number should not have to read a page of
- * arithmetic to reach it. This sheet answers "how was that worked out" for the
- * client who does ask — and it is written to be read by the CLIENT, not only
- * by whoever audits it, because the dispute it prevents is the client
- * believing a late deposit was charged for the whole quarter.
+ * Never part of the statement: that answers "what do I owe". This answers "how
+ * was that worked out" for the client who does ask, and it is written to be
+ * read by the CLIENT, because the dispute it prevents is the client believing
+ * a late deposit was charged for the whole quarter.
  */
 function writeClientWorkingSheet(
   wb: ExcelJS.Workbook,
@@ -486,176 +477,99 @@ function writeClientWorkingSheet(
   sheet.mergeCells(sourceRow.number, 2, sourceRow.number, 6);
 }
 
-export async function downloadClientFeeWorkbook(fee: ClientFeeRow): Promise<void> {
-  const wb = await buildClientFeeWorkbook(fee);
+const fileSlug = (text: string) => text.replace(/\s+/g, '_').toLowerCase();
+
+async function download(wb: ExcelJS.Workbook, kind: string, subject: string, quarterLabel: string) {
   applyWorkbookFont(wb);
-  const buffer = await wb.xlsx.writeBuffer();
-  const blob = new Blob([buffer], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = `fee-schedule-${fee.clientName.replace(/\s+/g, '_').toLowerCase()}-${fee.quarterLabel.replace(/\s+/g, '_').toLowerCase()}.xlsx`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+  await saveWorkbook(wb, `${kind}-${fileSlug(subject)}-${fileSlug(quarterLabel)}.xlsx`);
+}
+
+export async function downloadClientFeeWorkbook(fee: ClientFeeRow): Promise<void> {
+  await download(await buildClientFeeWorkbook(fee), 'fee-statement', fee.clientName, fee.quarterLabel);
+}
+
+export async function downloadClientFeeWorkingWorkbook(fee: ClientFeeRow): Promise<void> {
+  await download(await buildClientFeeWorkingWorkbook(fee), 'fee-working', fee.clientName, fee.quarterLabel);
 }
 
 /**
- * The HOUSEHOLD invoice — one bill for the family, itemised by account.
+ * The HOUSEHOLD invoice: one bill for the family, one line per account.
  *
- * Laid out as an invoice rather than as the label/value working box a single
- * client's fee uses, because it is a different document for a different
- * purpose: this one gets sent to the family, and the question it must answer
- * on sight is "what do we owe, and how was each account charged".
- *
- * Every line carries the full working — portfolio value, annual rate, days
- * billed, and the resulting fee — so the family can check the arithmetic
- * without a second document. The figures are the members' own fee rows
+ * Each line is the average capital, the rate and the fee, and the first two
+ * multiply out to the third. The figures are the members' own fee rows
  * unchanged, so a line here and that member's individual statement always
- * agree.
+ * agree. The tranche-level calculation is not in this file; see
+ * `buildFamilyFeeWorkingWorkbook`.
  */
 export async function buildFamilyInvoiceWorkbook(
   invoice: FamilyFeeInvoice,
 ): Promise<ExcelJS.Workbook> {
   const money = currencyFormat(invoice.currency);
 
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Orbit360';
-  wb.created = new Date();
-
+  const wb = newWorkbook();
   const sheet = wb.addWorksheet('Invoice', { views: [{ showGridLines: false }] });
   sheet.columns = [
-    { width: 32 }, // Account
-    { width: 20 }, // Billable capital
-    { width: 20 }, // Average daily AUM
-    { width: 13 }, // Annual rate
-    { width: 14 }, // Days billed
-    { width: 13 }, // Proration
-    { width: 18 }, // Fee
+    { width: 34 }, // Account
+    { width: 24 }, // Average daily AUM
+    { width: 16 }, // Annual rate
+    { width: 22 }, // Fee
   ];
+  const width = sheet.columns.length;
+  fitToPage(sheet);
 
-  const title = sheet.addRow([`Fee Invoice — ${invoice.familyName}`]);
-  title.font = { bold: true, size: 14 };
-  sheet.mergeCells(title.number, 1, title.number, 7);
+  writeFeeHead(sheet, width, `Fee Invoice — ${invoice.familyName}`, invoice);
 
-  const subtitle = sheet.addRow([
-    `${invoice.quarterLabel} · ${formatDate(invoice.quarterStart)} to ${formatDate(invoice.quarterEnd)}` +
-      ` · ${invoice.totals.billedCount} of ${invoice.totals.memberCount} accounts billed`,
-  ]);
-  subtitle.font = { size: 10, color: { argb: 'FF6B7280' } };
-  sheet.mergeCells(subtitle.number, 1, subtitle.number, 7);
-
-  /**
-   * An open quarter is an estimate, and the invoice says so at the top rather
-   * than in a footnote. A household bill mistaken for a final one gets paid,
-   * and unwinding that is worse than a line of text here.
-   */
-  if (invoice.isEstimate) {
-    const banner = sheet.addRow([
-      'ESTIMATE — this quarter has not closed. Figures run to today and will change.',
-    ]);
-    banner.font = { bold: true, size: 10, color: { argb: 'FF92400E' } };
-    banner.getCell(1).fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FFFEF3C7' },
-    };
-    sheet.mergeCells(banner.number, 1, banner.number, 7);
-  }
-
-  sheet.addRow([]);
-
-  // --- line items, one per member account -----------------------------------
   const header = sheet.addRow([
     'Account',
-    invoice.isEstimate ? 'Billable capital (to date)' : 'Billable capital',
-    'Avg daily AUM',
+    'Average daily AUM',
     'Annual rate',
-    'Days billed',
-    'Effective proration',
-    'Fee',
+    invoice.isEstimate ? 'Fee to date' : 'Fee',
   ]);
-  header.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
-  header.eachCell((cell) => {
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF111827' } };
-    cell.border = THIN_BORDER;
-    cell.alignment = { vertical: 'middle' };
+  header.height = 22;
+  header.eachCell((cell, col) => {
+    cell.font = { bold: true, size: 12, color: { argb: WHITE } };
+    cell.fill = solid(NAVY);
+    cell.border = BORDER;
+    cell.alignment = { horizontal: col === 1 ? 'left' : 'right', vertical: 'middle' };
   });
-  header.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
-  for (let c = 2; c <= 7; c++) {
-    header.getCell(c).alignment = { horizontal: 'right', vertical: 'middle' };
-  }
 
   invoice.lines.forEach((line, i) => {
     const row = sheet.addRow([
       line.clientName,
-      line.portfolioValue,
-      line.averageDailyAum ?? '',
+      line.averageDailyAum ?? '—',
       line.feeRatePercent / 100,
-      daysBilledLabel(line),
-      effectiveProration(line),
       line.feeAmount,
     ]);
-
-    row.getCell(2).numFmt = money.numFmt;
-    row.getCell(3).numFmt = money.numFmt;
-    row.getCell(4).numFmt = '0.00%';
-    row.getCell(6).numFmt = '0.00%';
-    row.getCell(7).numFmt = money.numFmt;
-    row.getCell(7).font = { bold: true };
-
+    row.height = 20;
     row.eachCell((cell, col) => {
-      cell.border = THIN_BORDER;
-      cell.alignment = { horizontal: col === 1 ? 'left' : 'right' };
-      if (i % 2 === 0) {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF9FAFB' } };
-      }
+      cell.font = { size: 11, color: { argb: INK } };
+      cell.fill = solid(i % 2 === 1 ? ZEBRA : WHITE);
+      cell.border = BORDER;
+      cell.alignment = { horizontal: col === 1 ? 'left' : 'right', vertical: 'middle' };
     });
+    row.getCell(2).numFmt = money.numFmt;
+    row.getCell(3).numFmt = PERCENT;
+    row.getCell(4).numFmt = money.numFmt;
   });
 
-  // --- the total ------------------------------------------------------------
+  // No rate on this line: members can sit on different ones, and a blended
+  // figure would be read as a rate somebody was charged.
   const total = sheet.addRow([
-    'Total due',
-    invoice.totals.portfolioValue,
-    invoice.totals.averageDailyAum ?? '',
-    invoice.totals.effectiveAnnualRatePercent !== null
-      ? invoice.totals.effectiveAnnualRatePercent / 100
-      : '',
-    '',
+    invoice.isEstimate ? 'Total to date' : 'Total due',
+    invoice.totals.averageDailyAum ?? '—',
     '',
     invoice.totals.feeAmount,
   ]);
-  total.font = { bold: true, size: 11 };
-  total.getCell(2).numFmt = money.numFmt;
-  total.getCell(3).numFmt = money.numFmt;
-  if (invoice.totals.effectiveAnnualRatePercent !== null) total.getCell(4).numFmt = '0.00%';
-  total.getCell(7).numFmt = money.numFmt;
+  total.height = 24;
   total.eachCell((cell, col) => {
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
-    cell.border = {
-      ...THIN_BORDER,
-      top: { style: 'medium', color: { argb: 'FF111827' } },
-    };
-    cell.alignment = { horizontal: col === 1 ? 'left' : 'right' };
+    cell.font = { bold: true, size: 12, color: { argb: INK } };
+    cell.fill = solid(LIGHT_NAVY);
+    cell.border = TOTAL_BORDER;
+    cell.alignment = { horizontal: col === 1 ? 'left' : 'right', vertical: 'middle' };
   });
+  total.getCell(2).numFmt = money.numFmt;
+  total.getCell(4).numFmt = money.numFmt;
 
-  // The rate column on the total line is an EFFECTIVE rate, not a rate anyone
-  // was charged — saying so stops it being quoted back as the household's rate.
-  if (invoice.totals.effectiveAnnualRatePercent !== null) {
-    const note = sheet.addRow([
-      '',
-      '',
-      '',
-      'effective',
-      '',
-      '',
-      '',
-    ]);
-    note.getCell(4).font = { size: 8, italic: true, color: { argb: 'FF6B7280' } };
-    note.getCell(4).alignment = { horizontal: 'right' };
-  }
-
-  // --- accounts not billed --------------------------------------------------
   /**
    * Listed on the invoice itself, not omitted.
    *
@@ -666,57 +580,40 @@ export async function buildFamilyInvoiceWorkbook(
   if (invoice.unbilled.length > 0) {
     sheet.addRow([]);
     const heading = sheet.addRow(['Accounts not billed this quarter']);
-    heading.font = { bold: true, size: 10 };
-    sheet.mergeCells(heading.number, 1, heading.number, 7);
+    heading.font = { bold: true, size: 11, color: { argb: INK } };
+    sheet.mergeCells(heading.number, 1, heading.number, width);
 
     for (const u of invoice.unbilled) {
       const row = sheet.addRow([u.clientName, u.reason]);
-      row.getCell(1).font = { size: 10 };
-      row.getCell(2).font = { size: 10, color: { argb: 'FF6B7280' } };
-      sheet.mergeCells(row.number, 2, row.number, 7);
+      row.getCell(1).font = { size: 11, color: { argb: INK } };
+      row.getCell(2).font = { size: 11, color: { argb: MUTED } };
+      sheet.mergeCells(row.number, 2, row.number, width);
     }
   }
 
-  /**
-   * One line of method, pointing at the sheet that proves it — the same
-   * treatment as the single-client statement. The arithmetic itself lives on
-   * Account Detail so this page stays a bill.
-   */
-  sheet.addRow([]);
-  const summed = sheet.addRow([
-    invoice.lines.some((l) => proratedTrancheCount(l) > 0)
-      ? 'Each account is billed at its own rate, and capital added during the quarter is charged ' +
-        'only for the days it was invested — not for the full quarter. See the Account Detail ' +
-        'sheet for the working behind every line.'
-      : 'Each account is billed at its own rate and prorated by its own inception date. ' +
-        'See the Account Detail sheet for the working behind every line.',
-  ]);
-  summed.font = { size: 10, color: { argb: 'FF6B7280' } };
-  summed.alignment = { wrapText: true, vertical: 'top' };
-  sheet.mergeCells(summed.number, 1, summed.number, 7);
-  sheet.getRow(summed.number).height = 30;
-
-  const statusRow = sheet.addRow([
-    'Status',
-    invoice.isEstimate ? 'Estimate (quarter in progress)' : 'Final — billed',
-  ]);
-  statusRow.getCell(1).font = { size: 9, color: { argb: 'FF6B7280' } };
-  statusRow.getCell(2).font = { size: 9, color: { argb: 'FF6B7280' } };
-
-  // --- per-account detail tab ----------------------------------------------
-  writeAccountDetailSheet(wb, invoice, money);
+  writeFeeNotes(sheet, width, 100, feeNotes(invoice.lines));
 
   return wb;
 }
 
 /**
- * The full per-account working, as its own tab.
+ * The line-by-line calculation behind a household's invoice, as a file of its
+ * own. For the firm, and for a family that asks how the fee was worked out.
+ */
+export async function buildFamilyFeeWorkingWorkbook(
+  invoice: FamilyFeeInvoice,
+): Promise<ExcelJS.Workbook> {
+  const wb = newWorkbook();
+  writeAccountDetailSheet(wb, invoice, currencyFormat(invoice.currency));
+  return wb;
+}
+
+/**
+ * The full per-account working.
  *
- * The Invoice sheet is what the family reads; this is what someone auditing it
- * reads. Keeping the method, the valuation provenance and the tranche-level
- * arithmetic off the main sheet stops a six-line bill turning into a page of
- * machinery — while still putting the full working one click away, which is
- * what a family querying a late deposit actually needs.
+ * The invoice is what the family reads; this is what someone auditing it
+ * reads: the method, the valuation provenance and the tranche-level
+ * arithmetic, which is what a family querying a late deposit needs.
  */
 function writeAccountDetailSheet(
   wb: ExcelJS.Workbook,
@@ -728,7 +625,7 @@ function writeAccountDetailSheet(
     { width: 32 },
     { width: 20 },
     { width: 13 },
-    { width: 14 },
+    { width: 24 }, // holds "92 / 92 +10 tranches"
     { width: 13 },
     { width: 18 },
     { width: 40 },
@@ -863,17 +760,19 @@ function writeAccountDetailSheet(
 }
 
 export async function downloadFamilyInvoiceWorkbook(invoice: FamilyFeeInvoice): Promise<void> {
-  const wb = await buildFamilyInvoiceWorkbook(invoice);
-  applyWorkbookFont(wb);
-  const buffer = await wb.xlsx.writeBuffer();
-  const blob = new Blob([buffer], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  });
-  const family = invoice.familyName.replace(/\s+/g, '_').toLowerCase();
-  const quarter = invoice.quarterLabel.replace(/\s+/g, '_').toLowerCase();
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = `fee-invoice-${family}-${quarter}.xlsx`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+  await download(
+    await buildFamilyInvoiceWorkbook(invoice),
+    'fee-invoice',
+    invoice.familyName,
+    invoice.quarterLabel,
+  );
+}
+
+export async function downloadFamilyFeeWorkingWorkbook(invoice: FamilyFeeInvoice): Promise<void> {
+  await download(
+    await buildFamilyFeeWorkingWorkbook(invoice),
+    'fee-working',
+    invoice.familyName,
+    invoice.quarterLabel,
+  );
 }

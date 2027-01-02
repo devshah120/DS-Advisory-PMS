@@ -1,4 +1,4 @@
-import { feeFromAverage, feeWorking } from './feeFormula';
+import { feeFromAverage, feeNotes, feeWorking } from './feeFormula';
 
 const row = { averageDailyAum: 160_000, feeRatePercent: 2, daysBilled: 46, daysInQuarter: 92, feeAmount: 400, currency: 'USD' };
 
@@ -21,5 +21,31 @@ describe('the fee a schedule row can be checked by', () => {
 
   it('claims nothing for a row without an average', () => {
     expect(feeWorking({ ...row, averageDailyAum: null })).toBeNull();
+  });
+});
+
+describe('the notes under a fee', () => {
+  const full = { clientName: 'Asha', daysBilled: 92, daysInQuarter: 92, isEstimate: false, segments: [] };
+  const formula = 'Fee = average daily AUM × annual rate ÷ 4';
+
+  it('say only how the fee follows from the figures when nothing else applies', () => {
+    expect(feeNotes([full])).toEqual([`${formula}.`]);
+    expect(feeNotes([])).toEqual([]);
+  });
+
+  it('explain money that moved during the quarter in one sentence, however many times it moved', () => {
+    const flow = { from: '2026-11-16', kind: 'flow' as const, amount: 1, days: 46, fee: 0 };
+    expect(feeNotes([{ ...full, segments: [flow, flow, flow] }])).toHaveLength(2);
+  });
+
+  it('name the account that joined late, and only that one', () => {
+    expect(feeNotes([full, { ...full, clientName: 'Bela', daysBilled: 46 }])).toEqual([
+      `${formula}.`,
+      'Bela joined during the quarter and is charged for 46 of 92 days.',
+    ]);
+  });
+
+  it('count the days so far while the quarter is open', () => {
+    expect(feeNotes([{ ...full, daysBilled: 2, isEstimate: true }])).toEqual([`${formula}, for 2 of 92 days so far.`]);
   });
 });

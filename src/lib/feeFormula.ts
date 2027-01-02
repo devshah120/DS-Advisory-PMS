@@ -1,4 +1,4 @@
-import type { ClientFeeRow } from '@/types/reports';
+import { proratedTrancheCount, type ClientFeeRow } from '@/types/reports';
 import { formatCurrency } from './utils';
 
 type Audited = Pick<
@@ -28,4 +28,39 @@ export function feeWorking(row: Audited): string | null {
     `${money(row.averageDailyAum!)} × ${row.feeRatePercent}% ÷ 4 × ` +
     `${row.daysBilled} ÷ ${row.daysInQuarter} days = ${money(fee)}`;
   return Math.abs(fee - row.feeAmount) < 0.01 ? working : `${working}, against ${money(row.feeAmount)} on record`;
+}
+
+type Noted = Pick<
+  ClientFeeRow,
+  'clientName' | 'daysBilled' | 'daysInQuarter' | 'isEstimate' | 'segments'
+>;
+
+/**
+ * What a client is told under the figures, on screen and in the download: how
+ * the fee follows from them, and only what else applies to these accounts.
+ * Each sentence is its own entry.
+ */
+export function feeNotes(rows: Noted[]): string[] {
+  if (rows.length === 0) return [];
+
+  const quarter = rows[0].daysInQuarter;
+  // Days an account held throughout was charged for: the whole quarter once it
+  // has closed, the days elapsed while it is open.
+  const charged = Math.max(...rows.map((r) => r.daysBilled));
+  const formula = 'Fee = average daily AUM × annual rate ÷ 4';
+
+  const notes = [
+    charged >= quarter
+      ? `${formula}.`
+      : `${formula}, for ${charged} of ${quarter} days${rows[0].isEstimate ? ' so far' : ''}.`,
+  ];
+  if (rows.some((r) => proratedTrancheCount(r) > 0)) {
+    notes.push('Money added or withdrawn during the quarter is charged only for the days it was invested.');
+  }
+  for (const r of rows) {
+    if (r.daysBilled < charged) {
+      notes.push(`${r.clientName} joined during the quarter and is charged for ${r.daysBilled} of ${quarter} days.`);
+    }
+  }
+  return notes;
 }
