@@ -14,9 +14,6 @@ import {
 
 type Mode = 'trade' | 'adjustment';
 
-/** Every book opens on the 30 June 2026 close; the server refuses anything on or before it. */
-const FIRST_BOOKABLE_DAY = '2026-07-01';
-
 const fmtQty = (n: number) =>
   Math.abs(n - Math.round(n)) < 1e-9
     ? Math.round(n).toLocaleString('en-IN')
@@ -76,7 +73,7 @@ export function FixDiscrepancyModal({
     setSymbol(row.symbol ?? '');
     setQuantity(String(Number(qty.toFixed(6))));
     setAmount(unit && unit > 0 ? (qty * unit).toFixed(2) : '');
-    setDate(asOfDate < FIRST_BOOKABLE_DAY ? FIRST_BOOKABLE_DAY : asOfDate);
+    setDate(asOfDate);
     setReference(`Reconciliation ${asOfDate}`);
     setNote('');
     setError(null);
@@ -90,7 +87,7 @@ export function FixDiscrepancyModal({
   const amt = Number(amount);
   const qtyValid = Number.isFinite(qty) && qty > 0;
   const sellTooLarge = mode === 'trade' && side === 'SELL' && qty - row.ggcQty > 1e-9;
-  const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= FIRST_BOOKABLE_DAY && date <= asOfDate;
+  const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= asOfDate;
   const valid =
     symbol.trim() !== '' &&
     qtyValid &&
@@ -226,15 +223,12 @@ export function FixDiscrepancyModal({
               label={mode === 'trade' ? 'Trade Date' : 'Credit Date'}
               type="date"
               value={date}
-              min={FIRST_BOOKABLE_DAY}
               max={asOfDate}
               onChange={(e) => setDate(e.target.value)}
               error={
                 !date || dateValid
                   ? undefined
-                  : date < FIRST_BOOKABLE_DAY
-                    ? 'Every book opens on the 30 June 2026 close. Date it 1 July 2026 or later.'
-                    : 'Date it on or before the reconciliation date, or the next run will not see it.'
+                  : 'Date it on or before the reconciliation date, or the next run will not see it.'
               }
               helper="On or before the reconciliation date, so the next run sees it."
               required

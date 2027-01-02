@@ -79,10 +79,9 @@ describe('compareSnapshot', () => {
   });
 
   it('checks the price and date the user typed', () => {
-    const l = { price: 10, date: '2026-06-30', status: 'NEW' as const };
-    expect(lineProblem(l, true, '2026-12-22')).toBeNull();
-    expect(lineProblem(l, false, '2026-12-22')).toMatch(/1 July/);
-    expect(lineProblem({ ...l, price: null }, true, '2026-12-22')).toBe('Enter a price');
-    expect(lineProblem({ ...l, date: '2027-01-01' }, true, '2026-12-22')).toMatch(/future/);
+    const l = { price: 10, date: '2024-02-15' };
+    expect(lineProblem(l, '2026-12-22')).toBeNull();
+    expect(lineProblem({ ...l, price: null }, '2026-12-22')).toBe('Enter a price');
+    expect(lineProblem({ ...l, date: '2027-01-01' }, '2026-12-22')).toMatch(/future/);
   });
 });

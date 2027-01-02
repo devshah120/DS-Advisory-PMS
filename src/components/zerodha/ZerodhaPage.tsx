@@ -23,7 +23,7 @@ const STATUS: Record<ZerodhaTradeStatus, { label: string; tone: 'neutral' | 'suc
   POSSIBLE_DUPLICATE: { label: 'Possible duplicate', tone: 'warning' },
   DIFFERS: { label: 'Quantity differs', tone: 'danger' },
   NEEDS_SYMBOL: { label: 'Needs a symbol', tone: 'warning' },
-  BLOCKED: { label: 'Cannot be booked', tone: 'danger' },
+  BEFORE_OPENING: { label: 'Before opening', tone: 'warning' },
   MARKET_OPEN: { label: "Today's trade", tone: 'neutral' },
   INTRADAY: { label: 'Intraday', tone: 'neutral' },
   ON_LEDGER: { label: 'On the ledger', tone: 'success' },
@@ -32,8 +32,8 @@ const STATUS: Record<ZerodhaTradeStatus, { label: string; tone: 'neutral' | 'suc
 
 /** Booked, or settled by a decision. Everything else still wants a look. */
 const SETTLED: ZerodhaTradeStatus[] = ['ON_LEDGER', 'IGNORED', 'INTRADAY'];
-const BOOKABLE: ZerodhaTradeStatus[] = ['READY', 'POSSIBLE_DUPLICATE', 'INTRADAY'];
-const IGNORABLE: ZerodhaTradeStatus[] = ['READY', 'POSSIBLE_DUPLICATE', 'DIFFERS', 'NEEDS_SYMBOL', 'BLOCKED', 'INTRADAY'];
+const BOOKABLE: ZerodhaTradeStatus[] = ['READY', 'POSSIBLE_DUPLICATE', 'INTRADAY', 'BEFORE_OPENING'];
+const IGNORABLE: ZerodhaTradeStatus[] = ['READY', 'POSSIBLE_DUPLICATE', 'DIFFERS', 'NEEDS_SYMBOL', 'BEFORE_OPENING', 'INTRADAY'];
 
 const qty = (v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 4 });
 const bare = (s: string) => s.replace(/\.(NS|BO)$/, '');
@@ -126,7 +126,6 @@ export function ZerodhaPage() {
       const r = await zerodhaApi.tradebook(selected, file);
       const parts = [
         r.alreadyRead ? `${r.alreadyRead} were already here` : '',
-        r.beforeOpening ? `${r.beforeOpening} up to 30 June are inside the opening position` : '',
         r.otherSegments ? `${r.otherSegments} are not equity` : '',
         r.unreadable.length ? `lines ${r.unreadable.slice(0, 8).join(', ')} could not be read` : '',
       ].filter(Boolean);

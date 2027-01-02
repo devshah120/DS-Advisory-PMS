@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Badge, Card, HoldingLabel, Tabs } from '@/components/ui';
-import { FIRST_TRADE_DATE, OPENING_DATE, lineProblem, type SnapshotLine, type SnapshotStatus } from '@/lib/import/snapshot';
+import { OPENING_DATE, lineProblem, type SnapshotLine, type SnapshotStatus } from '@/lib/import/snapshot';
 import type { PreviewClient } from '@/lib/universal-import.api';
 import { cn } from '@/lib/utils';
 import { checkbox, qty, th, todayLocal } from './shared';
@@ -91,7 +91,7 @@ export function HoldingsPreview({
               const edit = edits[raw.id];
               const l = edited(raw, edit);
               const client = clientOf.get(l.clientId);
-              const problem = l.include ? lineProblem(l, !!client?.emptyBook, today) : null;
+              const problem = l.include ? lineProblem(l, today) : null;
               return (
                 <tr key={l.id} className="text-[13px]">
                   <td className="py-3 pl-4 align-top">
@@ -132,7 +132,6 @@ export function HoldingsPreview({
                         <input
                           type="date"
                           aria-label={`Date for ${l.company}`}
-                          min={l.status === 'NEW' && client?.emptyBook ? undefined : FIRST_TRADE_DATE}
                           max={today}
                           disabled={!l.include}
                           value={l.date}

@@ -25,10 +25,8 @@ const STATUS: Record<ReconciliationStatus, SnapshotStatus> = {
   MISSING_IN_DEMAT: 'MISSING',
 };
 
-/** Where every Orbit360 book opens. An empty book takes its positions on this date. */
+/** Where every Orbit360 book opens. An empty book takes its positions on this date unless the file is older. */
 export const OPENING_DATE = '2026-06-30';
-/** The first day a trade counts as made after that opening. */
-export const FIRST_TRADE_DATE = '2026-07-01';
 
 export interface SnapshotLine {
   id: string;
@@ -177,7 +175,7 @@ export function compareSnapshot(
       quantity: Number(Math.abs(r.diff).toFixed(6)),
       price: price !== null && Number.isFinite(price) && price > 0 ? price : null,
       priceNote,
-      date: status === 'NEW' && opts.emptyBook ? OPENING_DATE : opts.asOf < FIRST_TRADE_DATE ? FIRST_TRADE_DATE : opts.asOf,
+      date: status === 'NEW' && opts.emptyBook && opts.asOf > OPENING_DATE ? OPENING_DATE : opts.asOf,
       // Only a position the book has never seen, at a cost the file states, is
       // safe to book without a second look. A changed quantity is some trade,
       // but the file does not say which, when or at what price.
@@ -191,10 +189,9 @@ export function compareSnapshot(
 }
 
 /** Why a ticked line cannot be booked yet, or null. */
-export function lineProblem(line: Pick<SnapshotLine, 'price' | 'date' | 'status'>, emptyBook: boolean, today: string): string | null {
+export function lineProblem(line: Pick<SnapshotLine, 'price' | 'date'>, today: string): string | null {
   if (!line.price || !(line.price > 0)) return 'Enter a price';
   if (!line.date) return 'Enter a date';
   if (line.date > today) return 'The date is in the future';
-  if (line.date < FIRST_TRADE_DATE && !(line.status === 'NEW' && emptyBook)) return 'Date it 1 July 2026 or later';
   return null;
 }

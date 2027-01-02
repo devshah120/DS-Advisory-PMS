@@ -32,7 +32,7 @@ export type ZerodhaTradeStatus =
   | 'DIFFERS'
   | 'POSSIBLE_DUPLICATE'
   | 'INTRADAY'
-  | 'BLOCKED'
+  | 'BEFORE_OPENING'
   | 'IGNORED';
 
 export interface ZerodhaTrade {
@@ -102,7 +102,6 @@ export interface TradebookResult {
   read: number;
   added: number;
   alreadyRead: number;
-  beforeOpening: number;
   otherSegments: number;
   unreadable: number[];
   detail: ZerodhaDetail;

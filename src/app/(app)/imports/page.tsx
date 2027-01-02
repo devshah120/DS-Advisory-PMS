@@ -282,13 +282,13 @@ export default function ImportsPage() {
       return {
         count: on.length,
         flagged: on.filter(({ was }) => !was).length,
-        invalid: on.filter(({ l }) => lineProblem(l, !!emptyBook.get(l.clientId), todayLocal())).length,
+        invalid: on.filter(({ l }) => lineProblem(l, todayLocal())).length,
         sells: on.filter(({ l }) => l.side === 'SELL').length,
       };
     }
     const on = preview.rows.filter(ticked);
     return { count: on.length, flagged: on.filter((r) => !r.include).length, invalid: 0, sells: 0 };
-  }, [preview, holdings, lines, edits, ticked, emptyBook]);
+  }, [preview, holdings, lines, edits, ticked]);
 
   /* ── Splits already applied to other clients ─────────────────────────── */
 
@@ -426,7 +426,7 @@ export default function ImportsPage() {
           ))}
         </Select>
         {holdings && step === 'map' && (
-          <Input label="Holdings As Of" type="date" min={OPENING_DATE} max={todayLocal()} value={asOf} onChange={(e) => e.target.value && setAsOf(e.target.value)} helper="The date the statement was taken. The book is compared at this date." />
+          <Input label="Holdings As Of" type="date" max={todayLocal()} value={asOf} onChange={(e) => e.target.value && setAsOf(e.target.value)} helper="The date the statement was taken. The book is compared at this date." />
         )}
       </div>
     </Card>
@@ -442,7 +442,7 @@ export default function ImportsPage() {
     : [];
   const hiddenFunds = snapshots.reduce((n, s) => n + s.hiddenFunds, 0);
   const hiddenShares = snapshots.reduce((n, s) => n + s.hiddenShares, 0);
-  const newToEmpty = holdings && lines.some((l) => l.status === 'NEW' && emptyBook.get(l.clientId));
+  const newToEmpty = holdings && asOf > OPENING_DATE && lines.some((l) => l.status === 'NEW' && emptyBook.get(l.clientId));
 
   return (
     <div className="space-y-4">
@@ -523,7 +523,6 @@ export default function ImportsPage() {
                   <Input
                     label="Holdings As Of"
                     type="date"
-                    min={OPENING_DATE}
                     max={todayLocal()}
                     value={asOf}
                     disabled={previewing || !!progress}
