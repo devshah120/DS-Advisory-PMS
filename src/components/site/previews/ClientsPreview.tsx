@@ -2,11 +2,11 @@ import { Search } from 'lucide-react';
 import { Frame, Pill } from './Frame';
 
 const CLIENTS = [
-  { n: 'Mehta Family Trust', id: 'O360-IN-0142', pm: 'A. Shah', mk: 'IN', v: '₹6.78 Cr', x: '21.6%', st: 'Active', fam: 'Mehta' },
-  { n: 'Rohan Kapoor', id: 'O360-IN-0098', pm: 'A. Shah', mk: 'IN', v: '₹4.12 Cr', x: '13.7%', st: 'Active', fam: '—' },
-  { n: 'Sunita Iyer', id: 'O360-US-0031', pm: 'N. Rao', mk: 'US', v: '$842,600', x: '12.9%', st: 'Active', fam: 'Iyer' },
-  { n: 'Iyer HUF', id: 'O360-IN-0167', pm: 'N. Rao', mk: 'IN', v: '₹2.36 Cr', x: '10.4%', st: 'Active', fam: 'Iyer' },
-  { n: 'Desai Holdings LLP', id: 'O360-IN-0203', pm: 'A. Shah', mk: 'IN', v: '₹6.70 Cr', x: '—', st: 'Onboarding', fam: '—' },
+  { n: 'Mehta Family Trust', id: 'O360-IN-0142', pm: 'A. Shah', mk: 'IN', v: '₹6.78 Cr', st: 'Active', fam: 'Mehta' },
+  { n: 'Rohan Kapoor', id: 'O360-IN-0098', pm: 'A. Shah', mk: 'IN', v: '₹4.12 Cr', st: 'Active', fam: '—' },
+  { n: 'Sunita Iyer', id: 'O360-US-0031', pm: 'N. Rao', mk: 'US', v: '$842,600', st: 'Active', fam: 'Iyer' },
+  { n: 'Iyer HUF', id: 'O360-IN-0167', pm: 'N. Rao', mk: 'IN', v: '₹2.36 Cr', st: 'Active', fam: 'Iyer' },
+  { n: 'Desai Holdings LLP', id: 'O360-IN-0203', pm: 'A. Shah', mk: 'IN', v: '₹6.70 Cr', st: 'Onboarding', fam: '—' },
 ];
 
 export function ClientsPreview({ className }: { className?: string }) {
@@ -31,7 +31,6 @@ export function ClientsPreview({ className }: { className?: string }) {
               <th className="py-2 font-medium">Manager</th>
               <th className="py-2 font-medium">Book</th>
               <th className="py-2 text-right font-medium">Value</th>
-              <th className="py-2 text-right font-medium">XIRR p.a.</th>
               <th className="py-2 text-right font-medium">Status</th>
             </tr>
           </thead>
@@ -48,7 +47,6 @@ export function ClientsPreview({ className }: { className?: string }) {
                   <Pill tone={c.mk === 'IN' ? 'blue' : 'green'}>{c.mk === 'IN' ? 'INR' : 'USD'}</Pill>
                 </td>
                 <td className="num py-2.5 text-right font-semibold text-deep-900">{c.v}</td>
-                <td className="num py-2.5 text-right text-copy/80">{c.x}</td>
                 <td className="py-2.5 text-right">
                   <Pill tone={c.st === 'Active' ? 'green' : 'amber'}>{c.st}</Pill>
                 </td>
