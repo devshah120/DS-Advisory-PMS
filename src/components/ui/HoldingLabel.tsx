@@ -10,6 +10,10 @@ import { holdingCode, holdingName } from '@/lib/asset-class';
  * `detail` adds to the small line ("· 3 accounts"); `prefix` sits before the
  * name on the first line (a sleeve pill); `suffix` after it (a "sold" tag).
  * With no known name the ticker is the headline and is not repeated.
+ *
+ * A long name is cut with an ellipsis, which holds its column open to
+ * `maxWidth`. `wrap` runs it onto a second line instead, so the column can
+ * narrow and the table fits without scrolling.
  */
 export function HoldingLabel({
   symbol,
@@ -18,6 +22,7 @@ export function HoldingLabel({
   prefix,
   suffix,
   maxWidth = 280,
+  wrap = false,
   className,
   nameClassName,
 }: {
@@ -27,6 +32,7 @@ export function HoldingLabel({
   prefix?: ReactNode;
   suffix?: ReactNode;
   maxWidth?: number;
+  wrap?: boolean;
   className?: string;
   nameClassName?: string;
 }) {
@@ -37,7 +43,7 @@ export function HoldingLabel({
     <div className={cn('min-w-0', className)} style={{ maxWidth }}>
       <p className={cn('flex items-center gap-1.5 font-semibold text-ink', nameClassName)}>
         {prefix}
-        <span className="truncate" title={name ? `${title} (${symbol})` : symbol}>
+        <span className={wrap ? 'min-w-0' : 'truncate'} title={name ? `${title} (${symbol})` : symbol}>
           {title}
         </span>
         {suffix}

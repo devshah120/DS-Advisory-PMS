@@ -197,7 +197,8 @@ export function AttributionCard({
           </span>
         }
       />
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+      {/* Side by side only when each table has room for its five columns, otherwise stacked. Only a phone is too narrow for one. */}
+      <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,520px),1fr))] items-start gap-4">
         <AttributionTable title="Top 5 Contributors" rows={a.top} money={money} empty="No security gained over this period." />
         <AttributionTable title="Bottom 5 Draggers" rows={a.bottom} money={money} empty="No security lost over this period." />
       </div>
@@ -244,7 +245,7 @@ function AttributionTable({
               <th
                 key={label}
                 title={COLUMN_NOTES[label]}
-                className={cn('px-3 py-1.5 font-semibold', i === 0 ? 'text-left' : 'text-right')}
+                className={cn('px-2 py-1.5 font-semibold first:pl-3 last:pr-3', i === 0 ? 'text-left' : 'text-right')}
               >
                 {label}
               </th>
@@ -261,11 +262,12 @@ function AttributionTable({
           ) : (
             rows.map((r, i) => (
               <tr key={r.symbol} className={cn('border-t border-[#CBD5E1]', i % 2 === 1 && 'bg-[#F7F9FC]')}>
-                <td className="px-3 py-2 text-left">
+                <td className="w-full py-2 pl-3 pr-2 text-left">
                   <HoldingLabel
                     symbol={r.symbol}
                     name={r.name}
-                    maxWidth={300}
+                    maxWidth={340}
+                    wrap
                     suffix={
                       r.status === 'sold' ? (
                         <span className="shrink-0 text-[11px] font-normal text-ink-tertiary">sold</span>
@@ -273,10 +275,10 @@ function AttributionTable({
                     }
                   />
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums text-ink">{share(r.avgWeight)}</td>
-                <td className="px-3 py-2 text-right tabular-nums text-ink">{rate(r.returnPct)}</td>
-                <td className="px-3 py-2 text-right tabular-nums text-ink">{money(r.gain)}</td>
-                <td className="px-3 py-2 text-right font-semibold tabular-nums text-ink">{rate(r.contribution)}</td>
+                <td className="px-2 py-2 text-right tabular-nums text-ink">{share(r.avgWeight)}</td>
+                <td className="px-2 py-2 text-right tabular-nums text-ink">{rate(r.returnPct)}</td>
+                <td className="px-2 py-2 text-right tabular-nums text-ink">{money(r.gain)}</td>
+                <td className="py-2 pl-2 pr-3 text-right font-semibold tabular-nums text-ink">{rate(r.contribution)}</td>
               </tr>
             ))
           )}
@@ -287,8 +289,8 @@ function AttributionTable({
               <td className="px-3 py-2 text-left" colSpan={3}>
                 Total of {rows.length} shown
               </td>
-              <td className="px-3 py-2 text-right tabular-nums">{money(total.gain)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{rate(total.contribution)}</td>
+              <td className="px-2 py-2 text-right tabular-nums">{money(total.gain)}</td>
+              <td className="py-2 pl-2 pr-3 text-right tabular-nums">{rate(total.contribution)}</td>
             </tr>
           </tfoot>
         )}
